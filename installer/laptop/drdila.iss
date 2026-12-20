@@ -47,7 +47,7 @@ end;
 function InitializeSetup: Boolean;
 begin
   Result := True;
-  { The installer is 32-bit, so {sys} is SysWOW64, which has no OpenSSH. {sysnative} is the real System32. }
+  // The installer is 32-bit, so the sys folder is SysWOW64, which has no OpenSSH. sysnative is the real System32.
   if not WizardSilent and
      not FileExists(ExpandConstant('{sysnative}\OpenSSH\ssh.exe')) and
      not FileExists(ExpandConstant('{sys}\OpenSSH\ssh.exe')) then
