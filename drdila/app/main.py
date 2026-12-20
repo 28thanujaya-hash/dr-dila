@@ -89,6 +89,10 @@ class MainWindow(QMainWindow):
         link.setToolTip("Link this laptop to the home GPU computer")
         link.clicked.connect(self.connect_gpu)
         head.addWidget(link)
+        about = QPushButton("About")
+        about.setToolTip("Credits, licence and what to cite")
+        about.clicked.connect(self.about)
+        head.addWidget(about)
         v.addLayout(head)
         self.banner = label(UNREACHABLE, "banner")
         self.banner.hide()
@@ -131,6 +135,24 @@ class MainWindow(QMainWindow):
         if not hasattr(self.gpu, "cfg"):  # a stand-in used by tests
             return None
         return pairing.local_reason()
+
+    def about(self) -> None:
+        d = QDialog(self)
+        d.setWindowTitle("About Dr. Dila")
+        v = QVBoxLayout(d)
+        t = QPlainTextEdit(credits.about_text(), readOnly=True)
+        v.addWidget(t)
+        h = QHBoxLayout()
+        cp = QPushButton("Copy citations")
+        cp.clicked.connect(lambda: (QApplication.clipboard().setText(credits.citations_text()), cp.setText("Copied")))
+        close = QPushButton("Close")
+        close.clicked.connect(d.accept)
+        h.addWidget(cp)
+        h.addStretch()
+        h.addWidget(close)
+        v.addLayout(h)
+        d.resize(680, 560)
+        d.exec_()
 
     def connect_gpu(self) -> None:
         d = ConnectDialog(self, self.gpu.cfg, run_async=self.bg if self.run_async else None)

@@ -80,8 +80,24 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 - [x] Built-in tree viewer: support values, reroot, collapse or colour clades, three layouts, PNG/SVG/PDF export
 - [ ] Trace and convergence plots
 
+## Credits and citing
+
+Created by Thushara Jayawardane, with Claude (an AI model by Anthropic) as development
+assistant. Dr. Dila is a front end: the science is done by **MrBayes** (Ronquist,
+Huelsenbeck and colleagues), **BEAGLE** (Ayres, Suchard and colleagues) and, when it
+chooses the model, **IQ-TREE 2 / ModelFinder** (Minh, Jermiin, Lanfear and colleagues).
+Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues).
+
+If you publish results, cite those programs. The full references are in
+[CREDITS.md](CREDITS.md), in [CITATION.cff](CITATION.cff), and in the app under **About**
+(with a *Copy citations* button).
+
 ## Licence
 
-MrBayes and PhyloSuite are both GPL-3.0, so Dr. Dila is GPL-3.0 as well (see `LICENSE`).
+Dr. Dila is free software under the GNU General Public License, version 3 (see `LICENSE`).
+It has to be: it includes MrBayes, which is GPL-3.0. Anyone may use, study, change and share
+it. Changed versions that are shared must also be GPL-3.0, with their source.
 `third_party/mrbayes` is an unmodified copy of MrBayes tag `v3.2.10` from
-https://github.com/NBISweden/MrBayes.
+https://github.com/NBISweden/MrBayes (licence in `third_party/mrbayes/COPYING`). BEAGLE is
+not included; the GPU computer installer builds it from source (MIT licence). Other
+licences are listed in [CREDITS.md](CREDITS.md).

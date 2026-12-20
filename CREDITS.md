@@ -1,0 +1,58 @@
+# Credits
+
+Dr. Dila is free software under the GNU General Public License, version 3 (see `LICENSE`).
+It stands on the work of many people. If Dr. Dila helps your research, please cite the
+programs that did the analysis (below), not only Dr. Dila.
+
+## Dr. Dila
+
+- **Created by** Thushara Jayawardane.
+- **Development assistant:** Claude, an AI model made by Anthropic, wrote much of the code and
+  documentation under the creator's direction.
+
+## The science: please cite these
+
+| Program | What it does in Dr. Dila | Licence | Cite |
+| --- | --- | --- | --- |
+| **MrBayes 3.2.10** (Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team), included in `third_party/mrbayes` | All Bayesian analyses | GPL-3.0 | Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space. *Systematic Biology* 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029 |
+| **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | Runs MrBayes's likelihood calculations on the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 |
+| **IQ-TREE 2 and ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues), installed on the GPU computer | "Choose the best model for me" | GPL-2.0 | Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution* 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015 — and Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. ModelFinder: fast model selection for accurate phylogenetic estimates. *Nature Methods* 14: 587–589. https://doi.org/10.1038/nmeth.4285 |
+
+Cite IQ-TREE 2 and ModelFinder only if "Choose the best model for me" was used. Cite BEAGLE
+whenever the run used the GPU, which in Dr. Dila is always.
+
+## The design
+
+- **PhyloSuite** (Dong Zhang and colleagues, https://github.com/dongzhang0725/PhyloSuite, GPL-3.0)
+  inspired Dr. Dila's approach of a friendly desktop front end for phylogenetic programs. Dr. Dila
+  is planned to work as a PhyloSuite window. If you use PhyloSuite, cite: Zhang D, Gao F,
+  Jakovlić I, Zou H, Zhang J, Li WX, Wang GT. 2020. PhyloSuite: an integrated and scalable desktop
+  platform for streamlined molecular sequence data management and evolutionary phylogenetics
+  studies. *Molecular Ecology Resources* 20(1): 348–355. https://doi.org/10.1111/1755-0998.13096
+- The idea of reading a run's commands next to every option follows the MrBayes manual
+  (help text in `third_party/mrbayes/src/command.c`).
+
+## Software Dr. Dila is built with or relies on
+
+| Software | Use | Licence |
+| --- | --- | --- |
+| Python | The language Dr. Dila is written in | PSF License |
+| PyQt5 (Riverbank Computing) and Qt (The Qt Company) | The app's windows and the tree viewer | GPL-3.0 (PyQt5); LGPL-3.0 (Qt) |
+| CUDA Toolkit (NVIDIA) | Lets BEAGLE use the GPU. Downloaded from NVIDIA by the installer, not included here | NVIDIA's own licence |
+| Tailscale | The private link between the laptop and the GPU computer. Installed from Tailscale | BSD-3-Clause (client) |
+| Ubuntu and WSL (Canonical, Microsoft) | The Linux system on the GPU computer | Their own licences |
+| PyInstaller | Builds the laptop app | GPL-2.0 with an exception for built apps |
+| Inno Setup (Jordan Russell and Martijn Laan) | Builds the laptop installer | Inno Setup licence |
+
+Example data in the tests is made up. MrBayes's own example files are in
+`third_party/mrbayes/examples`.
+
+## Licence notices
+
+- Dr. Dila: GPL-3.0, `LICENSE`.
+- MrBayes: GPL-3.0, `third_party/mrbayes/COPYING`. An unmodified copy of tag `v3.2.10` from
+  https://github.com/NBISweden/MrBayes.
+- BEAGLE is not included here. The installer builds it from https://github.com/beagle-dev/beagle-lib,
+  whose MIT licence asks that its copyright notice be kept with copies:
+  "Copyright (c) 2021 Phylogenetic Likelihood Working Group", with permission to use, copy,
+  modify, merge, publish, distribute, sublicense and sell, provided the notice is included.
