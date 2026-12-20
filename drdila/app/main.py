@@ -1,0 +1,369 @@
+"""Dr. Dila main window: a step bar, the six screens, and the GPU computer status.
+
+Start it with:  python -m drdila.app
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+from PyQt5.QtCore import QObject, QRunnable, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtWidgets import (
+    QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
+    QStackedWidget, QVBoxLayout, QWidget,
+)
+
+from .. import nexus
+from ..client.connection import UNREACHABLE, GpuComputer, NotReady, Unreachable
+from ..mrbayes_block import build
+from ..settings import AnalysisSettings
+from ..validate import ERROR, STEP_DATA, Issue, check
+from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
+from .widgets import STYLE, StepButton, label
+
+HOME = Path.home() / ".drdila"
+PRESETS = HOME / "presets"
+CURRENT = HOME / "current_job.json"
+RESULTS = Path.home() / "Dr Dila results"
+STEPS = ["Data", "Model", "Settings", "Review", "Running", "Results"]
+
+
+class _Sig(QObject):
+    done = pyqtSignal(object, object)  # result, error
+
+
+class _Task(QRunnable):
+    """Run slow network work off the screen thread."""
+
+    def __init__(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]):
+        super().__init__()
+        self.fn, self.sig = fn, _Sig()
+        self.sig.done.connect(cb)
+
+    def run(self) -> None:
+        try:
+            self.sig.done.emit(self.fn(), None)
+        except Exception as e:  # passed to the callback, shown to the user
+            self.sig.done.emit(None, e)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, gpu: GpuComputer | None = None, run_async: bool = True):
+        super().__init__()
+        self.gpu = gpu or GpuComputer()
+        self.run_async = run_async
+        self.pool = QThreadPool.globalInstance()
+        self.settings = AnalysisSettings()
+        self.alignment: nexus.Alignment | None = None
+        self.alignment_path: str | None = None
+        self.start_tree: str | None = None
+        self.reachable = True
+        self.job_id: str | None = None
+        self.job_status: dict = {}
+        self.results_dir: str | None = None
+        self.seen = {0}
+        self._loading = False
+
+        self.setWindowTitle("Dr. Dila")
+        self.resize(900, 820)
+        root = QWidget()
+        self.setCentralWidget(root)
+        v = QVBoxLayout(root)
+        head = QHBoxLayout()
+        t = QLabel("Dr. Dila")
+        t.setStyleSheet("font-size:28px; font-weight:600;")
+        head.addWidget(t)
+        self.conn = label("Checking the GPU computer…", "help", wrap=False)
+        head.addStretch()
+        head.addWidget(self.conn)
+        v.addLayout(head)
+        self.banner = label(UNREACHABLE, "banner")
+        self.banner.hide()
+        v.addWidget(self.banner)
+        bar = QHBoxLayout()
+        self.step_btns = [StepButton(i, s) for i, s in enumerate(STEPS)]
+        for b in self.step_btns:
+            b.go.connect(self.show_step)
+            bar.addWidget(b)
+        v.addLayout(bar)
+        self.stack = QStackedWidget()
+        v.addWidget(self.stack, 1)
+        self.pages = [DataPage(self), ModelPage(self), RunPage(self), ReviewPage(self), RunningPage(self), ResultsPage(self)]
+        for p in self.pages:
+            self.stack.addWidget(p)
+        nav = QHBoxLayout()
+        self.back, self.next = QPushButton("← Back"), QPushButton("Continue →")
+        self.next.setProperty("role", "primary")
+        self.back.clicked.connect(lambda: self.show_step(self.stack.currentIndex() - 1))
+        self.next.clicked.connect(lambda: self.show_step(self.stack.currentIndex() + 1))
+        nav.addWidget(self.back)
+        nav.addStretch()
+        nav.addWidget(self.next)
+        v.addLayout(nav)
+        self.setStyleSheet(STYLE)
+
+        self.load_settings(self.settings)
+        self.pages[0].set_presets(self.preset_names())
+        self.show_step(0)
+        self._resume_job()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(15000)
+        self.poll()
+
+    # ---- background work ----
+    def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
+        if self.run_async:
+            self.pool.start(_Task(fn, cb))
+        else:
+            try:
+                cb(fn(), None)
+            except Exception as e:
+                cb(None, e)
+
+    # ---- navigation ----
+    def show_step(self, i: int) -> None:
+        i = max(0, min(len(self.pages) - 1, i))
+        self.seen.add(i)
+        self.stack.setCurrentIndex(i)
+        self.back.setVisible(0 < i < 4)
+        self.next.setVisible(i < 3)
+        self.next.setText(f"Continue to {STEPS[i + 1]} →" if i < 3 else "")
+        self.refresh()
+
+    def go_to(self, step: int, field: str) -> None:
+        self.show_step(step - 1)
+        self.pages[step - 1].go_to(field)
+
+    # ---- settings ----
+    def load_settings(self, s: AnalysisSettings) -> None:
+        self._loading = True
+        self.settings = s
+        for p in self.pages:
+            p.load(s)
+        self._loading = False
+        self.refresh()
+
+    def issues(self) -> list[Issue]:
+        out = []
+        if not self.alignment:
+            out.append(Issue(ERROR, STEP_DATA, "alignment", "Choose an aligned sequence file."))
+        elif self.settings.outgroup and self.settings.outgroup not in [self.alignment.renamed.get(n, n) for n in self.alignment.names]:
+            out.append(Issue(ERROR, STEP_DATA, "outgroup", "The outgroup isn't one of the sequences in the file."))
+        if self.settings.start_tree == "user" and not self.start_tree:
+            out.append(Issue(ERROR, 3, "start_tree", "Choose a start tree file, or set Starting tree back to Random."))
+        return out + check(self.settings)
+
+    def refresh(self) -> None:
+        if self._loading or not hasattr(self, "pages"):
+            return
+        for p in self.pages:
+            p.store(self.settings)
+        issues = self.issues()
+        bad = {i.step for i in issues if i.level == ERROR}
+        cur = self.stack.currentIndex()
+        for i, b in enumerate(self.step_btns):
+            b.mark("cur" if i == cur else "done" if i in self.seen and i < 4 else "", (i + 1) in bad and i in self.seen)
+        for p in self.pages:
+            p.refresh()
+            p.show_issues(issues)
+        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable)
+
+    def summary(self) -> list[tuple[str, str, int]]:
+        s, a = self.settings, self.alignment
+        model = ("Chosen by ModelFinder" if s.use_modelfinder and not s.partitions else
+                 s.model.protein_model.upper() if s.data_type == "protein" else s.model.dna_model)
+        return [
+            ("Data", f"{Path(self.alignment_path).name} · {len(a.names):,} sequences · {s.data_type}" if a else "No file chosen", 0),
+            ("Outgroup", s.outgroup or "None", 0),
+            ("Model", f"{model} · rates {s.model.rates}", 1),
+            ("Partitions", f"{len(s.partitions)}" if s.partitions else "None", 1),
+            ("Dated tree", f"{s.clock_model} clock · {len(s.calibrations)} calibration(s)" if s.clock else "No", 1),
+            ("Run length", f"{s.ngen:,} steps" + (f", stop early at {s.stopval}" if s.stoprule else ""), 2),
+            ("Runs × chains", f"{s.nruns} × {s.nchains}", 2),
+            ("Tree saved every", f"{s.samplefreq:,} steps", 2),
+            ("Computer", f"Home GPU computer, {s.beagle_precision} precision", 2),
+            ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded by MrBayes", 2),
+        ]
+
+    def commands(self) -> str:
+        try:
+            return build(self.settings, run_name="drdila", start_tree_newick=self.start_tree)
+        except Exception as e:
+            return f"[Not ready: {e}]"
+
+    # ---- data ----
+    def set_alignment(self, path: str) -> None:
+        try:
+            self.alignment = nexus.read(Path(path).read_text(errors="replace"))
+            err = None
+        except (OSError, nexus.AlignmentError) as e:
+            self.alignment, err = None, str(e)
+        self.alignment_path = path
+        if self.alignment:
+            self.pages[0].dtype.setCurrentIndex(self.pages[0].dtype.findData(self.alignment.guess_data_type()))
+        self.pages[0].show_alignment(path, self.alignment, err)
+        self.refresh()
+
+    def set_start_tree(self, path: str) -> None:
+        self.start_tree = Path(path).read_text().strip()
+        self.refresh()
+
+    # ---- saved settings ----
+    def preset_names(self) -> list[str]:
+        return sorted(p.stem for p in PRESETS.glob("*.json")) if PRESETS.exists() else []
+
+    def save_preset(self, name: str) -> None:
+        name = "".join(c for c in name.strip() if c.isalnum() or c in " _-,.").strip()
+        rp = self.pages[3]
+        if not name:
+            rp.saved.setText("Type a name first.")
+            return
+        PRESETS.mkdir(parents=True, exist_ok=True)
+        (PRESETS / f"{name}.json").write_text(json.dumps(self.settings.to_dict(), indent=1))
+        rp.saved.setText(f'Saved as "{name}". Load it on step 1 next time.')
+        self.pages[0].set_presets(self.preset_names())
+
+    def load_preset(self, name: str | None) -> None:
+        if not name:
+            self.load_settings(AnalysisSettings(data_type=self.settings.data_type, outgroup=self.settings.outgroup))
+            return
+        s = AnalysisSettings.from_dict(json.loads((PRESETS / f"{name}.json").read_text()))
+        s.data_type, s.outgroup = self.settings.data_type, self.settings.outgroup  # these belong to the file
+        self.load_settings(s)
+
+    # ---- the GPU computer ----
+    def set_reachable(self, ok: bool) -> None:
+        self.reachable = ok
+        self.banner.setVisible(not ok)
+        self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
+        self.conn.setStyleSheet(f"color: {'#1d7a3a' if ok else '#b3261e'};")
+        self.refresh()
+
+    def poll(self) -> None:
+        def work():
+            ok = self.gpu.reachable()
+            st = self.gpu.status(self.job_id) if ok and self.job_id else None
+            return ok, st
+
+        def done(res, err):
+            if err or res is None:
+                self.set_reachable(False)
+                return
+            ok, st = res
+            self.set_reachable(ok)
+            if st is not None:
+                self.on_status(st)
+        self.bg(work, done)
+
+    def start_run(self) -> None:
+        self.refresh()
+        if not self.alignment_path:
+            return
+        path, s, tree = Path(self.alignment_path), self.settings, self.start_tree
+
+        def done(job_id, err):
+            if isinstance(err, (Unreachable, NotReady)):
+                QMessageBox.warning(self, "Dr. Dila", str(err))
+                if isinstance(err, Unreachable):
+                    self.set_reachable(False)
+                return
+            if err:
+                QMessageBox.critical(self, "Dr. Dila", f"The job couldn't be sent: {err}")
+                return
+            self.job_id = job_id
+            HOME.mkdir(parents=True, exist_ok=True)
+            CURRENT.write_text(json.dumps({"job_id": job_id, "settings": s.to_dict()}))
+            self.on_status({"state": "queued"})
+            self.show_step(4)
+        self.bg(lambda: self.gpu.submit(path, s, tree), done)
+
+    def _resume_job(self) -> None:
+        try:
+            d = json.loads(CURRENT.read_text())
+            self.job_id = d["job_id"]
+            self._loading = True
+            self.settings = AnalysisSettings.from_dict(d.get("settings", {}))
+            for p in self.pages:
+                p.load(self.settings)
+            self._loading = False
+        except (FileNotFoundError, KeyError, json.JSONDecodeError):
+            pass
+
+    def on_status(self, st: dict) -> None:
+        self.job_status = st
+        self.pages[4].show_status(st)
+        if st.get("state") in ("done", "stopped_early") and not self.results_dir:
+            self.fetch_results()
+
+    def cancel_run(self) -> None:
+        if self.job_id:
+            self.bg(lambda: self.gpu.cancel(self.job_id), lambda r, e: self.poll())
+
+    def fetch_results(self) -> None:
+        job = self.job_id
+        dest = RESULTS / (Path(self.alignment_path or "run").stem + f" {job}")
+
+        def done(files, err):
+            if err:
+                return
+            self.results_dir = str(dest)
+            self.pages[5].show_results(self.results_dir)
+            self.show_step(5)
+        self.bg(lambda: self.gpu.fetch_results(job, dest), done)
+
+    def resummarise(self) -> None:
+        if not self.job_id:
+            return
+        s, job = self.settings, self.job_id
+        self.results_dir = None
+        self.bg(lambda: self.gpu.resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "Dr. Dila", str(e)) or self.fetch_results())
+
+    def open_result(self, what: str) -> None:
+        if not self.results_dir:
+            return
+        p = Path(self.results_dir)
+        if what == "tree":
+            p = next(iter(sorted(p.glob("*.con.tre"))), p)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+
+    def error_report(self) -> None:
+        text = self.gpu.error_report(self.job_id) if self.job_id and self.reachable else \
+            f"Dr. Dila error report\nState: {self.job_status.get('state', 'no run')}\nGPU computer reachable: {self.reachable}"
+        d = QDialog(self)
+        d.setWindowTitle("Send error report")
+        v = QVBoxLayout(d)
+        v.addWidget(label("This report contains the error, the last lines of the run log and the app version. "
+                          "It doesn't contain your sequences. Copy it and paste it into the Pylogen project.", "help"))
+        t = QPlainTextEdit(text, readOnly=True)
+        v.addWidget(t)
+        c = QPushButton("Copy report")
+        c.clicked.connect(lambda: (QApplication.clipboard().setText(text), c.setText("Copied")))
+        v.addWidget(c)
+        d.resize(600, 400)
+        d.exec_()
+
+
+def _log_errors() -> None:
+    """Keep the app open on an unexpected error, and keep it for the error report."""
+    import traceback
+
+    def hook(kind, value, tb):
+        HOME.mkdir(parents=True, exist_ok=True)
+        text = "".join(traceback.format_exception(kind, value, tb))
+        with open(HOME / "app.log", "a") as f:
+            f.write(text + "\n")
+        QMessageBox.critical(None, "Dr. Dila", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
+    sys.excepthook = hook
+
+
+def main() -> None:
+    app = QApplication(sys.argv)
+    _log_errors()
+    w = MainWindow()
+    w.show()
+    sys.exit(app.exec_())

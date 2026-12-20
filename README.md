@@ -33,9 +33,19 @@ days on a laptop finish much faster.
 | `progress.py` | Reads MrBayes output for the Running screen |
 | `nexus.py` | Reads FASTA or NEXUS alignments and writes the NEXUS file MrBayes needs |
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report |
+| `app/` | The six-step desktop app (PyQt5, the same toolkit as PhyloSuite). Screenshots in `docs/screenshots` |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume |
 
-Run the tests with `pip install -e ".[test]"` and then `pytest`.
+Run the tests with `pip install -e ".[test,app]"` and then `pytest`.
+
+## Running the app on the laptop
+
+```
+pip install -e ".[app]"
+python -m drdila.app
+```
+
+The GPU computer's address goes in `~/.drdila/config.json` (see `docs/gpu-pc-setup.md`, step 8).
 
 ## Status
 
@@ -45,10 +55,12 @@ Preparation stage. Nothing is built yet.
 - [x] GPU computer setup guide: `docs/gpu-pc-setup.md`
 - [x] Core engine: settings, checks, command writer, progress reader
 - [ ] Set up the GPU computer and run the CPU vs GPU speed test (step 6 of the guide)
-- [ ] Fork PhyloSuite and add the Dr. Dila screens
+- [x] The six Dr. Dila screens (standalone PyQt5 app; can later be added to a PhyloSuite fork as a window)
+- [ ] Windows installer for the laptop
+- [ ] Built-in tree viewer (for now the tree opens in FigTree)
 - [x] Background run service on the GPU computer that starts at boot
 - [x] Job sending, progress and results from the laptop
-- [ ] Error-report button
+- [x] Error-report button (copies the report; filing it as a GitHub issue comes later)
 
 ## Licence
 

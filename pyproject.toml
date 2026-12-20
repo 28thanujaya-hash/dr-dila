@@ -7,9 +7,16 @@ license = {text = "GPL-3.0-or-later"}
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+app = ["PyQt5>=5.15"]
+
+[project.scripts]
+drdila-server = "drdila.server.__main__:main"
+
+[project.gui-scripts]
+drdila = "drdila.app.main:main"
 
 [tool.setuptools]
-packages = ["drdila", "drdila.server", "drdila.client"]
+packages = ["drdila", "drdila.server", "drdila.client", "drdila.app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

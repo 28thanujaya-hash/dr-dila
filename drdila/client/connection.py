@@ -43,6 +43,7 @@ class Config:
     jobs_dir: str = "drdila-jobs"  # relative to that user's home folder
     ssh: str = "ssh"
     scp: str = "scp"
+    mb: str = "mb"  # MrBayes on the GPU computer, for re-summarising results
     timeout: int = 8  # seconds before deciding the computer is off
 
     @classmethod
@@ -144,6 +145,18 @@ class GpuComputer:
         for n in names:
             self._scp(f"{self.cfg.target}:{j}/{n}", str(dest / n))
         return [dest / n for n in names]
+
+    def resummarise(self, job_id: str, s: AnalysisSettings) -> None:
+        """Run sump and sumt again on finished results, for example with another burn-in."""
+        if not 0.01 <= s.burninfrac <= 0.5:
+            raise NotReady("Burn-in must be between 1% and 50%.")
+        t = f"sumt filename=drdila burninfrac={s.burninfrac} contype={s.contype} conformat={s.conformat}"
+        if s.calctreeprobs:
+            t += " calctreeprobs=yes"
+        nex = ("#NEXUS\nbegin mrbayes;\n  set autoclose=yes nowarnings=yes;\n"
+               f"  sump filename=drdila burninfrac={s.burninfrac};\n  {t};\nend;\n")
+        j = shlex.quote(self._job(job_id))
+        self._ssh(f"cd {j} && printf %s {shlex.quote(nex)} > resummarise.nex && {shlex.quote(self.cfg.mb)} resummarise.nex > resummarise.out 2>&1")
 
     def error_report(self, job_id: str) -> str:
         """Text for the manual "Send error report" button. Never includes sequences."""
