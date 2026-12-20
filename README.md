@@ -20,12 +20,27 @@ days on a laptop finish much faster.
   Those are morphology data, `report ancstates/siterates/possel/siteomega`,
   `lset covarion=yes` and `lset usegibbs=yes`.
 
+## Code
+
+`drdila/` is the core shared by the app and the GPU computer's run service:
+
+| Module | What it does |
+| --- | --- |
+| `settings.py` | All run settings, with MrBayes defaults, saved and loaded as JSON |
+| `validate.py` | The checks on the Review step (errors block the run, warnings don't) |
+| `modelfinder.py` | Turns a ModelFinder result such as `GTR+F+I+G4` into MrBayes settings |
+| `mrbayes_block.py` | Writes the `begin mrbayes; ... end;` commands for a run |
+| `progress.py` | Reads MrBayes output for the Running screen |
+
+Run the tests with `pip install -e ".[test]"` and then `pytest`.
+
 ## Status
 
 Preparation stage. Nothing is built yet.
 
 - [x] MrBayes 3.2.10 source added
 - [x] GPU computer setup guide: `docs/gpu-pc-setup.md`
+- [x] Core engine: settings, checks, command writer, progress reader
 - [ ] Set up the GPU computer and run the CPU vs GPU speed test (step 6 of the guide)
 - [ ] Fork PhyloSuite and add the Dr. Dila screens
 - [ ] Background run service on the GPU computer that starts at boot
