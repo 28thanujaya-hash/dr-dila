@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Stand-in for the tailscale CLI. FAKE_TS = signedout | nopeer | offline | online."""
+import json, os, sys
+mode = os.environ.get("FAKE_TS", "online")
+if sys.argv[1:2] == ["status"]:
+    if mode == "signedout":
+        print(json.dumps({"BackendState": "NeedsLogin", "Peer": None})); sys.exit(1)
+    peers = {} if mode == "nopeer" else {"k1": {"HostName": "gpu-pc", "DNSName": "gpu-pc.tail1234.ts.net.",
+                                                "TailscaleIPs": ["100.64.0.2"], "Online": mode == "online"}}
+    peers["k0"] = {"HostName": "phone", "DNSName": "phone.tail1234.ts.net.", "Online": True}
+    print(json.dumps({"BackendState": "Running", "Peer": peers}))

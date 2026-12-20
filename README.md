@@ -10,12 +10,23 @@ days on a laptop finish much faster.
 - **Engine:** MrBayes 3.2.10 built with BEAGLE (CUDA). The source is pinned in
   `third_party/mrbayes`.
 - **Interface:** a fork of [PhyloSuite](https://github.com/dongzhang0725/PhyloSuite)
-  with simpler five-step screens: Data, Model, Run settings, Running and Results.
+  with simpler six-step screens: Data, Model, Settings, Review, Running and Results.
   `mockup/index.html` is the clickable mockup.
 - **Runs:** the laptop app sends each job to the home GPU computer and shows progress.
   It fetches the results when the run is done. There's no laptop-run option. If the GPU
   computer can't be reached, the app says: "The GPU computer cannot be reached. Please ask
   someone at home to switch it on."
+- **The PC's own user comes first:** when nobody has touched the GPU computer's keyboard
+  or mouse for 5 minutes, MrBayes uses the GPU fully. While someone is using it, MrBayes
+  gets half (it runs 2 seconds, then pauses 2 seconds). It also runs at the lowest CPU
+  priority, with no windows. Both numbers can be changed in `deploy/drdila-server.service`.
+- **Error reports are kept privately:** this repository holds code only. Error reports,
+  logs and anything else collected from the people using Dr. Dila go to a separate
+  **private** repository (`dr-dila-reports`) as GitHub issues. The laptop sends a report
+  when its user presses *Send error report* (after a preview). The GPU computer sends by
+  itself, because nobody watches it: a failed run at once, and other warnings every 6
+  hours. Sequences are never sent, and Dr. Dila refuses to send to a repository that
+  isn't private.
 - **GPU always on:** the app hides the MrBayes options that quietly switch BEAGLE off.
   Those are morphology data, `report ancstates/siterates/possel/siteomega`,
   `lset covarion=yes` and `lset usegibbs=yes`.
@@ -32,35 +43,40 @@ days on a laptop finish much faster.
 | `mrbayes_block.py` | Writes the `begin mrbayes; ... end;` commands for a run |
 | `progress.py` | Reads MrBayes output for the Running screen |
 | `nexus.py` | Reads FASTA or NEXUS alignments and writes the NEXUS file MrBayes needs |
-| `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report |
+| `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `pairing.py` runs the Connect checks |
+| `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
 | `app/` | The six-step desktop app (PyQt5, the same toolkit as PhyloSuite). Screenshots in `docs/screenshots` |
-| `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume |
+| `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume. `courtesy.py` gives way to the PC's user |
+| `installer/` | The GPU computer installer (Windows + WSL) and the laptop installer (built by GitHub Actions) |
 
 Run the tests with `pip install -e ".[test,app]"` and then `pytest`.
 
-## Running the app on the laptop
+## Installing
 
-```
-pip install -e ".[app]"
-python -m drdila.app
-```
+See **[docs/installing.md](docs/installing.md)**. In short:
 
-The GPU computer's address goes in `~/.drdila/config.json` (see `docs/gpu-pc-setup.md`, step 8).
+1. **GPU computer (Windows PC with the RTX 3060):** download `Dr-Dila-GPU-Computer-Setup.zip`
+   from [Releases](../../releases/tag/laptop-latest), unzip it, and double-click
+   `Install-GPU-Computer.cmd`. It sets up everything and starts Dr. Dila at every boot, hidden.
+2. **Laptop:** download `Dr-Dila-Setup.exe` from the same page and double-click it. Open
+   Dr. Dila and press **Connect…**. It checks the link step by step and says what to fix.
+
+For development: `pip install -e ".[app]"` and `python -m drdila.app`.
 
 ## Status
 
-Preparation stage. Nothing is built yet.
+The app, the run service and both installers are written and tested with stand-ins for
+MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU computer.
 
 - [x] MrBayes 3.2.10 source added
-- [x] GPU computer setup guide: `docs/gpu-pc-setup.md`
 - [x] Core engine: settings, checks, command writer, progress reader
-- [ ] Set up the GPU computer and run the CPU vs GPU speed test (step 6 of the guide)
 - [x] The six Dr. Dila screens (standalone PyQt5 app; can later be added to a PhyloSuite fork as a window)
-- [ ] Windows installer for the laptop
+- [x] Background run service on the GPU computer that starts at boot and gives way to the PC's user
+- [x] Job sending, progress and results from the laptop; Connect screen for the link
+- [x] Error reports to the private reports repository (button on the laptop, automatic on the GPU computer)
+- [x] GPU computer installer and Windows laptop installer
+- [ ] First real install on the GPU computer, and the CPU vs GPU speed test
 - [ ] Built-in tree viewer (for now the tree opens in FigTree)
-- [x] Background run service on the GPU computer that starts at boot
-- [x] Job sending, progress and results from the laptop
-- [x] Error-report button (copies the report; filing it as a GitHub issue comes later)
 
 ## Licence
 

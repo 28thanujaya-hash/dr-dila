@@ -17,8 +17,9 @@ from PyQt5.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import nexus
-from ..client.connection import UNREACHABLE, GpuComputer, NotReady, Unreachable
+from .. import nexus, reports
+from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
+from .connect import ConnectDialog
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, STEP_DATA, Issue, check
@@ -80,6 +81,10 @@ class MainWindow(QMainWindow):
         self.conn = label("Checking the GPU computer…", "help", wrap=False)
         head.addStretch()
         head.addWidget(self.conn)
+        link = QPushButton("Connect…")
+        link.setToolTip("Link this laptop to the home GPU computer")
+        link.clicked.connect(self.connect_gpu)
+        head.addWidget(link)
         v.addLayout(head)
         self.banner = label(UNREACHABLE, "banner")
         self.banner.hide()
@@ -113,6 +118,13 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(15000)
+        self.poll()
+        if run_async and gpu is None and not Config.exists():
+            QTimer.singleShot(300, self.connect_gpu)  # first start: link to the GPU computer
+
+    def connect_gpu(self) -> None:
+        d = ConnectDialog(self, self.gpu.cfg, run_async=self.bg if self.run_async else None)
+        d.exec_()
         self.poll()
 
     # ---- background work ----
@@ -331,20 +343,67 @@ class MainWindow(QMainWindow):
             p = next(iter(sorted(p.glob("*.con.tre"))), p)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
+    def report_text(self) -> str:
+        """The laptop's report: run state, the GPU computer's error and log tail, the app's own log. No sequences."""
+        parts = [reports.where()]
+        if self.job_id and self.reachable:
+            try:
+                parts.append(self.gpu.error_report(self.job_id))
+            except Exception as e:  # still send what the laptop knows
+                parts.append(f"Couldn't read the run's report from the GPU computer: {e}")
+        else:
+            parts.append(f"Run state: {self.job_status.get('state', 'no run')}. GPU computer reachable: {self.reachable}.")
+        applog = HOME / "app.log"
+        if applog.exists():
+            parts += ["", "Last lines of the app's log:", *applog.read_text(errors="replace").splitlines()[-60:]]
+        return reports.scrub("\n".join(parts))
+
     def error_report(self) -> None:
-        text = self.gpu.error_report(self.job_id) if self.job_id and self.reachable else \
-            f"Dr. Dila error report\nState: {self.job_status.get('state', 'no run')}\nGPU computer reachable: {self.reachable}"
+        text = self.report_text()
         d = QDialog(self)
         d.setWindowTitle("Send error report")
         v = QVBoxLayout(d)
-        v.addWidget(label("This report contains the error, the last lines of the run log and the app version. "
-                          "It doesn't contain your sequences. Copy it and paste it into the Pylogen project.", "help"))
+        v.addWidget(label("This is exactly what will be sent: the error, the last lines of the logs and the app "
+                          "version. It never contains your sequences. Add a note below if you like.", "help"))
         t = QPlainTextEdit(text, readOnly=True)
         v.addWidget(t)
-        c = QPushButton("Copy report")
-        c.clicked.connect(lambda: (QApplication.clipboard().setText(text), c.setText("Copied")))
-        v.addWidget(c)
-        d.resize(600, 400)
+        note = QPlainTextEdit()
+        note.setPlaceholderText("Optional: what were you doing when it went wrong?")
+        note.setMaximumHeight(80)
+        v.addWidget(note)
+        status = label("", "help")
+        v.addWidget(status)
+        h = QHBoxLayout()
+        send = QPushButton("Send report")
+        send.setProperty("role", "primary")
+        copy = QPushButton("Copy instead")
+        copy.clicked.connect(lambda: (QApplication.clipboard().setText(text), copy.setText("Copied")))
+        cfg = reports.ReportConfig.load()
+        if not cfg.ready:
+            send.setEnabled(False)
+            status.setText("Sending isn't set up on this laptop yet. Use Connect… to link the GPU computer, "
+                           "which also sets up error reports, or copy the report instead.")
+
+        def do_send():
+            send.setEnabled(False)
+            status.setText("Sending…")
+            body = text + ("\n\nNote from the user:\n" + note.toPlainText() if note.toPlainText().strip() else "")
+
+            def done(url, err):
+                if err:
+                    status.setText(str(err))
+                    send.setEnabled(True)
+                else:
+                    status.setText("Sent. Thank you.")
+                    send.setText("Sent")
+            self.bg(lambda: reports.file_issue(f"Laptop: error report ({self.job_status.get('state', 'no run')})",
+                                               body, ["laptop"], cfg), done)
+        send.clicked.connect(do_send)
+        h.addWidget(copy)
+        h.addStretch()
+        h.addWidget(send)
+        v.addLayout(h)
+        d.resize(640, 480)
         d.exec_()
 
 

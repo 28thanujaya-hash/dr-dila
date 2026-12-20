@@ -14,23 +14,33 @@ Creating `CANCEL` in a job folder stops that job. If the computer is switched
 off mid-run, the job is continued from its MrBayes checkpoint at the next start.
 
 Status states: queued, modelfinder, running, done, stopped_early, cancelled, failed.
+While running, `gpu_share` says how the GPU is shared with the PC's own user
+(full when nobody uses the PC, half while someone does); see courtesy.py. MrBayes and IQ-TREE also run
+at the lowest CPU priority, so the PC stays responsive.
 """
 
 from __future__ import annotations
 
 import json
+import logging
+import logging.handlers
 import os
 import re
 import signal
+import shutil
 import subprocess
+import threading
 import time
 from dataclasses import asdict
 from pathlib import Path
 
 from .. import modelfinder, nexus, progress
+from ..reports import AutoReporter
+from .courtesy import Courtesy, Policy, idle_seconds
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 
+log = logging.getLogger("drdila.server")
 RUN = "drdila"  # MrBayes output file base name inside each job folder
 FINAL = {"done", "stopped_early", "cancelled", "failed"}
 
@@ -41,6 +51,15 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(tmp, path)  # readers never see half a file
 
 
+def low_priority(cmd: list[str]) -> list[str]:
+    """Run a command at the lowest CPU and disk priority, where the tools exist."""
+    if shutil.which("nice"):
+        cmd = ["nice", "-n", "19", *cmd]
+    if shutil.which("ionice"):
+        cmd = ["ionice", "-c", "3", *cmd]
+    return cmd
+
+
 def read_status(job: Path) -> dict:
     try:
         return json.loads((job / "status.json").read_text())
@@ -49,13 +68,17 @@ def read_status(job: Path) -> dict:
 
 
 class Job:
-    def __init__(self, path: Path, mb: str = "mb", iqtree: str = "iqtree2"):
+    def __init__(self, path: Path, mb: str = "mb", iqtree: str = "iqtree2",
+                 policy: Policy | None = None, idle=idle_seconds):
         self.path, self.mb, self.iqtree = path, mb, iqtree
+        self.policy, self.idle = policy, idle
         self.status = read_status(path) or {"state": "queued"}
+        self._lock = threading.Lock()
 
     def save(self, **kw) -> None:
-        self.status.update(kw, updated=time.time())
-        _write_json(self.path / "status.json", self.status)
+        with self._lock:  # the GPU-sharing thread saves too
+            self.status.update(kw, updated=time.time())
+            _write_json(self.path / "status.json", self.status)
 
     def _alignment(self) -> tuple[nexus.Alignment, Path]:
         for name in ("alignment.fasta", "alignment.fa", "alignment.fas", "alignment.nex"):
@@ -68,7 +91,7 @@ class Job:
         self.save(state="modelfinder")
         cmd = [self.iqtree, "-s", str(aln_file), "-m", "MF", "-mset", "mrbayes",
                "--prefix", "modelfinder", "-T", "AUTO", "-redo"]
-        r = subprocess.run(cmd, cwd=self.path, capture_output=True, text=True)
+        r = subprocess.run(low_priority(cmd), cwd=self.path, capture_output=True, text=True)
         report = self.path / "modelfinder.iqtree"
         m = re.search(r"Best-fit model according to BIC:\s*(\S+)", report.read_text()) if report.exists() else None
         if r.returncode != 0 or not m:
@@ -118,8 +141,13 @@ class Job:
             return "failed"
         self.save(state="running", resumed=bool(resume), started=self.status.get("started") or time.time())
         out = open(self.path / "mrbayes.out", "a" if resume else "w")
-        proc = subprocess.Popen([self.mb, nex.name], cwd=self.path, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(low_priority([self.mb, nex.name]), cwd=self.path, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
+        share = None
+        if self.policy is not None:  # give way to the PC's own user on the GPU
+            share = Courtesy(proc.pid, lambda d: self.save(**d), lambda: (self.path / "CANCEL").exists(),
+                             self.policy, self.idle)
+            share.start()
         p, last = progress.Progress(), 0.0
         tail: list[str] = []
         for line in proc.stdout:  # type: ignore[union-attr]
@@ -132,6 +160,9 @@ class Job:
             if time.time() - last >= poll:
                 self.save(progress=asdict(p))
                 last = time.time()
+        if share:
+            share.finish()
+            share.join(timeout=10)
         code = proc.wait()
         out.close()
         if (self.path / "CANCEL").exists():
@@ -141,7 +172,7 @@ class Job:
         else:
             state = "failed"
         extra = {"error": f"MrBayes stopped with exit code {code}", "log_tail": tail} if state == "failed" else {}
-        self.save(state=state, progress=asdict(p), finished=time.time(), **extra)
+        self.save(state=state, progress=asdict(p), finished=time.time(), gpu_share=None, **extra)
         return state
 
 
@@ -155,13 +186,46 @@ def next_job(jobs: Path) -> Path | None:
     return cand[0]
 
 
-def serve(jobs: Path, mb: str = "mb", iqtree: str = "iqtree2", idle: float = 5.0, once: bool = False) -> None:
+def _setup_log(jobs: Path) -> Path:
+    f = jobs / "server.log"
+    if not any(isinstance(h, logging.handlers.RotatingFileHandler) for h in log.handlers):
+        h = logging.handlers.RotatingFileHandler(f, maxBytes=2_000_000, backupCount=2)
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        log.addHandler(h)
+        log.setLevel(logging.INFO)
+    return f
+
+
+def serve(jobs: Path, mb: str = "mb", iqtree: str = "iqtree2", idle: float = 5.0, once: bool = False,
+          policy: Policy | None = None, reporter: AutoReporter | None = None) -> None:
+    """policy=None runs MrBayes at full speed; pass a Policy to share the GPU with the PC's user.
+
+    reporter files problems to the private reports repository automatically
+    (nobody sits at the GPU computer to press a button)."""
     jobs.mkdir(parents=True, exist_ok=True)
-    _write_json(jobs / "server.json", {"pid": os.getpid(), "started": time.time(), "mb": mb})
+    logfile = _setup_log(jobs)
+    log.info("service started (MrBayes: %s)", mb)
+    if reporter and not once:
+        reporter.start(logfile)
+    info = {"pid": os.getpid(), "started": time.time(), "mb": mb,
+            "sharing": {"idle_minutes": policy.idle_minutes, "busy_share": policy.busy_share} if policy else None}
     while True:
+        # Heartbeat, so the laptop's Connect screen can tell the service is alive.
+        _write_json(jobs / "server.json", {**info, "alive": time.time()})
         j = next_job(jobs)
         if j:
-            Job(j, mb, iqtree).run()
+            log.info("starting job %s", j.name)
+            try:
+                job = Job(j, mb, iqtree, policy)
+                state = job.run()
+            except Exception:
+                log.exception("job %s crashed the runner", j.name)
+                _write_json(j / "status.json", {**read_status(j), "state": "failed",
+                                                "error": "Dr. Dila's service hit an internal error."})
+                state, job = "failed", None
+            log.log(logging.ERROR if state == "failed" else logging.INFO, "job %s finished: %s", j.name, state)
+            if state == "failed" and reporter:
+                reporter.job_failed(j.name, read_status(j))
         elif once:
             return
         else:

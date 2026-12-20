@@ -12,6 +12,7 @@ import platform
 import secrets
 import shlex
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import asdict, dataclass
@@ -27,6 +28,17 @@ RESULT_GLOBS = ("drdila*", "mrbayes.out", "status.json", "settings.json", "setti
                 "renamed_taxa.json", "job.nex", "modelfinder.iqtree")
 
 
+def no_window() -> dict:
+    """On Windows, run ssh/scp without flashing a black console window."""
+    return {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # CREATE_NO_WINDOW
+
+
+def _ssh_opts(c: "Config") -> list[str]:
+    # accept-new: trust the GPU computer the first time it is seen (inside the private
+    # Tailscale network), and refuse if its identity ever changes afterwards.
+    return ["-o", "BatchMode=yes", "-o", f"ConnectTimeout={c.timeout}", "-o", "StrictHostKeyChecking=accept-new"]
+
+
 class Unreachable(ConnectionError):
     def __init__(self) -> None:
         super().__init__(UNREACHABLE)
@@ -39,7 +51,7 @@ class NotReady(ValueError):
 @dataclass
 class Config:
     host: str = "gpu-pc"  # Tailscale machine name of the GPU computer
-    user: str = ""  # Ubuntu user name there; empty = same as the laptop's
+    user: str = "drdila"  # Linux user on the GPU computer (made by its installer)
     jobs_dir: str = "drdila-jobs"  # relative to that user's home folder
     ssh: str = "ssh"
     scp: str = "scp"
@@ -49,9 +61,14 @@ class Config:
     @classmethod
     def load(cls, path: Path = CONFIG) -> "Config":
         try:
-            return cls(**json.loads(path.read_text()))
-        except FileNotFoundError:
+            known = cls.__dataclass_fields__
+            return cls(**{k: v for k, v in json.loads(path.read_text()).items() if k in known})
+        except (FileNotFoundError, ValueError):
             return cls()
+
+    @staticmethod
+    def exists(path: Path = CONFIG) -> bool:
+        return path.exists()
 
     def save(self, path: Path = CONFIG) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,9 +90,9 @@ class GpuComputer:
     # ---- low level ----
     def _ssh(self, remote_cmd: str, check_ok: bool = True) -> subprocess.CompletedProcess:
         c = self.cfg
-        args = [c.ssh, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={c.timeout}", c.target, remote_cmd]
+        args = [c.ssh, *_ssh_opts(c), c.target, remote_cmd]
         try:
-            r = subprocess.run(args, capture_output=True, text=True, timeout=c.timeout + 30)
+            r = subprocess.run(args, capture_output=True, text=True, timeout=c.timeout + 30, **no_window())
         except subprocess.TimeoutExpired:
             raise Unreachable() from None
         if r.returncode == 255:  # ssh's own code for "could not connect"
@@ -86,8 +103,7 @@ class GpuComputer:
 
     def _scp(self, *args: str) -> None:
         c = self.cfg
-        r = subprocess.run([c.scp, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={c.timeout}", "-q", *args],
-                           capture_output=True, text=True)
+        r = subprocess.run([c.scp, *_ssh_opts(c), "-q", *args], capture_output=True, text=True, **no_window())
         if r.returncode != 0:
             if "Could not resolve" in r.stderr or "timed out" in r.stderr or "Connection refused" in r.stderr:
                 raise Unreachable()
@@ -103,6 +119,14 @@ class GpuComputer:
             return True
         except (Unreachable, RuntimeError):
             return False
+
+    def server_info(self) -> dict:
+        """The service's heartbeat file; empty if the service has never run."""
+        r = self._ssh(f"cat {shlex.quote(self.cfg.jobs_dir)}/server.json 2>/dev/null || true")
+        try:
+            return json.loads(r.stdout) if r.stdout.strip() else {}
+        except ValueError:
+            return {}
 
     def submit(self, alignment: Path, settings: AnalysisSettings, start_tree: str | None = None) -> str:
         """Copy a job to the GPU computer and queue it. Returns the job id."""

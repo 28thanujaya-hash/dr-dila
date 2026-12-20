@@ -651,6 +651,12 @@ class RunningPage(Page):
         txt = words.get(state, state)
         if st.get("modelfinder_model"):
             txt += f" · model chosen: {st['modelfinder_model']}"
+        if state == "running":
+            share = {"full": "full speed (nobody is using the GPU computer)",
+                     "half": "half speed, because someone is using the GPU computer",
+                     "shared": "slower, because someone is using the GPU computer"}.get(st.get("gpu_share") or "")
+            if share:
+                txt += f" · {share}"
         self.state.setText(txt)
         p = st.get("progress") or {}
         g, t = p.get("generation", 0), p.get("total")

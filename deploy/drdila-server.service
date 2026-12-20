@@ -1,0 +1,23 @@
+# systemd unit for the Dr. Dila run service on the home GPU computer.
+# Installed by installer/gpu-pc/setup-gpu-pc.sh. Runs as user "drdila", at the
+# lowest CPU priority, and gives way on the GPU while someone uses the PC
+# (full speed after 5 idle minutes, half speed otherwise; change below).
+[Unit]
+Description=Dr. Dila run service (MrBayes on the GPU)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=drdila
+WorkingDirectory=/home/drdila
+ExecStart=/opt/drdila/venv/bin/python -m drdila.server --jobs /home/drdila/drdila-jobs --mb /usr/local/bin/mb --iqtree iqtree2 --idle-minutes 5 --busy-share 0.5 --report-hours 6
+Restart=always
+RestartSec=10
+Nice=19
+IOSchedulingClass=idle
+Environment=LD_LIBRARY_PATH=/usr/local/lib:/usr/local/cuda/lib64:/usr/lib/wsl/lib
+Environment=PATH=/usr/local/bin:/usr/local/cuda/bin:/usr/bin:/bin:/usr/lib/wsl/lib:/mnt/c/Windows/System32/WindowsPowerShell/v1.0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,65 @@
+name: installers
+
+# Builds Dr-Dila-Setup.exe (laptop) and Dr-Dila-GPU-Computer-Setup.zip. On main, the newest
+# build is published as the "laptop-latest" pre-release, so there is one stable download link.
+on:
+  push:
+    branches: [main]
+    paths: ["drdila/**", "installer/**", "pyproject.toml", ".github/workflows/laptop-installer.yml"]
+  pull_request:
+    paths: ["drdila/**", "installer/**", "pyproject.toml", ".github/workflows/laptop-installer.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[app]" pyinstaller
+      - name: Quick check that the app starts
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -c "import drdila.app.main, drdila.app.connect, drdila.client.pairing, drdila.reports; print('ok')"
+      - name: Build the app folder
+        run: pyinstaller --noconfirm --windowed --name "Dr Dila" --collect-submodules drdila installer/laptop/drdila_app.py
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          $ver = python -c "import drdila; print(drdila.__version__)"
+          & $iscc "/DAppVersion=$ver" installer/laptop/drdila.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item dist/Dr-Dila-Setup.exe
+      - name: Zip the GPU computer installer
+        shell: pwsh
+        run: Compress-Archive -Path installer/gpu-pc/* -DestinationPath dist/Dr-Dila-GPU-Computer-Setup.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dr-Dila-installers
+          path: |
+            dist/Dr-Dila-Setup.exe
+            dist/Dr-Dila-GPU-Computer-Setup.zip
+      - name: Publish the newest installer
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: laptop-latest
+          name: Dr. Dila installers (newest)
+          prerelease: true
+          files: |
+            dist/Dr-Dila-Setup.exe
+            dist/Dr-Dila-GPU-Computer-Setup.zip
+          body: |
+            Built from ${{ github.sha }}. See docs/installing.md.
+            - GPU computer: unzip Dr-Dila-GPU-Computer-Setup.zip and double-click Install-GPU-Computer.cmd.
+            - Laptop: double-click Dr-Dila-Setup.exe, then open Dr. Dila and press Connect.

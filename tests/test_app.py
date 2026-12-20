@@ -156,3 +156,28 @@ def test_bad_file_message(win, tmp_path):
     w.set_alignment(str(f))
     assert "isn't aligned" in w.pages[0].info.text() and w.alignment is None
     assert any(i.field == "alignment" for i in w.issues())
+
+
+def test_connect_dialog_shows_first_problem_and_saves_link(qapp, tmp_path, monkeypatch):
+    from drdila.app.connect import ConnectDialog
+    from drdila.client.connection import Config
+    from drdila.client.pairing import Result, Step
+    saved = []
+    monkeypatch.setattr(Config, "save", lambda self, path=None: saved.append(self.host))
+    bad = Result([Step("Tailscale is installed on this laptop", True),
+                  Step("This laptop is signed in to Tailscale", False, "Sign in with the family account.", "signin"),
+                  Step("The GPU computer is found and switched on"), Step("Dr. Dila is running on the GPU computer")])
+    d = ConnectDialog(None, Config(), run_check=lambda cfg: bad)
+    icon, title, detail, fix = d.rows[1]
+    assert icon.text() == "●" and "family" in detail.text() and fix.text() == "Sign in" and not saved
+    good = Result([Step(s.title, True) for s in bad.steps], host="gpu-pc.tail1234.ts.net")
+    d.run_check = lambda cfg: good
+    d.recheck()
+    assert saved == ["gpu-pc.tail1234.ts.net"] and "Connected" in d.summary.text()
+
+
+def test_report_text_has_no_sequences(win, tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "HOME", tmp_path)
+    (tmp_path / "app.log").write_text("Traceback: boom\nHomo ACGTACGTACGTACGTACGTACGTACGTACGTACGT\n")
+    t = win[0].report_text()
+    assert "boom" in t and "ACGTACGTACGT" not in t and "Dr. Dila" in t

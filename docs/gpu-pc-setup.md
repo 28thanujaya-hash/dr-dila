@@ -5,8 +5,9 @@ Dr. Dila analysis. It installs the CUDA toolkit, the BEAGLE library built for CU
 MrBayes 3.2.10 built with BEAGLE. Then it checks that MrBayes can see the GPU and measures
 the speed-up.
 
-Someone at the PC has to run these steps, because the PC isn't connected to Claude.
-Set aside about an hour. Copy each block into a terminal one at a time.
+**The easy way is the installer** (see [installing.md](installing.md)): it does steps 0–8
+by itself. This page is the manual way, for reference and for fixing problems.
+The speed test (step 6) is still done by hand.
 
 ## Versions used
 
@@ -235,6 +236,20 @@ laptop. Tailscale starts at boot on its own once systemd is on (step 7).
 
 If the GPU computer is off, Dr. Dila shows "The GPU computer cannot be reached. Please ask
 someone at home to switch it on."
+
+### Tailscale SSH: allow the laptop without a browser check
+
+In the Tailscale admin console (https://login.tailscale.com/admin/acls), the default
+policy's `ssh` rule uses `"action": "check"`, which asks for a browser sign-in every few
+hours. Dr. Dila connects in the background, so change it to `"accept"` and include the
+`drdila` user:
+
+```json
+"ssh": [
+  {"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self"],
+   "users": ["autogroup:nonroot", "root"]}
+]
+```
 
 ## If something fails
 
