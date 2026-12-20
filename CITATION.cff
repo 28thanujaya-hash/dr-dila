@@ -52,6 +52,28 @@ references:
     year: 2019
     doi: 10.1093/sysbio/syz020
   - type: article
+    title: "BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics"
+    authors:
+      - {family-names: Ayres, given-names: Daniel L.}
+      - {family-names: Darling, given-names: Aaron}
+      - {family-names: Zwickl, given-names: Derrick J.}
+      - {family-names: Beerli, given-names: Peter}
+      - {family-names: Holder, given-names: Mark T.}
+      - {family-names: Lewis, given-names: Paul O.}
+      - {family-names: Huelsenbeck, given-names: John P.}
+      - {family-names: Ronquist, given-names: Fredrik}
+      - {family-names: Swofford, given-names: David L.}
+      - {family-names: Cummings, given-names: Michael P.}
+      - {family-names: Rambaut, given-names: Andrew}
+      - {family-names: Suchard, given-names: Marc A.}
+    journal: Systematic Biology
+    volume: 61
+    issue: 1
+    start: 170
+    end: 173
+    year: 2012
+    doi: 10.1093/sysbio/syr100
+  - type: article
     title: "IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era"
     authors:
       - {family-names: Minh, given-names: Bui Quang}
@@ -78,6 +100,7 @@ references:
       - {family-names: Jermiin, given-names: Lars S.}
     journal: Nature Methods
     volume: 14
+    issue: 6
     start: 587
     end: 589
     year: 2017

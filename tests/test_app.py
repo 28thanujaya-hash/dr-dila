@@ -317,4 +317,4 @@ def test_about_credits_everyone():
     t = credits.about_text()
     for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "General Public License"):
         assert who in t
-    assert credits.citations_text().count("https://doi.org/") == 4
+    assert credits.citations_text().count("https://doi.org/") == 5

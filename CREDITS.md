@@ -15,8 +15,8 @@ programs that did the analysis (below), not only Dr. Dila.
 | Program | What it does in Dr. Dila | Licence | Cite |
 | --- | --- | --- | --- |
 | **MrBayes 3.2.10** (Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team), included in `third_party/mrbayes` | All Bayesian analyses | GPL-3.0 | Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space. *Systematic Biology* 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029 |
-| **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | Runs MrBayes's likelihood calculations on the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 |
-| **IQ-TREE 2 and ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues), installed on the GPU computer | "Choose the best model for me" | GPL-2.0 | Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution* 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015 — and Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. ModelFinder: fast model selection for accurate phylogenetic estimates. *Nature Methods* 14: 587–589. https://doi.org/10.1038/nmeth.4285 |
+| **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | Runs MrBayes's likelihood calculations on the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 — and the original BEAGLE paper, which MrBayes and BEAGLE also ask you to cite: Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics. *Systematic Biology* 61(1): 170–173. https://doi.org/10.1093/sysbio/syr100 |
+| **IQ-TREE 2 and ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues), installed on the GPU computer | "Choose the best model for me" | GPL-2.0 | Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution* 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015 — and Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. ModelFinder: fast model selection for accurate phylogenetic estimates. *Nature Methods* 14(6): 587–589. https://doi.org/10.1038/nmeth.4285 |
 
 Cite IQ-TREE 2 and ModelFinder only if "Choose the best model for me" was used. Cite BEAGLE
 whenever the run used the GPU, which in Dr. Dila is always.
@@ -29,6 +29,10 @@ whenever the run used the GPU, which in Dr. Dila is always.
   Jakovlić I, Zou H, Zhang J, Li WX, Wang GT. 2020. PhyloSuite: an integrated and scalable desktop
   platform for streamlined molecular sequence data management and evolutionary phylogenetics
   studies. *Molecular Ecology Resources* 20(1): 348–355. https://doi.org/10.1111/1755-0998.13096
+  PhyloSuite's own page asks for this paper. Its team has also published a step-by-step guide:
+  Xiang C-Y, Gao F, Jakovlić I, Lei H-P, Hu Y, Zhang H, Zou H, Wang G-T, Zhang D. 2023. Using
+  PhyloSuite for molecular phylogeny and tree-based analyses. *iMeta* 2(1): e87.
+  https://doi.org/10.1002/imt2.87
 - The idea of reading a run's commands next to every option follows the MrBayes manual
   (help text in `third_party/mrbayes/src/command.c`).
 
@@ -45,7 +49,10 @@ whenever the run used the GPU, which in Dr. Dila is always.
 | Inno Setup (Jordan Russell and Martijn Laan) | Builds the laptop installer | Inno Setup licence |
 
 Example data in the tests is made up. MrBayes's own example files are in
-`third_party/mrbayes/examples`.
+`third_party/mrbayes/examples`. The primate example used in the Dr. Dila mockup is MrBayes's `primates.nex`,
+which comes from: Hayasaka K, Gojobori T, Horai S. 1988. Molecular phylogeny and evolution of
+primate mitochondrial DNA. *Molecular Biology and Evolution* 5(6): 626–644.
+https://doi.org/10.1093/oxfordjournals.molbev.a040524
 
 ## Licence notices
 
