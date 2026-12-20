@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import clockrate, nexus, reports
+from .. import clockrate, credits, nexus, reports
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from .connect import ConnectDialog

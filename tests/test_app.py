@@ -318,3 +318,12 @@ def test_about_credits_everyone():
     for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "General Public License"):
         assert who in t
     assert credits.citations_text().count("https://doi.org/") == 5
+
+
+def test_about_dialog_opens(win, monkeypatch):
+    """The About button must show Dr. Dila's credits, not Python's built-in credits()."""
+    w, _ = win
+    shown = {}
+    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QPlainTextEdit).toPlainText()))
+    w.about()
+    assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
