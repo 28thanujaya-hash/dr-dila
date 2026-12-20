@@ -22,7 +22,7 @@ days on a laptop finish much faster.
   priority, with no windows. Both numbers can be changed in `deploy/drdila-server.service`.
 - **Error reports are kept privately:** this repository holds code only. Error reports,
   logs and anything else collected from the people using Dr. Dila go to a separate
-  **private** repository (`dr-dila-reports`) as GitHub issues. The laptop sends a report
+  **private** repository, [dr-dila-reports](https://github.com/28thanujaya-hash/dr-dila-reports) (visible only to the project owner), as GitHub issues. The laptop sends a report
   when its user presses *Send error report* (after a preview). The GPU computer sends by
   itself, because nobody watches it: a failed run at once, and other warnings every 6
   hours. Sequences are never sent, and Dr. Dila refuses to send to a repository that
