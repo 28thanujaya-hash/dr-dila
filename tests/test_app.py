@@ -154,8 +154,10 @@ def test_bad_file_message(win, tmp_path):
     f = tmp_path / "bad.fasta"
     f.write_text(">a\nAC\n>b\nACG\n>c\nAC\n>d\nAC\n")
     w.set_alignment(str(f))
-    assert "isn't aligned" in w.pages[0].info.text() and w.alignment is None
-    assert any(i.field == "alignment" for i in w.issues())
+    assert w.alignment is None and w.pages[0].info.text() == ""  # shown once, not twice
+    issue = [i for i in w.issues() if i.field == "alignment"]
+    assert len(issue) == 1 and "isn't aligned" in issue[0].message
+    assert "isn't aligned" in w.pages[0].msgs["alignment"].text()
 
 
 def test_connect_dialog_shows_first_problem_and_saves_link(qapp, tmp_path, monkeypatch):
@@ -181,3 +183,64 @@ def test_report_text_has_no_sequences(win, tmp_path, monkeypatch):
     (tmp_path / "app.log").write_text("Traceback: boom\nHomo ACGTACGTACGTACGTACGTACGTACGTACGTACGT\n")
     t = win[0].report_text()
     assert "boom" in t and "ACGTACGTACGT" not in t and "Dr. Dila" in t
+
+
+# ---- faults found in the 20 December laptop dry run ----
+
+def test_start_tree_dropped_when_back_to_random(win, tmp_path):
+    w, gpu = win
+    t = tmp_path / "t.nwk"
+    t.write_text("((Homo_sapiens,Pan),(Gorilla,Mouse));")
+    sc = w.pages[2].start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    assert "starttree=current" in w.commands() and not [i for i in w.issues() if i.field == "start_tree"]
+    sc.setCurrentIndex(sc.findData("random"))
+    w.refresh()
+    assert "starttree=current" not in w.commands() and "begin trees" not in w.commands()
+    assert w.tree_for_run() is None
+
+
+def test_start_tree_for_other_sequences_is_refused(win, tmp_path):
+    w, _ = win
+    t = tmp_path / "t.nwk"
+    t.write_text("((a,b),(c,d));")
+    sc = w.pages[2].start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    msg = [i.message for i in w.issues() if i.field == "start_tree"]
+    assert msg and "aren't in the sequence file" in msg[0]
+    t.write_text("((Homo_sapiens,Pan),Gorilla);")
+    w.set_start_tree(str(t))
+    assert "missing 1" in [i.message for i in w.issues() if i.field == "start_tree"][0]
+
+
+def test_calibration_must_name_a_sequence_or_group(win):
+    from drdila.settings import Calibration
+    w, _ = win
+    w.settings.clock = True
+    w.settings.calibrations = [Calibration("root", "uniform(60,90)")]
+    assert any(i.field == "calibrations" and i.level == "error" for i in w.issues())
+    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
+    assert not any(i.field == "calibrations" and i.level == "error" for i in w.issues())
+
+
+def test_no_cancel_or_results_buttons_without_a_run(win):
+    w, _ = win
+    assert not w.pages[4].cancel.isEnabled()
+    assert not w.pages[5].open_tree.isEnabled() and not w.pages[5].resum.isEnabled()
+
+
+def test_stepping_stone_summary_has_no_early_stop(win):
+    w, _ = win
+    w.settings.stepping_stone = True
+    run = dict((k, v) for k, v, _ in w.summary())["Run length"]
+    assert "stop early" not in run and "full length" in run
+
+
+def test_banner_names_laptop_cause(win):
+    w, _ = win
+    w.set_reachable(False, "Tailscale isn't installed on this laptop.")
+    assert "Tailscale" in w.banner.text()
+    w.set_reachable(False)
+    assert w.banner.text() == M.UNREACHABLE

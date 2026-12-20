@@ -47,7 +47,10 @@ end;
 function InitializeSetup: Boolean;
 begin
   Result := True;
-  if not FileExists(ExpandConstant('{sys}\OpenSSH\ssh.exe')) then
+  { The installer is 32-bit, so {sys} is SysWOW64, which has no OpenSSH. {sysnative} is the real System32. }
+  if not WizardSilent and
+     not FileExists(ExpandConstant('{sysnative}\OpenSSH\ssh.exe')) and
+     not FileExists(ExpandConstant('{sys}\OpenSSH\ssh.exe')) then
     MsgBox('Windows'' built-in SSH client was not found. Dr. Dila needs it to reach the GPU computer.' + #13#10 +
            'Turn it on in Settings > Apps > Optional features > OpenSSH Client.', mbInformation, MB_OK);
 end;

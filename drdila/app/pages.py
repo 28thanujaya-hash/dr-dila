@@ -228,7 +228,7 @@ class DataPage(Page):
     def show_alignment(self, path: str, aln, error: str | None) -> None:
         self.path.setText(path)
         if error:
-            set_message(self.info, error, "error")
+            set_message(self.info, "")  # the reason is shown once, under the file box
             return
         n = len(aln.names)
         set_message(self.info, f"✓ {n:,} sequences · {aln.nchar:,} sites · aligned", "note")
@@ -345,7 +345,8 @@ class ModelPage(Page):
         cv.addWidget(self.cals)
         ch = QHBoxLayout()
         ca, cr = QPushButton("Add calibration"), QPushButton("Remove selected")
-        ca.clicked.connect(lambda: (self._add_cal(Calibration("root", "uniform(60,90)")), self.app.refresh()))
+        ca.clicked.connect(lambda: (self._add_cal(Calibration("group1" if self.app.settings.constraints else "",
+                                                                "uniform(60,90)")), self.app.refresh()))
         cr.clicked.connect(lambda: (self.cals.removeRow(self.cals.currentRow()), self.app.refresh()))
         ch.addWidget(ca)
         ch.addWidget(cr)
@@ -443,6 +444,8 @@ class RunPage(Page):
         h.addWidget(self.len)
         h.addWidget(self.ngen)
         self.len.currentIndexChanged.connect(self._len)
+        self.len.setAccessibleName("Run length")
+        self.ngen.setAccessibleName("Run length in steps")
         self.row("Run length", w, cmd="MrBayes: mcmc ngen", field="ngen")
         self.focus["ngen"] = self.ngen
         self.binds.append(Bound(self.ngen, "ngen"))
@@ -475,6 +478,7 @@ class RunPage(Page):
         st = combo([("Random (MrBayes default)", "random"), ("A tree I provide", "user")])
         self.row("Starting tree", st, cmd="MrBayes: startvals tau= V=, then mcmc starttree=current nperts",
                  bind=self.bind(st, "start_tree", default="random"))
+        self.start_combo = st
         tw = QWidget()
         th = QHBoxLayout(tw)
         th.setContentsMargins(0, 0, 0, 0)
@@ -628,6 +632,7 @@ class RunningPage(Page):
         h = QHBoxLayout()
         self.cancel = QPushButton("Cancel run")
         self.cancel.clicked.connect(self._cancel)
+        self.cancel.setEnabled(False)  # nothing to cancel until a run starts
         h.addWidget(self.cancel)
         h.addStretch()
         self.lay.addLayout(h)
@@ -667,7 +672,7 @@ class RunningPage(Page):
         a = p.get("asdsf")
         self.agree.setText(f"{a:.4f} (target below {self.app.settings.stopval})" if a is not None else "Not measured yet")
         set_message(self.err, st.get("error", "") if state == "failed" else "", "error")
-        self.cancel.setEnabled(state in ("queued", "modelfinder", "running"))
+        self.cancel.setEnabled(bool(self.app.job_id) and state in ("queued", "modelfinder", "running"))
 
 
 # ---------------------------------------------------------------- 6. Results
@@ -715,6 +720,7 @@ class ResultsPage(Page):
         self.lay.addWidget(label("Saved with the results: the settings, the exact MrBayes commands and the random seeds, "
                                  "so the run can be repeated.", "note"))
         self.finish()
+        self.show_results(None)
 
     def show_results(self, folder: str | None) -> None:
         self.where.setText(f"Results saved in {folder}" if folder else "Results appear here when a run finishes.")

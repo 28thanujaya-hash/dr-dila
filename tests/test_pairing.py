@@ -44,3 +44,14 @@ def test_service_not_running_then_linked(monkeypatch, tmp_path):
     (tmp_path / "drdila-jobs" / "server.json").write_text(json.dumps({"alive": time.time()}))
     r = check(cfg(), cli=TS)
     assert r.ok and r.host == "gpu-pc.tail1234.ts.net"
+
+
+def test_local_reason(monkeypatch):
+    from drdila.client.pairing import NO_TAILSCALE, SIGNED_OUT, local_reason
+    import drdila.client.pairing as p
+    monkeypatch.setattr(p, "tailscale_cli", lambda: None)
+    assert local_reason() == NO_TAILSCALE
+    monkeypatch.setenv("FAKE_TS", "signedout")
+    assert local_reason(TS) == SIGNED_OUT
+    monkeypatch.setenv("FAKE_TS", "online")
+    assert local_reason(TS) is None

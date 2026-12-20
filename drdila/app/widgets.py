@@ -115,10 +115,11 @@ class Bound:
         if default is not None:
             self.marker = QWidget()
             h = QHBoxLayout(self.marker)
-            h.setContentsMargins(0, 0, 0, 0)
+            h.setContentsMargins(0, 2, 0, 4)
             h.addWidget(label("Changed from default", "cmd", wrap=False))
             reset = QPushButton("Reset")
-            reset.setFixedHeight(26)
+            reset.setAccessibleName("Reset to default")
+            self.marker.setMinimumHeight(reset.sizeHint().height() + 6)  # never cut off
             reset.clicked.connect(lambda: (self.set(self.default), changed and changed()))
             h.addWidget(reset)
             h.addStretch()

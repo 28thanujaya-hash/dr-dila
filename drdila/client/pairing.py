@@ -73,6 +73,23 @@ def find_gpu_computer(status: dict, name: str = GPU_NAME) -> dict | None:
     return None
 
 
+NO_TAILSCALE = ("The GPU computer can't be reached because Tailscale isn't installed on this laptop. "
+                "Press Connect… to set up the link.")
+SIGNED_OUT = ("The GPU computer can't be reached because Tailscale on this laptop is signed out. "
+              "Press Connect… to sign in.")
+
+
+def local_reason(cli: str | None = None) -> str | None:
+    """If the problem is on this laptop, say so; None means look at the GPU computer."""
+    cli = cli or tailscale_cli()
+    if not cli:
+        return NO_TAILSCALE
+    st = _status(cli)
+    if not st or st.get("BackendState") != "Running":
+        return SIGNED_OUT
+    return None
+
+
 def sign_in(cli: str | None = None) -> None:
     """Start Tailscale's own sign-in (it opens the browser)."""
     cli = cli or tailscale_cli()

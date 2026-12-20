@@ -73,6 +73,10 @@ def check(s: AnalysisSettings) -> list[Issue]:
             add(ERROR, STEP_MODEL, "clock_tree_prior", "Tree prior for a dated tree must be uniform or birth-death.")
         if not s.calibrations:
             add(WARNING, STEP_MODEL, "calibrations", "No calibrations: the tree will be dated in relative units, not millions of years. Add a calibration for ages in time.")
+        # command.c DoCalibrateParm: the target must be a taxon or a defined constraint.
+        if any(not c.target.strip() for c in s.calibrations):
+            add(ERROR, STEP_MODEL, "calibrations", "Each calibration needs a group: a sequence name, or group1 "
+                "(the group under 'Keep these sequences together').")
     elif s.calibrations:
         add(WARNING, STEP_MODEL, "calibrations", "Calibrations are set but Dated tree is off, so they will be ignored.")
     if s.use_modelfinder and not s.partitions:
@@ -85,10 +89,12 @@ def check(s: AnalysisSettings) -> list[Issue]:
         add(ERROR, STEP_RUN, "ngen", "Run length is shorter than the gap between saved trees, so no trees would be saved. Use more steps.")
     if s.nruns < 1 or s.nchains < 1:
         add(ERROR, STEP_RUN, "nruns", "Runs and chains must each be at least 1.")
-    if s.stoprule and s.nruns < 2:
+    if s.stoprule and s.stepping_stone:
+        add(NOTE, STEP_RUN, "stoprule", "Model comparison (stepping-stone) runs its full length: Stop early doesn't apply to it.")
+    if s.stoprule and s.nruns < 2 and not s.stepping_stone:
         # mcmc.c: split-frequency agreement is only computed between 2 or more runs
         add(ERROR, STEP_RUN, "stoprule", "Stopping early compares independent runs, so it needs at least 2 runs. Set runs to 2 or more, or turn it off.")
-    if s.stoprule and not 0 < s.stopval < 1:
+    if s.stoprule and not s.stepping_stone and not 0 < s.stopval < 1:
         add(ERROR, STEP_RUN, "stopval", "The agreement target must be between 0 and 1.")
     if s.temp <= 0:
         add(ERROR, STEP_RUN, "temp", "Chain heating must be a number above 0.")

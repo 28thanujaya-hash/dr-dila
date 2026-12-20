@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
 
 from .. import nexus, reports
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
+from ..client import pairing
 from .connect import ConnectDialog
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow):
         self.alignment: nexus.Alignment | None = None
         self.alignment_path: str | None = None
         self.start_tree: str | None = None
+        self.alignment_error: str | None = None
         self.reachable = True
         self.job_id: str | None = None
         self.job_status: dict = {}
@@ -122,6 +124,12 @@ class MainWindow(QMainWindow):
         if run_async and gpu is None and not Config.exists():
             QTimer.singleShot(300, self.connect_gpu)  # first start: link to the GPU computer
 
+    def local_reason(self) -> str | None:
+        """Why the GPU computer can't be reached, when the cause is on this laptop."""
+        if not hasattr(self.gpu, "cfg"):  # a stand-in used by tests
+            return None
+        return pairing.local_reason()
+
     def connect_gpu(self) -> None:
         d = ConnectDialog(self, self.gpu.cfg, run_async=self.bg if self.run_async else None)
         d.exec_()
@@ -163,12 +171,38 @@ class MainWindow(QMainWindow):
     def issues(self) -> list[Issue]:
         out = []
         if not self.alignment:
-            out.append(Issue(ERROR, STEP_DATA, "alignment", "Choose an aligned sequence file."))
+            out.append(Issue(ERROR, STEP_DATA, "alignment", self.alignment_error or "Choose an aligned sequence file."))
         elif self.settings.outgroup and self.settings.outgroup not in [self.alignment.renamed.get(n, n) for n in self.alignment.names]:
             out.append(Issue(ERROR, STEP_DATA, "outgroup", "The outgroup isn't one of the sequences in the file."))
-        if self.settings.start_tree == "user" and not self.start_tree:
+        s = self.settings
+        if s.start_tree == "user" and not self.start_tree:
             out.append(Issue(ERROR, 3, "start_tree", "Choose a start tree file, or set Starting tree back to Random."))
-        return out + check(self.settings)
+        names = set()
+        if self.alignment:
+            names = set(self.alignment.names) | {self.alignment.renamed.get(n, n) for n in self.alignment.names}
+        if s.start_tree == "user" and self.start_tree and self.alignment:
+            tree = nexus.newick_taxa(self.start_tree)
+            unknown = [n for n in tree if n not in names]
+            kept = [n for n in self.alignment.names if self.alignment.renamed.get(n, n) not in s.delete_taxa]
+            missing = [self.alignment.renamed.get(n, n) for n in kept
+                       if n not in tree and self.alignment.renamed.get(n, n) not in tree]
+            if unknown:
+                out.append(Issue(ERROR, 3, "start_tree", f"The start tree has names that aren't in the sequence file: "
+                                 f"{', '.join(unknown[:5])}{' …' if len(unknown) > 5 else ''}. Choose the tree made for this file."))
+            elif missing:
+                out.append(Issue(ERROR, 3, "start_tree", f"The start tree is missing {len(missing)} of the sequences, such as "
+                                 f"{', '.join(missing[:3])}. It must contain every sequence."))
+        if s.clock and self.alignment:
+            groups = {k.name for k in s.constraints}
+            bad = [c.target for c in s.calibrations if c.target.strip() and c.target not in names | groups]
+            if bad:
+                out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so MrBayes can't "
+                                 "date it. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
+        return out + check(s)
+
+    def tree_for_run(self) -> str | None:
+        """The start tree, only while 'A tree I provide' is chosen."""
+        return self.start_tree if self.settings.start_tree == "user" else None
 
     def refresh(self) -> None:
         if self._loading or not hasattr(self, "pages"):
@@ -195,7 +229,8 @@ class MainWindow(QMainWindow):
             ("Model", f"{model} · rates {s.model.rates}", 1),
             ("Partitions", f"{len(s.partitions)}" if s.partitions else "None", 1),
             ("Dated tree", f"{s.clock_model} clock · {len(s.calibrations)} calibration(s)" if s.clock else "No", 1),
-            ("Run length", f"{s.ngen:,} steps" + (f", stop early at {s.stopval}" if s.stoprule else ""), 2),
+            ("Run length", f"{s.ngen:,} steps" + (", full length (model comparison)" if s.stepping_stone else
+                                                  f", stop early at {s.stopval}" if s.stoprule else ""), 2),
             ("Runs × chains", f"{s.nruns} × {s.nchains}", 2),
             ("Tree saved every", f"{s.samplefreq:,} steps", 2),
             ("Computer", f"Home GPU computer, {s.beagle_precision} precision", 2),
@@ -204,7 +239,7 @@ class MainWindow(QMainWindow):
 
     def commands(self) -> str:
         try:
-            return build(self.settings, run_name="drdila", start_tree_newick=self.start_tree)
+            return build(self.settings, run_name="drdila", start_tree_newick=self.tree_for_run())
         except Exception as e:
             return f"[Not ready: {e}]"
 
@@ -215,7 +250,7 @@ class MainWindow(QMainWindow):
             err = None
         except (OSError, nexus.AlignmentError) as e:
             self.alignment, err = None, str(e)
-        self.alignment_path = path
+        self.alignment_path, self.alignment_error = path, err
         if self.alignment:
             self.pages[0].dtype.setCurrentIndex(self.pages[0].dtype.findData(self.alignment.guess_data_type()))
         self.pages[0].show_alignment(path, self.alignment, err)
@@ -249,8 +284,9 @@ class MainWindow(QMainWindow):
         self.load_settings(s)
 
     # ---- the GPU computer ----
-    def set_reachable(self, ok: bool) -> None:
+    def set_reachable(self, ok: bool, reason: str | None = None) -> None:
         self.reachable = ok
+        self.banner.setText(reason or UNREACHABLE)
         self.banner.setVisible(not ok)
         self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
         self.conn.setStyleSheet(f"color: {'#1d7a3a' if ok else '#b3261e'};")
@@ -260,14 +296,15 @@ class MainWindow(QMainWindow):
         def work():
             ok = self.gpu.reachable()
             st = self.gpu.status(self.job_id) if ok and self.job_id else None
-            return ok, st
+            why = None if ok else self.local_reason()
+            return ok, st, why
 
         def done(res, err):
             if err or res is None:
                 self.set_reachable(False)
                 return
-            ok, st = res
-            self.set_reachable(ok)
+            ok, st, why = res
+            self.set_reachable(ok, why)
             if st is not None:
                 self.on_status(st)
         self.bg(work, done)
@@ -276,7 +313,7 @@ class MainWindow(QMainWindow):
         self.refresh()
         if not self.alignment_path:
             return
-        path, s, tree = Path(self.alignment_path), self.settings, self.start_tree
+        path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
 
         def done(job_id, err):
             if isinstance(err, (Unreachable, NotReady)):
