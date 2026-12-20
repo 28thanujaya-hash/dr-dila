@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+"""Stand-in for IQ-TREE ModelFinder in tests."""
+open("modelfinder.iqtree", "w").write("Best-fit model according to BIC: HKY+F+G4\n")

@@ -144,11 +144,65 @@ grep -i "beagle\|resource" gpu.log | head
 Send back the two `real` times and the `grep` lines. That tells us how big the speed-up is
 before we build the app around it.
 
-## Step 7. Later: start the run service at boot
+## Step 7. Install the Dr. Dila run service
 
-Dr. Dila's background service (not written yet) will be installed so that it starts when the
-PC is switched on. That way, switching the PC on is all anyone at home has to do. The steps
-will be added here when the service exists.
+The run service waits for jobs from the laptop, runs them on the GPU, and continues an
+interrupted run from its checkpoint after a power cut.
+
+Install IQ-TREE, which runs ModelFinder when "Choose the best model for me" is picked:
+
+```bash
+sudo apt-get install -y iqtree
+iqtree2 --version
+```
+
+If `iqtree2` isn't found after that, download IQ-TREE 2 for Linux from
+https://github.com/iqtree/iqtree2/releases and put `iqtree2` in `/usr/local/bin`.
+
+Install Dr. Dila's Python code and try the service once:
+
+```bash
+cd ~/dr-dila
+git pull
+sudo apt-get install -y python3-pip
+pip install --user --break-system-packages -e .
+mkdir -p ~/drdila-jobs
+python3 -m drdila.server --once
+```
+
+It should exit straight away, because there are no jobs yet.
+
+### Start it automatically
+
+**On Linux, or WSL2 with systemd turned on:** in WSL, first add these lines to
+`/etc/wsl.conf` and restart WSL with `wsl --shutdown` in PowerShell:
+
+```
+[boot]
+systemd=true
+```
+
+Then, replacing `YOURNAME` with the Ubuntu user name:
+
+```bash
+sudo cp ~/dr-dila/deploy/drdila-server@.service /etc/systemd/system/
+sudo systemctl enable --now drdila-server@YOURNAME
+systemctl status drdila-server@YOURNAME
+```
+
+**On Windows with WSL2, also start WSL when the PC starts.** Otherwise the service only
+runs once someone opens Ubuntu. In Windows Task Scheduler, choose Create Task:
+
+- General: "Run whether user is logged on or not".
+- Triggers: "At startup".
+- Actions: Program `C:\Windows\System32\wsl.exe`, arguments `-d Ubuntu-24.04 --exec sleep infinity`.
+- Settings: untick "Stop the task if it runs longer than".
+
+After a restart, `systemctl status drdila-server@YOURNAME` inside Ubuntu should show
+"active (running)", without anyone logging in.
+
+The laptop connection (Tailscale and SSH) is set up in the next step, which will be
+added with the laptop part of the app.
 
 ## If something fails
 

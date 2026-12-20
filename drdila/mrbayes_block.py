@@ -35,10 +35,12 @@ def _site_model_cmds(m: SiteModel, data_type: str, applyto: str) -> list[str]:
     return out
 
 
-def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str | None = None) -> str:
+def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str | None = None,
+          append: bool = False) -> str:
     """Return the MrBayes block. Raises InvalidSettings if a check blocks the run.
 
     With use_modelfinder, the caller first sets s.model from modelfinder.parse().
+    append=True continues an interrupted run from its checkpoint (mcmc append=yes).
     """
     issues = check(s)
     if blocking(issues):
@@ -59,7 +61,7 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
     if s.swapseed is not None:
         gpu += f" swapseed={s.swapseed}"
     c(gpu + ";")
-    c(f"log start filename={run_name}.log replace;")
+    c(f"log start filename={run_name}.log {'append' if append else 'replace'};")
 
     if s.exclude_sites.strip():
         c(f"exclude {s.exclude_sites.strip()};")
@@ -100,7 +102,9 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
     run = (f"ngen={s.ngen} nruns={s.nruns} nchains={s.nchains} temp={s.temp} "
            f"samplefreq={s.samplefreq} printfreq={s.printfreq} diagnfreq={s.diagnfreq} "
            f"checkpoint=yes checkfreq={s.checkfreq} filename={run_name}")
-    if start_tree_newick:
+    if append:
+        run += " append=yes"
+    elif start_tree_newick:
         c("startvals tau=start V=start;")
         run += f" starttree=current nperts={s.nperts}"
     if s.stepping_stone:
