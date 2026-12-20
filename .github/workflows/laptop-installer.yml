@@ -30,7 +30,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -c "import drdila.app.main, drdila.app.connect, drdila.client.pairing, drdila.reports; print('ok')"
       - name: Build the app folder
-        run: pyinstaller --noconfirm --windowed --name "Dr Dila" --collect-submodules drdila installer/laptop/drdila_app.py
+        run: pyinstaller --noconfirm --windowed --name "Dr Dila" --collect-submodules drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
       - name: Build the installer
         shell: pwsh
         run: |

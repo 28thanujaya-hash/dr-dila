@@ -22,6 +22,7 @@ from .. import nexus, reports
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from .connect import ConnectDialog
+from .treeview import open_tree_file
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, STEP_DATA, Issue, check
@@ -408,7 +409,12 @@ class MainWindow(QMainWindow):
             return
         p = Path(self.results_dir)
         if what == "tree":
-            p = next(iter(sorted(p.glob("*.con.tre"))), p)
+            tre = next(iter(sorted(p.glob("*.con.tre"))), None)
+            if tre is None:
+                QMessageBox.information(self, "Dr. Dila", "This run has no summary tree (model comparison runs don't make one).")
+                return
+            self.tree_window = open_tree_file(str(tre), self)  # Dr. Dila's own viewer
+            return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
     def report_text(self) -> str:

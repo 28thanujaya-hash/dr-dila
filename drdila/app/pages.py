@@ -703,7 +703,7 @@ class ResultsPage(Page):
         self.where = label("Results appear here when a run finishes.")
         self.lay.addWidget(self.where)
         h = QHBoxLayout()
-        self.open_tree = QPushButton("Open tree (FigTree or default viewer)")
+        self.open_tree = QPushButton("Show tree")
         self.open_dir = QPushButton("Open results folder")
         self.open_tree.clicked.connect(lambda: self.app.open_result("tree"))
         self.open_dir.clicked.connect(lambda: self.app.open_result("folder"))
@@ -725,7 +725,7 @@ class ResultsPage(Page):
         self.binds[-1].set = lambda v: self.burn.setValue(int(v))  # type: ignore[method-assign]
         self.msgs["burninfrac"] = message("error")
         self.lay.addWidget(self.msgs["burninfrac"])
-        cf = combo([("FigTree (with support values)", "figtree"), ("Simple Newick", "simple")])
+        cf = combo([("With support values (FigTree format)", "figtree"), ("Simple Newick", "simple")])
         self.row("Tree file format", cf, cmd="MrBayes: sumt conformat", bind=Bound(cf, "conformat"))
         self.advanced("Advanced: consensus")
         ct = combo([("Majority rule (50%)", "halfcompat"), ("All compatible groups", "allcompat")])

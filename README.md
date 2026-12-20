@@ -44,6 +44,7 @@ days on a laptop finish much faster.
 | `progress.py` | Reads MrBayes output for the Running screen |
 | `nexus.py` | Reads FASTA or NEXUS alignments and writes the NEXUS file MrBayes needs |
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `pairing.py` runs the Connect checks |
+| `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; reroot, collapse, colour, layouts, export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
 | `app/` | The six-step desktop app (PyQt5, the same toolkit as PhyloSuite). Screenshots in `docs/screenshots` |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume. `courtesy.py` gives way to the PC's user |
@@ -76,7 +77,8 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 - [x] Error reports to the private reports repository (button on the laptop, automatic on the GPU computer)
 - [x] GPU computer installer and Windows laptop installer
 - [ ] First real install on the GPU computer, and the CPU vs GPU speed test
-- [ ] Built-in tree viewer (for now the tree opens in FigTree)
+- [x] Built-in tree viewer: support values, reroot, collapse or colour clades, three layouts, PNG/SVG/PDF export
+- [ ] Trace and convergence plots
 
 ## Licence
 

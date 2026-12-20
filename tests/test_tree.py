@@ -1,0 +1,78 @@
+"""The built-in tree viewer: reading MrBayes summary trees, rerooting, exporting."""
+import os
+
+import pytest
+
+from drdila import tree as T
+
+# Same shape as MrBayes's conformat=figtree output (made-up taxa and values).
+CON_TRE = """#NEXUS
+begin taxa;
+\tdimensions ntax=5;
+\ttaxlabels A_one B_two C D E;
+end;
+begin trees;
+\ttranslate
+\t\t1\tA_one,
+\t\t2\tB_two,
+\t\t3\tC,
+\t\t4\tD,
+\t\t5\tE
+\t\t;
+   tree con_50_majrule = [&U] (1[&prob=1.0]:0.5[&length_mean=0.5],2[&prob=1.0]:0.3,((3[&prob=1.0]:0.1,4[&prob=1.0]:0.2)[&prob=9.5e-01,prob(percent)="95"]:0.05[&length_mean=0.05],5[&prob=1.0]:0.4)[&prob=6.0e-01]:0.1);
+end;
+"""
+
+
+def test_reads_mrbayes_figtree_format():
+    r = T.read_nexus_tree(CON_TRE)
+    assert [l.name for l in r.leaves()] == ["A_one", "B_two", "C", "D", "E"]
+    cd = r.children[2].children[0]
+    assert cd.support == 0.95 and cd.length == 0.05 and r.children[2].support == 0.6
+
+
+def test_reads_simple_newick_with_support_labels():
+    r = T.parse_newick("(A:0.1,B:0.2,('C d':0.1,D:0.1)0.87:0.3);")
+    assert r.children[2].support == 0.87 and r.children[2].children[0].name == "C d"
+
+
+def test_reroot_keeps_tips_supports_and_total_length():
+    r = T.read_nexus_tree(CON_TRE)
+    total = sum(n.length or 0 for n in r.walk())
+    e = [n for n in r.walk() if n.name == "E"][0]
+    r2 = T.reroot(r, e)
+    assert sorted(l.name for l in r2.leaves()) == ["A_one", "B_two", "C", "D", "E"]
+    assert e in r2.children and len(r2.children) == 2
+    assert abs(sum(n.length or 0 for n in r2.walk()) - total) < 1e-9
+    cd = [n for n in r2.walk() if sorted(l.name for l in n.leaves()) == ["C", "D"]][0]
+    assert cd.support == 0.95  # a clade's support moves with it
+    assert T.to_newick(r2).count("(") == 4
+
+
+def test_bad_tree():
+    with pytest.raises(T.TreeError):
+        T.read_nexus_tree("begin trees; end;")
+
+
+def test_viewer_layouts_collapse_colour_and_export(tmp_path):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PyQt5.QtWidgets")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841
+    from drdila.app.treeview import TreeViewer
+    f = tmp_path / "x.con.tre"
+    f.write_text(CON_TRE)
+    w = TreeViewer(T.read_nexus_tree(CON_TRE), "x")
+    clade = w.root.children[2]
+    w.select(clade)
+    assert w.btn_collapse.isEnabled() and "60%" in w.hint.text()
+    w.toggle_collapse()
+    clade.colour = "#c0392b"
+    for i in range(w.layout_box.count()):
+        w.layout_box.setCurrentIndex(i)
+    w.select([n for n in w.root.walk() if n.name == "E"][0])
+    w.reroot_selected()
+    for ext in ("png", "svg", "pdf"):
+        out = tmp_path / f"tree.{ext}"
+        w.render_to(str(out))
+        assert out.stat().st_size > 500
+    assert "<svg" in (tmp_path / "tree.svg").read_text()
