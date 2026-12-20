@@ -2,7 +2,7 @@
 
 Dr. Dila is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
 It's made for a researcher who doesn't want to use the command line. All runs go to a
-home GPU computer (NVIDIA RTX 3060) that uses BEAGLE and CUDA, so runs that used to take
+GPU computer (any PC with a recent NVIDIA graphics card) that uses BEAGLE and CUDA, so runs that used to take
 days on a laptop finish much faster.
 
 ## How it fits together
@@ -22,7 +22,7 @@ days on a laptop finish much faster.
   priority, with no windows. Both numbers can be changed in `deploy/drdila-server.service`.
 - **Error reports are kept privately:** this repository holds code only. Error reports,
   logs and anything else collected from the people using Dr. Dila go to a separate
-  **private** repository, [dr-dila-reports](https://github.com/28thanujaya-hash/dr-dila-reports) (visible only to the project owner), as GitHub issues. The laptop sends a report
+  **private** repository of your own, as GitHub issues. Its name and key are entered when the GPU computer is set up and are kept only on your computers, never in this repository. The laptop sends a report
   when its user presses *Send error report* (after a preview). The GPU computer sends by
   itself, because nobody watches it: a failed run at once, and other warnings every 6
   hours. Sequences are never sent, and Dr. Dila refuses to send to a repository that
@@ -56,7 +56,7 @@ Run the tests with `pip install -e ".[test,app]"` and then `pytest`.
 
 See **[docs/installing.md](docs/installing.md)**. In short:
 
-1. **GPU computer (Windows PC with the RTX 3060):** download `Dr-Dila-GPU-Computer-Setup.zip`
+1. **GPU computer (a Windows PC with an NVIDIA graphics card):** download `Dr-Dila-GPU-Computer-Setup.zip`
    from [Releases](../../releases/tag/laptop-latest), unzip it, and double-click
    `Install-GPU-Computer.cmd`. It sets up everything and starts Dr. Dila at every boot, hidden.
 2. **Laptop:** download `Dr-Dila-Setup.exe` from the same page and double-click it. Open

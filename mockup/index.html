@@ -45,7 +45,7 @@ ul.issues{list-style:none;padding:0;margin:6px 0}ul.issues li{display:flex;flex-
 @media(max-width:600px){ol.steps button span{display:none}h1{font-size:30px}}
 </style></head><body><main>
 <header><h1>Dr. Dila</h1><span class="sub">Bayesian trees with MrBayes, run on the home GPU computer</span></header>
-<div class="status" id="st"><span><span class="dot"></span><span id="stx">GPU computer connected: NVIDIA RTX 3060</span></span><button id="sim">Preview: GPU computer switched off</button></div>
+<div class="status" id="st"><span><span class="dot"></span><span id="stx">GPU computer connected: NVIDIA GPU</span></span><button id="sim">Preview: GPU computer switched off</button></div>
 <div class="banner" role="alert">The GPU computer cannot be reached. Please ask someone at home to switch it on.</div>
 <ol class="steps" id="steps"></ol>
 
@@ -109,7 +109,7 @@ ul.issues{list-style:none;padding:0;margin:6px 0}ul.issues li{display:flex;flex-
 <div class="help">One chain per run samples normally. The others are heated to help it move between very different trees.</div><div class="n">MrBayes: <code>nruns</code> (default 2), <code>nchains</code> (default 4)</div><div class="msg inf" id="e-nc"></div>
 <div class="row"><label class="lab" for="sf">Save a tree every</label><select id="sf" data-k><option value="1000">1,000 steps</option><option value="500">500 steps (MrBayes default)</option><option value="5000">5,000 steps</option></select><div class="n">MrBayes: <code>samplefreq</code></div></div>
 <h3>Computer</h3>
-<div class="row"><span class="lab">Runs on</span><div class="box">Home GPU computer · NVIDIA RTX 3060</div><div class="n">BEAGLE: <code>set usebeagle=yes beagledevice=gpu</code>, always on</div>
+<div class="row"><span class="lab">Runs on</span><div class="box">Home GPU computer · NVIDIA GPU</div><div class="n">BEAGLE: <code>set usebeagle=yes beagledevice=gpu</code>, always on</div>
 <div class="msg inf">Options that make MrBayes stop using the GPU are not offered: morphology data, per-site reports (ancestral states, site rates, positive selection), the covarion model and Gibbs sampling of gamma rates.</div></div>
 <details data-g="Settings"><summary>Advanced: sampler and GPU <span class="cnt hide"></span></summary>
 <div class="row"><label class="lab" for="tp">Chain heating</label><input type="number" id="tp" value="0.1" step="0.05" min="0.01" data-k data-def="0.1"><div class="help">Lower it if the swap rate on the Running screen is very low.</div><div class="n">MrBayes: <code>mcmc temp</code> (default 0.1)</div><div class="msg err" id="e-tp"></div></div>
@@ -180,7 +180,7 @@ L.push(`set usebeagle=yes beagledevice=gpu beagleprecision=${$('pr').value} beag
 L.push(`mcmc${$('ss').checked?'p':''} ngen=${ngen()} nruns=${$('nr').value} nchains=${$('nc').value} temp=${$('tp').value} samplefreq=${$('sf').value} printfreq=${$('pf').value} diagnfreq=${$('df').value} checkpoint=yes checkfreq=${$('ckf').value}`+($('sr').checked?` stoprule=yes stopval=${$('sv').value}`:'')+(($('stt').value=='user')?' starttree=current':'')+';');
 if($('ss').checked)L.push('ss;');const b=$('bi').value/100;L.push(`sump burninfrac=${b};`,`sumt burninfrac=${b} contype=${$('ct').value} conformat=${$('cf').value}`+($('ctp').checked?' calctreeprobs=yes':'')+';');return L.filter(x=>x).join('\n')};
 const opt=id=>$(id).selectedOptions[0].textContent;
-const sum=()=>{const r=[[0,'Data',`my_alignment.fasta · ${opt('dt')} · ${opt('gc')} code`],[0,'Outgroup',opt('og')],[1,'Model',$('dt').value=='prot'?opt('pm'):$('mmA').checked?'Chosen by ModelFinder':opt('sm')],[1,'Rate variation',opt('rv')],[1,'Partitions',$('pt').checked?'4, each with its own model'+($('prv').checked?' and rate':''):'None'],[1,'Dated tree',$('clk').checked?`${opt('cv')} · ${cals.length} calibration(s)`:'No'],[2,'Run length',(+ngen()||0).toLocaleString()+' steps'+($('sr').checked?`, stop early at ${$('sv').value}`:'')],[2,'Runs × chains',`${$('nr').value} × ${$('nc').value}`],[2,'Tree saved every',(+$('sf').value).toLocaleString()+' steps'],[2,'Computer',`Home GPU (RTX 3060), ${$('pr').value} precision`],[2,'Random seed',$('seed').value||'Random, recorded with results']];
+const sum=()=>{const r=[[0,'Data',`my_alignment.fasta · ${opt('dt')} · ${opt('gc')} code`],[0,'Outgroup',opt('og')],[1,'Model',$('dt').value=='prot'?opt('pm'):$('mmA').checked?'Chosen by ModelFinder':opt('sm')],[1,'Rate variation',opt('rv')],[1,'Partitions',$('pt').checked?'4, each with its own model'+($('prv').checked?' and rate':''):'None'],[1,'Dated tree',$('clk').checked?`${opt('cv')} · ${cals.length} calibration(s)`:'No'],[2,'Run length',(+ngen()||0).toLocaleString()+' steps'+($('sr').checked?`, stop early at ${$('sv').value}`:'')],[2,'Runs × chains',`${$('nr').value} × ${$('nc').value}`],[2,'Tree saved every',(+$('sf').value).toLocaleString()+' steps'],[2,'Computer',`Home GPU, ${$('pr').value} precision`],[2,'Random seed',$('seed').value||'Random, recorded with results']];
 $('sum').innerHTML=r.map(x=>`<tr><th scope="row">${x[1]}</th><td></td><td><button data-edit="${x[0]}">Edit</button></td></tr>`).join('');[...$('sum').rows].forEach((tr,i)=>tr.cells[1].textContent=r[i][2])};
 const show=i=>{cur=i;seen.add(i);S.forEach((e,j)=>e.classList.toggle('on',i==j));upd();scrollTo({top:0})};
 const upd=()=>{const m=M[$('sm').value],d=$('dt').value;
@@ -202,7 +202,7 @@ ol.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)sho
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(+b.dataset.go)));
 $('sum').addEventListener('click',e=>{const b=e.target.dataset.edit;if(b!=null)show(+b)});
 $('go').addEventListener('click',()=>show(4));
-$('sim').addEventListener('click',()=>{off=$('st').classList.toggle('off');$('stx').textContent=off?'GPU computer not reachable':'GPU computer connected: NVIDIA RTX 3060';$('sim').textContent=off?'Preview: GPU computer back on':'Preview: GPU computer switched off';upd()});
+$('sim').addEventListener('click',()=>{off=$('st').classList.toggle('off');$('stx').textContent=off?'GPU computer not reachable':'GPU computer connected: NVIDIA GPU';$('sim').textContent=off?'Preview: GPU computer back on':'Preview: GPU computer switched off';upd()});
 const K=()=>[...document.querySelectorAll('[data-k]')].filter(e=>!['dt','maf','bi','cf'].includes(e.id)),P={};
 const loadP=()=>{try{Object.assign(P,JSON.parse(localStorage.getItem('drdila-presets')||'{}'))}catch(e){}$('preset').innerHTML='<option value="">None, use defaults</option>'+Object.keys(P).map(k=>`<option></option>`).join('');[...$('preset').options].slice(1).forEach((o,i)=>{o.value=o.textContent=Object.keys(P)[i]})};
 $('psave').addEventListener('click',()=>{const n=$('pname').value.trim();if(!n){$('psaved').textContent='Type a name first.';return}const o={};K().forEach(e=>{if(e.type=='radio'){if(e.checked)o.mm=e.id}else o[e.id]=e.type=='checkbox'?e.checked:e.value});o.cals=cals.slice();P[n]=o;try{localStorage.setItem('drdila-presets',JSON.stringify(P))}catch(e){}loadP();$('psaved').textContent=`Saved as "${n}". Load it on step 1 next time.`});

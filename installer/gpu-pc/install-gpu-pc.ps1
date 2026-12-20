@@ -57,12 +57,12 @@ if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Open 'Ubuntu 24.04
 Say "3/6 A few questions (press Enter to skip any)"
 Write-Host "Error reports: Dr. Dila sends problems from this PC to a PRIVATE GitHub repository by itself,"
 Write-Host "because nobody watches this PC. It never sends sequences."
-$reportsRepo = Read-Host "  Private reports repository [28thanujaya-hash/dr-dila-reports]"
-if (-not $reportsRepo) { $reportsRepo = '28thanujaya-hash/dr-dila-reports' }
-$reportsToken = Read-Host "  Reports key (a GitHub token that can only file issues there; Enter to add later)"
+$reportsRepo = Read-Host "  Your PRIVATE reports repository, as owner/name (Enter to skip)"
+$reportsToken = ''
+if ($reportsRepo) { $reportsToken = Read-Host "  Reports key (a GitHub token that can only file issues there)" }
 Write-Host ""
 Write-Host "Tailscale links this PC to the laptop. Without a key, a sign-in link is shown in a moment;"
-Write-Host "sign in with the FAMILY Tailscale account (the laptop signs in to the same one)."
+Write-Host "sign in with your Tailscale account (the laptop signs in to the same one)."
 $tsKey = Read-Host "  Tailscale auth key (optional)"
 $awake = Read-Host "Keep this PC from sleeping while plugged in? Runs take days. [Y/n]"
 

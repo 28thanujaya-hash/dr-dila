@@ -113,7 +113,7 @@ def check(cfg: Config | None = None, cli: str | None = None, name: str = GPU_NAM
     s1.ok = True
     st = _status(cli)
     if not st or st.get("BackendState") != "Running":
-        s2.detail, s2.fix = ("Sign in with the family Tailscale account, the same one the GPU computer uses.", "signin")
+        s2.detail, s2.fix = ("Sign in to Tailscale with the same account the GPU computer uses.", "signin")
         return res
     s2.ok = True
     peer = find_gpu_computer(st, name)

@@ -167,11 +167,11 @@ def test_connect_dialog_shows_first_problem_and_saves_link(qapp, tmp_path, monke
     saved = []
     monkeypatch.setattr(Config, "save", lambda self, path=None: saved.append(self.host))
     bad = Result([Step("Tailscale is installed on this laptop", True),
-                  Step("This laptop is signed in to Tailscale", False, "Sign in with the family account.", "signin"),
+                  Step("This laptop is signed in to Tailscale", False, "Sign in with the same account.", "signin"),
                   Step("The GPU computer is found and switched on"), Step("Dr. Dila is running on the GPU computer")])
     d = ConnectDialog(None, Config(), run_check=lambda cfg: bad)
     icon, title, detail, fix = d.rows[1]
-    assert icon.text() == "●" and "family" in detail.text() and fix.text() == "Sign in" and not saved
+    assert icon.text() == "●" and "same account" in detail.text() and fix.text() == "Sign in" and not saved
     good = Result([Step(s.title, True) for s in bad.steps], host="gpu-pc.tail1234.ts.net")
     d.run_check = lambda cfg: good
     d.recheck()

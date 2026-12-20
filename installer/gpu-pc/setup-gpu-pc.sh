@@ -112,7 +112,7 @@ if [ -d /run/systemd/system ]; then
   if [ -n "${TS_AUTHKEY:-}" ]; then
     tailscale up --ssh --hostname=gpu-pc --authkey="$TS_AUTHKEY"
   elif ! tailscale status >/dev/null 2>&1; then
-    echo ">>> Open the link below and sign in with the FAMILY Tailscale account (the laptop uses the same one)."
+    echo ">>> Open the link below and sign in with your Tailscale account (the laptop uses the same one)."
     tailscale up --ssh --hostname=gpu-pc
   fi
   tailscale status | head -3

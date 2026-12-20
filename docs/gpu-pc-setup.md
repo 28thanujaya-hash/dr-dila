@@ -1,6 +1,6 @@
 # Setting up the home GPU computer for Dr. Dila
 
-This guide turns the home PC (NVIDIA RTX 3060, 12 GB) into the machine that runs every
+This guide turns a PC with an NVIDIA graphics card into the machine that runs every
 Dr. Dila analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
 MrBayes 3.2.10 built with BEAGLE. Then it checks that MrBayes can see the GPU and measures
 the speed-up.
@@ -15,7 +15,7 @@ The speed test (step 6) is still done by hand.
 | --- | --- | --- |
 | MrBayes | 3.2.10 (tag `v3.2.10`, 23 Nov 2026) | Latest release. Fixes BEAGLE bugs that 3.2.7 still has (see `third_party/mrbayes/NEWS`) |
 | BEAGLE | 4.0.1 (tag `v4.0.1`) | The release MrBayes 3.2.10's `INSTALL` says it is built against. Newer 4.x tags exist; try one only after 4.0.1 works |
-| CUDA toolkit | Current release from NVIDIA | Any recent toolkit supports the RTX 3060 (Ampere) |
+| CUDA toolkit | Current release from NVIDIA | Any recent toolkit supports current NVIDIA cards |
 | OS | Ubuntu 24.04, either installed directly or inside WSL2 on Windows | MrBayes and BEAGLE build most easily on Linux |
 
 ## Step 0. Pick Linux or WSL2
@@ -33,7 +33,7 @@ Check the GPU is visible from Ubuntu:
 nvidia-smi
 ```
 
-It should list "NVIDIA GeForce RTX 3060". If it doesn't, stop here and fix the driver.
+It should list your NVIDIA card. If it doesn't, stop here and fix the driver.
 
 ## Step 1. Build tools
 
@@ -107,7 +107,7 @@ showbeagle
 quit
 ```
 
-`showbeagle` should list a resource whose name mentions the RTX 3060 and CUDA.
+`showbeagle` should list a resource whose name mentions your NVIDIA card and CUDA.
 
 ## Step 6. Speed test, CPU vs GPU
 
