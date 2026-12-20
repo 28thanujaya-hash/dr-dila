@@ -2,7 +2,7 @@
 
 from . import __version__
 
-CREATOR = "Thushara Jayawardane"
+CREATOR = "Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
 
 CITATIONS = [
     ("MrBayes 3.2", "Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, "

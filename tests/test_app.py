@@ -315,6 +315,6 @@ def test_clock_rate_is_automatic_and_can_be_changed(win):
 def test_about_credits_everyone():
     from drdila import credits
     t = credits.about_text()
-    for who in ("Thushara Jayawardane", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "General Public License"):
+    for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "General Public License"):
         assert who in t
     assert credits.citations_text().count("https://doi.org/") == 4

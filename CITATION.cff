@@ -6,8 +6,9 @@ title: "Dr. Dila: a simple desktop app for MrBayes on a GPU computer"
 type: software
 license: GPL-3.0-or-later
 authors:
-  - given-names: Thushara
-    family-names: Jayawardane
+  - given-names: Dilakshini
+    family-names: Dayananda
+    affiliation: "Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
 repository-code: "https://github.com/28thanujaya-hash/dr-dila"
 references:
   - type: article

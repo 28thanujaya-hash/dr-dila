@@ -6,7 +6,7 @@ programs that did the analysis (below), not only Dr. Dila.
 
 ## Dr. Dila
 
-- **Created by** Thushara Jayawardane.
+- **Created by** Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka.
 - **Development assistant:** Claude, an AI model made by Anthropic, wrote much of the code and
   documentation under the creator's direction.
 
