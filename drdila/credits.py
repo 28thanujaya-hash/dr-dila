@@ -27,7 +27,7 @@ THANKS = [
     "PhyloSuite, which inspired the design: Dong Zhang and colleagues (GPL-3.0)",
     "PyQt5 (Riverbank Computing) and Qt (The Qt Company), Python, NVIDIA CUDA, Tailscale, Ubuntu and WSL, "
     "PyInstaller and Inno Setup",
-    "Claude, an AI model by Anthropic: development assistant, wrote much of the code and documentation",
+    "Software development: Claude (Anthropic), AI software engineer",
 ]
 
 

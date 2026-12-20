@@ -83,8 +83,8 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 ## Credits and citing
 
 Created by Dr. Dilakshini Dayananda (Genetics and Molecular Biology Unit, University of
-Sri Jayewardenepura, Sri Lanka), with Claude (an AI model by Anthropic) as development
-assistant. Dr. Dila is a front end: the science is done by **MrBayes** (Ronquist,
+Sri Jayewardenepura, Sri Lanka). Software development: Claude (Anthropic), AI software
+engineer. Dr. Dila is a front end: the science is done by **MrBayes** (Ronquist,
 Huelsenbeck and colleagues), **BEAGLE** (Ayres, Suchard and colleagues) and, when it
 chooses the model, **IQ-TREE 2 / ModelFinder** (Minh, Jermiin, Lanfear and colleagues).
 Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues).
