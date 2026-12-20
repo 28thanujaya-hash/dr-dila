@@ -32,6 +32,7 @@ days on a laptop finish much faster.
 | `mrbayes_block.py` | Writes the `begin mrbayes; ... end;` commands for a run |
 | `progress.py` | Reads MrBayes output for the Running screen |
 | `nexus.py` | Reads FASTA or NEXUS alignments and writes the NEXUS file MrBayes needs |
+| `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume |
 
 Run the tests with `pip install -e ".[test]"` and then `pytest`.
@@ -46,7 +47,7 @@ Preparation stage. Nothing is built yet.
 - [ ] Set up the GPU computer and run the CPU vs GPU speed test (step 6 of the guide)
 - [ ] Fork PhyloSuite and add the Dr. Dila screens
 - [x] Background run service on the GPU computer that starts at boot
-- [ ] Job sending, progress and results from the laptop
+- [x] Job sending, progress and results from the laptop
 - [ ] Error-report button
 
 ## Licence
