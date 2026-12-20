@@ -1,0 +1,158 @@
+import os
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PyQt5.QtWidgets")
+
+import drdila.app.main as M  # noqa: E402
+from drdila.settings import Partition  # noqa: E402
+
+FASTA = ">Homo sapiens\nACGTACGTAC\n>Pan\nACGTACGTAA\n>Gorilla\nACGTACGAAC\n>Mouse\nACGAACGTAC\n"
+
+
+class FakeGpu:
+    def __init__(self, up=True):
+        self.up, self.submitted, self.cancelled = up, [], []
+
+    def reachable(self):
+        return self.up
+
+    def status(self, job):
+        return {"state": "running", "progress": {"generation": 5000, "total": 100000, "seconds_left": 120, "asdsf": 0.02}}
+
+    def submit(self, path, s, tree):
+        self.submitted.append((path, s, tree))
+        return "job-1"
+
+    def cancel(self, job):
+        self.cancelled.append(job)
+
+    def error_report(self, job):
+        return "report"
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture
+def win(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "HOME", tmp_path / "home")
+    monkeypatch.setattr(M, "PRESETS", tmp_path / "home" / "presets")
+    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    gpu = FakeGpu()
+    w = M.MainWindow(gpu, run_async=False)
+    w.timer.stop()
+    f = tmp_path / "aln.fasta"
+    f.write_text(FASTA)
+    w.set_alignment(str(f))
+    return w, gpu
+
+
+def test_alignment_loaded_and_outgroup_filled(win):
+    w, _ = win
+    assert w.alignment and len(w.alignment.names) == 4
+    assert w.pages[0].og.count() == 4 and w.settings.outgroup == "Mouse"
+    assert "4 sequences" in w.pages[0].info.text()
+
+
+def test_navigation_keeps_values(win):
+    w, _ = win
+    w.show_step(2)
+    w.pages[2].nc.setValue(6)
+    w.show_step(0)
+    w.show_step(2)
+    assert w.pages[2].nc.value() == 6 and w.settings.nchains == 6
+
+
+def test_inline_error_review_and_go_to(win):
+    w, _ = win
+    w.pages[2].nr.setValue(1)
+    assert "at least 2 runs" in w.pages[2].msgs["stoprule"].text()
+    w.show_step(3)
+    assert not w.pages[3].start.isEnabled()
+    w.go_to(3, "stoprule")
+    assert w.stack.currentIndex() == 2
+    w.pages[2].nr.setValue(2)
+    w.show_step(3)
+    assert w.pages[3].start.isEnabled()
+
+
+def test_changed_from_default_marker_and_reset(win):
+    w, _ = win
+    run = w.pages[2]
+    temp = next(b for b in run.binds if b.field == "temp")
+    temp.w.setValue(0.2)
+    assert temp.is_changed() and run.groups[0][0].changed == 1
+    temp.marker.findChild(QtWidgets.QPushButton).click()
+    assert temp.w.value() == pytest.approx(0.1) and run.groups[0][0].changed == 0
+
+
+def test_model_and_commands(win):
+    w, _ = win
+    m = w.pages[1]
+    m.own.setChecked(True)
+    m.dna.setCurrentIndex(m.dna.findData("HKY"))
+    m.rates.setCurrentIndex(m.rates.findData("gamma"))
+    cmds = w.pages[3].cmds.toPlainText()
+    assert "lset nst=2 rates=gamma ngammacat=4;" in cmds and "outgroup Mouse;" in cmds
+
+
+def test_partitions_reach_settings(win):
+    w, _ = win
+    m = w.pages[1]
+    m.parts_on.setChecked(True)
+    m.parts.item(0, 1).setText("1-5")
+    m._add_part(Partition("p2", "6-10"))
+    w.refresh()
+    assert [p.sites for p in w.settings.partitions] == ["1-5", "6-10"]
+    assert "set partition = drdila;" in w.pages[3].cmds.toPlainText()
+
+
+def test_preset_save_and_load(win):
+    w, _ = win
+    w.pages[2].nc.setValue(8)
+    w.save_preset("My COI run")
+    assert (M.PRESETS / "My COI run.json").exists()
+    w.pages[2].nc.setValue(4)
+    w.load_preset("My COI run")
+    assert w.settings.nchains == 8 and w.pages[2].nc.value() == 8
+    assert w.settings.outgroup == "Mouse"  # kept from the file, not the preset
+
+
+def test_unreachable_blocks_start(win):
+    w, gpu = win
+    gpu.up = False
+    w.poll()
+    assert w.banner.isVisibleTo(w) and not w.pages[3].start.isEnabled()
+    assert "cannot be reached" in w.pages[3].start_msg.text()
+
+
+def test_start_run_and_status(win):
+    w, gpu = win
+    w.show_step(3)
+    w.pages[3].start.click()
+    assert gpu.submitted and w.job_id == "job-1" and w.stack.currentIndex() == 4
+    assert M.CURRENT.exists()
+    w.poll()
+    assert "5,000 of 100,000" in w.pages[4].gen.text() and w.pages[4].bar.value() == 50
+    assert "0.0200" in w.pages[4].agree.text()
+
+
+def test_morphology_inline_error(win):
+    w, _ = win
+    d = w.pages[0].dtype
+    d.setCurrentIndex(d.findData("standard"))
+    assert "can't use the GPU" in w.pages[0].msgs["data_type"].text()
+
+
+def test_bad_file_message(win, tmp_path):
+    w, _ = win
+    f = tmp_path / "bad.fasta"
+    f.write_text(">a\nAC\n>b\nACG\n>c\nAC\n>d\nAC\n")
+    w.set_alignment(str(f))
+    assert "isn't aligned" in w.pages[0].info.text() and w.alignment is None
+    assert any(i.field == "alignment" for i in w.issues())
