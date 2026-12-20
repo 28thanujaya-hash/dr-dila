@@ -1,136 +1,213 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dr. Dila mockup</title>
-<meta name="claude:search" content="A clickable five-screen mockup of Dr. Dila, a simple desktop app for building Bayesian phylogenetic trees with MrBayes on a home GPU computer. Tabs step through loading data, choosing a model with per-partition settings, run settings, a live progress screen and results. Each option notes the real MrBayes or BEAGLE setting it controls, and the page previews the message shown when the GPU computer is off.">
+<meta name="claude:search" content="A clickable six-step mockup of Dr. Dila, a simple desktop app for building Bayesian phylogenetic trees with MrBayes on a home GPU computer. A step bar leads through data, model, run settings, a review-and-check step, live progress and results. Each option notes the real MrBayes or BEAGLE setting it controls, errors appear beside their controls, advanced settings show when they differ from defaults, and settings can be saved and reused.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mut:light-dark(#5b6770,#9fb0ba);--pan:light-dark(#e3ecf0,#1b2a32);--ln:light-dark(#c9d6dc,#2e4350);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb3d3);--ok:light-dark(#1d7a3a,#5fd38a);--warn:light-dark(#fff3d6,#3a2f12);--warnln:light-dark(#d9a21b,#b8891a);--bad:light-dark(#fde4e2,#3d1715)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f9,#10191e);--card:light-dark(#fff,#16232a);--ink:light-dark(#121212,#e8eef1);--mut:light-dark(#5b6770,#9fb0ba);--ln:light-dark(#d3dde2,#2e4350);--ac:light-dark(#1f6a8a,#6fb3d3);--acs:light-dark(#e2eff5,#1b3440);--ok:light-dark(#1d7a3a,#5fd38a);--err:light-dark(#b3261e,#ff8a80);--errs:light-dark(#fdecea,#3d1715);--wrn:light-dark(#8a5a00,#f0c060);--wrns:light-dark(#fff4dc,#3a2f12);--inf:light-dark(#3b5563,#a9c3d0);--infs:light-dark(#eef3f6,#1b2a32)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,sans-serif;overflow-x:clip}
-main{max-width:760px;margin:auto;padding:20px 16px}h1{font:600 40px/1.05 'Source Serif 4',serif;margin:8px 0 4px;border-top:6px solid var(--red);padding-top:12px}
-.sub{color:var(--mut);margin:0 0 12px}nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-button{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--ln);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
-nav button.on{background:var(--sl);color:#fff;border-color:var(--sl)}section{display:none;background:var(--pan);border-radius:12px;padding:18px}section.on{display:block}
-h2{margin:0 0 10px;font-size:20px}.lab{color:var(--mut);font-size:13px}.box{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:3px}
-select,input[type=number]{font:inherit;font-size:16px;min-height:44px;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:0 10px;margin-top:3px}
-label.ck{display:flex;gap:10px;align-items:center;min-height:44px}input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--sl)}
-input[type=range]{width:100%;accent-color:var(--sl);min-height:44px}
-.row{margin:12px 0}.n{color:var(--sl);font-size:13px;margin-top:3px}.n code{font-size:13px}.ok{color:var(--ok)}
-.btn{display:inline-flex;align-items:center;margin:10px 6px 0 0;padding:0 16px;min-height:44px;border-radius:8px;background:var(--sl);color:#fff;font-weight:600;border:0}
-.bar{height:10px;background:var(--ln);border-radius:5px;overflow:hidden}.bar i{display:block;height:10px;width:42%;background:var(--red)}.ft{color:var(--mut);font-size:13px;margin-top:14px}
-.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--pan);border-radius:10px;padding:8px 12px;margin-bottom:12px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:8px}
-.off .dot{background:var(--red)}.alert{display:none;background:var(--bad);border:1px solid var(--red);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-weight:600}
-.off+.alert{display:block}.warn{background:var(--warn);border:1px solid var(--warnln);border-radius:8px;padding:10px 12px;font-size:14px}
-.bad{background:var(--bad);border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-size:14px}
-details{margin-top:14px;border-top:1px solid var(--ln);padding-top:6px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px;background:var(--bg);border-radius:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln)}th{color:var(--mut);font-weight:600;font-size:13px}
-td select{min-height:36px;margin:0}pre{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:13px;overflow-x:auto;white-space:pre}
-.hide{display:none}
+main{max-width:780px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}h1{font:600 36px/1.05 'Source Serif 4',serif;margin:6px 0}.sub{color:var(--mut);margin:0 0 10px;font-size:15px}
+button{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--ln);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:6px 12px;margin-bottom:10px;font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:8px}.off .dot{background:var(--err)}
+.banner{display:none;background:var(--errs);color:var(--err);border:1px solid var(--err);border-radius:10px;padding:12px 14px;margin-bottom:10px;font-weight:600}.off+.banner{display:block}
+ol.steps{list-style:none;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;position:sticky;top:0;background:var(--bg);padding-block:6px;z-index:2}
+ol.steps button{width:100%;min-height:52px;padding:4px;font-size:13px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px}
+ol.steps b{font-size:15px}ol.steps .cur{background:var(--ac);color:#fff;border-color:var(--ac)}ol.steps .done{background:var(--acs);border-color:var(--ac)}
+ol.steps .bad{border-color:var(--err);box-shadow:inset 0 -3px 0 var(--err)}
+section{display:none;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:16px 18px}section.on{display:block}
+.stepno{color:var(--mut);font-size:14px}h2{margin:0 0 2px;font-size:22px}.lead{color:var(--mut);margin:0 0 6px}
+h3{font-size:16px;margin:20px 0 4px;padding-top:14px;border-top:1px solid var(--ln)}
+.row{margin:12px 0}.lab{display:block;font-size:14px;font-weight:600}.help{color:var(--mut);font-size:14px;margin-top:2px}
+.n{color:var(--ac);font-size:13px;margin-top:3px}code{font-size:13px;overflow-wrap:anywhere}
+.box{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:3px}
+select,input[type=number],input[type=text]{font:inherit;font-size:16px;min-height:44px;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:0 10px;margin-top:4px}
+[aria-invalid=true]{border-color:var(--err);border-width:2px}
+label.ck{display:flex;gap:10px;align-items:center;min-height:44px}input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--ac);flex:none}
+input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
+.msg{font-size:14px;border-radius:8px;padding:8px 10px;margin-top:6px}.msg:empty{display:none}
+.err{background:var(--errs);color:var(--err);border:1px solid var(--err)}.wrn{background:var(--wrns);color:var(--wrn);border:1px solid var(--wrn)}.inf{background:var(--infs);color:var(--inf);border:1px solid var(--ln)}
+.ok{color:var(--ok)}
+details{margin-top:18px;border:1px solid var(--ln);border-radius:10px;padding:0 12px}summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600}
+.chg{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ac);background:var(--acs);border-radius:6px;padding:2px 8px;margin-top:6px}.chg button{min-height:28px;padding:0 8px;font-size:13px}
+.cnt{font-size:13px;font-weight:400;color:var(--ac);background:var(--acs);border-radius:6px;padding:1px 8px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);vertical-align:top}th{color:var(--mut);font-weight:600;font-size:13px}
+td select{min-height:36px;margin:0}td button{min-height:36px;padding:0 10px;font-size:14px}
+pre{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:13px;overflow-x:auto;white-space:pre;margin:6px 0}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--ln)}
+.bar{height:10px;background:var(--ln);border-radius:5px;overflow:hidden}.bar i{display:block;height:10px;width:42%;background:var(--ac)}
+ul.issues{list-style:none;padding:0;margin:6px 0}ul.issues li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.inline>*{flex:1 1 180px}.inline button{flex:0 0 auto}
+.hide{display:none!important}.ft{color:var(--mut);font-size:13px;margin-top:12px}
+@media(max-width:600px){ol.steps button span{display:none}h1{font-size:30px}}
 </style></head><body><main>
-<h1>Dr. Dila</h1><p class="sub">Suggested screens for a simple tree builder on top of MrBayes. Every run goes to the home GPU computer. Blue notes show the real MrBayes or BEAGLE setting behind each option.</p>
+<header><h1>Dr. Dila</h1><span class="sub">Bayesian trees with MrBayes, run on the home GPU computer</span></header>
 <div class="status" id="st"><span><span class="dot"></span><span id="stx">GPU computer connected: NVIDIA RTX 3060</span></span><button id="sim">Preview: GPU computer switched off</button></div>
-<div class="alert" role="alert">The GPU computer cannot be reached. Please ask someone at home to switch it on.</div>
-<nav id="t"></nav>
+<div class="banner" role="alert">The GPU computer cannot be reached. Please ask someone at home to switch it on.</div>
+<ol class="steps" id="steps"></ol>
 
-<section class="on"><h2>1. Load your data</h2>
-<div class="row"><div class="lab">Sequence file</div><div class="box">my_alignment.fasta (FASTA, NEXUS or PHYLIP)</div></div>
-<div class="row ok">✓ 900 sequences · 1,820 sites · aligned</div>
-<div class="row"><div class="lab">Not aligned yet?</div><label class="ck"><input type="checkbox" id="maf"> Align first with MAFFT</label></div>
-<div class="row"><label class="lab" for="dt">Data type (detected)</label><select id="dt"><option value="dna">DNA</option><option value="prot">Protein (amino acids)</option><option value="morph">Morphology</option></select>
-<div class="n">MrBayes: <code>format datatype=dna / protein / standard</code></div>
-<div class="bad hide" id="morph">Morphology data can't use the GPU in MrBayes, so Dr. Dila can't run it on the home computer. Please choose DNA or protein data.</div></div>
-<div class="row"><label class="lab" for="gc">Genetic code (for protein-coding genes)</label><select id="gc"><option>Standard (universal)</option><option>Vertebrate mitochondrial</option><option>Invertebrate mitochondrial</option><option>Other metazoan mitochondrial</option><option>Yeast</option><option>Mycoplasma</option><option>Ciliate</option><option>Echinoderm</option><option>Euplotid</option></select>
-<div class="n">MrBayes: <code>lset code=universal / vertmt / invermt / metmt / yeast / mycoplasma / ciliate / echinoderm / euplotid</code></div></div>
-<div class="row"><label class="lab" for="og">Outgroup</label><select id="og"><option>Mouse</option><option>Rat</option><option>Chicken</option></select><div class="n">MrBayes: <code>outgroup</code></div></div>
-<details><summary>Advanced</summary>
-<div class="row"><div class="lab">Leave out sites or sequences without editing the file</div><div class="box">Sites: none · Sequences: none</div><div class="n">MrBayes: <code>exclude</code>, <code>include</code>, <code>delete</code>, <code>restore</code></div></div>
+<section data-t="Data"><div class="stepno">Step 1 of 6</div><h2>Load your data</h2><p class="lead">Choose the aligned sequences and the outgroup.</p>
+<div class="row"><label class="lab" for="preset">Start from saved settings</label><select id="preset"><option value="">None, use defaults</option></select><div class="help">Saved on the Review step. Loading one fills in steps 2 and 3.</div></div>
+<h3>Sequences</h3>
+<div class="row"><span class="lab">Sequence file</span><div class="box">my_alignment.fasta (FASTA, NEXUS or PHYLIP)</div><div class="msg inf">✓ 900 sequences · 1,820 sites · aligned</div></div>
+<div class="row"><label class="ck"><input type="checkbox" id="maf" data-k> Not aligned yet: align first with MAFFT</label></div>
+<div class="row"><label class="lab" for="dt">Data type</label><select id="dt" data-k><option value="dna">DNA</option><option value="prot">Protein (amino acids)</option><option value="morph">Morphology</option></select><div class="help">Detected from the file. Change it only if detection is wrong.</div><div class="n">MrBayes: <code>format datatype=dna / protein / standard</code></div><div class="msg err" id="e-dt"></div></div>
+<div class="row"><label class="lab" for="gc">Genetic code</label><select id="gc" data-k><option value="universal">Standard (universal)</option><option value="vertmt">Vertebrate mitochondrial</option><option value="invermt">Invertebrate mitochondrial</option><option value="metmt">Other metazoan mitochondrial</option><option value="yeast">Yeast</option><option value="mycoplasma">Mycoplasma</option><option value="ciliate">Ciliate</option><option value="echinoderm">Echinoderm</option><option value="euplotid">Euplotid</option></select><div class="help">Used for protein-coding genes.</div><div class="n">MrBayes: <code>lset code</code></div></div>
+<h3>Rooting</h3>
+<div class="row"><label class="lab" for="og">Outgroup</label><select id="og" data-k><option>Mouse</option><option>Rat</option><option>Chicken</option></select><div class="help">The tree is drawn rooted on this sequence.</div><div class="n">MrBayes: <code>outgroup</code></div></div>
+<details data-g="Data"><summary>Advanced: leave out data <span class="cnt hide"></span></summary>
+<div class="row"><label class="lab" for="exs">Sites to leave out</label><input type="text" id="exs" data-k data-def="" placeholder="for example 1-20 1801-1820"><div class="n">MrBayes: <code>exclude</code>, <code>include</code></div></div>
+<div class="row"><label class="lab" for="del">Sequences to leave out</label><input type="text" id="del" data-k data-def="" placeholder="names separated by spaces"><div class="n">MrBayes: <code>delete</code>, <code>restore</code></div></div>
 </details>
-<button class="btn" data-go="1">Next →</button></section>
+<div class="nav"><span></span><button class="pri" data-go="1">Continue to Model →</button></div></section>
 
-<section><h2>2. Choose the model</h2>
-<div class="row"><label class="ck"><input type="radio" name="mm" id="mmA" checked> Choose the best model for me (ModelFinder)</label><label class="ck"><input type="radio" name="mm" id="mmB"> Set it myself</label></div>
-<div id="dnaM"><div class="row"><label class="lab" for="sm">Substitution model</label><select id="sm"></select><div class="n" id="smn"></div></div></div>
-<div id="protM" class="hide"><div class="row"><label class="lab" for="pm">Protein model</label><select id="pm"><option value="fixed(wag)">WAG</option><option value="fixed(jones)">JTT (Jones)</option><option value="fixed(lg)">LG</option><option value="fixed(dayhoff)">Dayhoff</option><option value="fixed(mtrev)">mtREV</option><option value="fixed(mtmam)">mtMAM</option><option value="fixed(rtrev)">rtREV</option><option value="fixed(cprev)">cpREV</option><option value="fixed(vt)">VT</option><option value="fixed(blosum)">BLOSUM62</option><option value="fixed(poisson)">Poisson</option><option value="mixed">Average over models</option></select><div class="n" id="pmn"></div></div></div>
-<div class="row"><label class="lab" for="rv">Rate variation across sites</label><select id="rv"><option value="invgamma">Gamma + invariant sites</option><option value="gamma">Gamma</option><option value="propinv">Invariant sites only</option><option value="equal">None</option></select><div class="n" id="rvn"></div></div>
-<div class="row"><label class="ck"><input type="checkbox" id="pt"> Separate model per gene or codon position</label><div class="n">MrBayes: <code>charset</code>, <code>partition</code>, <code>set partition</code>, <code>unlink</code></div>
-<div id="ptT" class="hide"><table><thead><tr><th>Partition</th><th>Sites</th><th>Model</th><th>Rates</th></tr></thead><tbody>
-<tr><td>COI pos. 1</td><td>1–1,540\3</td><td><select aria-label="COI pos. 1 model"><option>GTR</option><option>HKY</option><option>SYM</option></select></td><td>G + I</td></tr>
-<tr><td>COI pos. 2</td><td>2–1,540\3</td><td><select aria-label="COI pos. 2 model"><option>HKY</option><option>GTR</option><option>F81</option></select></td><td>G</td></tr>
-<tr><td>COI pos. 3</td><td>3–1,540\3</td><td><select aria-label="COI pos. 3 model"><option>GTR</option><option>HKY</option></select></td><td>G</td></tr>
-<tr><td>16S</td><td>1,541–1,820</td><td><select aria-label="16S model"><option>GTR</option><option>HKY</option></select></td><td>G + I</td></tr></tbody></table>
-<label class="ck"><input type="checkbox" checked> Let each partition evolve at its own overall rate</label>
-<div class="n">MrBayes: <code>lset applyto=(n)</code>, <code>prset applyto=(n)</code>, <code>unlink statefreq=(all) revmat=(all) shape=(all) pinvar=(all)</code>, <code>prset ratepr=variable</code></div></div></div>
-<details><summary>Advanced</summary>
-<div class="row"><label class="ck"><input type="checkbox"> Average over all substitution models instead of picking one</label><div class="n">MrBayes: <code>lset nst=mixed</code></div></div>
-<div class="row"><label class="lab" for="ng">Gamma categories</label><input type="number" id="ng" value="4" min="2" max="20"><div class="n">MrBayes: <code>lset ngammacat</code> (default 4)</div></div>
-<div class="row"><label class="lab" for="bl">Branch-length prior</label><select id="bl"><option>Exponential, mean 0.1 (MrBayes default)</option><option>Gamma-Dirichlet</option></select><div class="n">MrBayes: <code>prset brlenspr=unconstrained:exp(10.0)</code> or <code>unconstrained:gammadir(1,0.1,1,1)</code></div></div>
-<div class="row"><div class="lab">Keep these groups together</div><div class="box">No groups set · Add a group</div><div class="n">MrBayes: <code>constraint</code>, <code>prset topologypr=constraints(...)</code></div></div>
-<div class="row"><label class="ck"><input type="checkbox" id="clk"> Dated tree (molecular clock)</label><div class="n">MrBayes: <code>prset brlenspr=clock:uniform / clock:birthdeath</code></div>
-<div id="clkB" class="hide"><label class="lab" for="cv">Clock type</label><select id="cv"><option>Strict</option><option>Relaxed, independent gamma rates (IGR)</option><option>Relaxed, independent lognormal (ILN)</option><option>Relaxed, autocorrelated (TK02)</option><option>Relaxed, compound Poisson (CPP)</option><option>Relaxed, white noise (WN)</option><option>Average over clock models</option></select>
-<div class="n">MrBayes: <code>prset clockvarpr=strict / igr / iln / tk02 / cpp / wn / mixed</code></div>
-<div class="lab" style="margin-top:10px">Calibrations (needed for a dated tree)</div><table><thead><tr><th>Group or tip</th><th>Age</th></tr></thead><tbody><tr><td>Crown primates</td><td>Offset exponential, min 55 Ma</td></tr><tr><td>Root</td><td>Uniform 60–90 Ma</td></tr></tbody></table>
-<div class="n">MrBayes: <code>calibrate</code>, <code>prset nodeagepr=calibrated</code>, <code>treeagepr</code>, <code>clockratepr</code></div></div></div>
-<div class="row"><label class="ck"><input type="checkbox"> Compare models by marginal likelihood (stepping-stone)</label><div class="n">MrBayes: <code>ss</code>, <code>sumss</code></div></div>
+<section data-t="Model"><div class="stepno">Step 2 of 6</div><h2>Choose the model</h2><p class="lead">How the sequences are assumed to change over time.</p>
+<h3>Substitution model</h3>
+<div class="row"><label class="ck"><input type="radio" name="mm" id="mmA" value="mf" checked data-k> Choose the best model for me (ModelFinder runs first)</label><label class="ck"><input type="radio" name="mm" id="mmB" value="me" data-k> Set it myself</label></div>
+<div id="dnaM"><div class="row"><label class="lab" for="sm">Substitution model</label><select id="sm" data-k></select><div class="help" id="smh"></div><div class="n" id="smn"></div></div></div>
+<div id="protM"><div class="row"><label class="lab" for="pm">Protein model</label><select id="pm" data-k><option value="fixed(wag)">WAG</option><option value="fixed(jones)">JTT (Jones)</option><option value="fixed(lg)">LG</option><option value="fixed(dayhoff)">Dayhoff</option><option value="fixed(mtrev)">mtREV</option><option value="fixed(mtmam)">mtMAM</option><option value="fixed(rtrev)">rtREV</option><option value="fixed(cprev)">cpREV</option><option value="fixed(vt)">VT</option><option value="fixed(blosum)">BLOSUM62</option><option value="fixed(poisson)">Poisson</option><option value="mixed">Average over models</option></select><div class="n" id="pmn"></div></div></div>
+<div class="row"><label class="lab" for="rv">Rate variation across sites</label><select id="rv" data-k><option value="invgamma">Gamma + invariant sites</option><option value="gamma">Gamma</option><option value="propinv">Invariant sites only</option><option value="equal">None</option></select><div class="help">Lets some sites change faster than others.</div><div class="n" id="rvn"></div></div>
+<h3>Partitions</h3>
+<div class="row"><label class="ck"><input type="checkbox" id="pt" data-k> Separate model for each gene or codon position</label><div class="n">MrBayes: <code>charset</code>, <code>partition</code>, <code>set partition</code>, <code>unlink</code></div>
+<div id="ptT"><table><thead><tr><th>Partition</th><th>Sites</th><th>Model</th><th>Rates</th></tr></thead><tbody>
+<tr><td>COI pos. 1</td><td>1–1,540\3</td><td><select aria-label="COI pos. 1 model" id="p1" data-k><option>GTR</option><option>HKY</option><option>SYM</option></select></td><td>G + I</td></tr>
+<tr><td>COI pos. 2</td><td>2–1,540\3</td><td><select aria-label="COI pos. 2 model" id="p2" data-k><option>HKY</option><option>GTR</option><option>F81</option></select></td><td>G</td></tr>
+<tr><td>COI pos. 3</td><td>3–1,540\3</td><td><select aria-label="COI pos. 3 model" id="p3" data-k><option>GTR</option><option>HKY</option></select></td><td>G</td></tr>
+<tr><td>16S</td><td>1,541–1,820</td><td><select aria-label="16S model" id="p4" data-k><option>GTR</option><option>HKY</option></select></td><td>G + I</td></tr></tbody></table>
+<label class="ck"><input type="checkbox" id="prv" checked data-k> Let each partition evolve at its own overall rate</label>
+<div class="n">MrBayes: <code>lset applyto=(n)</code>, <code>prset applyto=(n)</code>, <code>unlink</code>, <code>prset ratepr=variable</code></div></div></div>
+<details data-g="Model"><summary>Advanced: priors and constraints <span class="cnt hide"></span></summary>
+<div class="row"><label class="ck"><input type="checkbox" id="nmx" data-k data-def="false"> Average over all substitution models instead of picking one</label><div class="n">MrBayes: <code>lset nst=mixed</code></div></div>
+<div class="row"><label class="lab" for="ng">Gamma categories</label><input type="number" id="ng" value="4" min="2" step="1" data-k data-def="4"><div class="n">MrBayes: <code>lset ngammacat</code> (default 4)</div><div class="msg err" id="e-ng"></div></div>
+<div class="row"><label class="lab" for="bl">Branch-length prior</label><select id="bl" data-k data-def="exp"><option value="exp">Exponential, mean 0.1 (MrBayes default)</option><option value="gd">Gamma-Dirichlet</option></select><div class="n">MrBayes: <code>prset brlenspr=unconstrained:exp(10.0)</code> or <code>unconstrained:gammadir(1,0.1,1,1)</code></div></div>
+<div class="row"><label class="lab" for="cons">Keep these sequences together as one group</label><input type="text" id="cons" data-k data-def="" placeholder="names separated by spaces"><div class="n">MrBayes: <code>constraint</code>, <code>prset topologypr=constraints(...)</code></div></div>
 </details>
-<button class="btn" data-go="2">Next →</button></section>
-
-<section><h2>3. Run settings</h2>
-<div class="row"><label class="lab" for="rl">Run length</label><select id="rl"><option value="1000000">Standard: 1,000,000 steps</option><option value="100000">Quick test: 100,000 steps</option><option value="c">Custom</option></select><input type="number" id="ngc" class="hide" value="20000000" aria-label="Custom number of steps"><div class="n">MrBayes: <code>mcmc ngen</code></div></div>
-<div class="row"><label class="ck"><input type="checkbox" id="sr" checked> Stop early when the runs agree</label>
-<label class="lab" for="sv">Agreement target (average std. dev. of split frequencies)</label><select id="sv"><option>0.01 (strict)</option><option>0.05 (MrBayes default)</option></select>
-<div class="n">MrBayes: <code>mcmc stoprule=yes stopval=0.01</code>. Set before the run starts.</div></div>
-<div class="row"><div class="lab">Independent runs × chains</div><div class="box">2 runs × 4 chains</div><div class="n">MrBayes: <code>nruns</code>, <code>nchains</code></div></div>
-<div class="row"><label class="lab" for="sf">Save a tree every</label><select id="sf"><option>1,000 steps</option><option>500 steps (MrBayes default)</option><option>5,000 steps</option></select><div class="n">MrBayes: <code>samplefreq</code></div></div>
-<div class="row"><div class="lab">Runs on</div><div class="box">Home GPU computer · NVIDIA RTX 3060 · always on</div><div class="n">BEAGLE: <code>set usebeagle=yes beagledevice=gpu</code> (set by Dr. Dila, no switch)</div></div>
-<div class="row warn">To keep every run on the GPU, Dr. Dila hides MrBayes options that quietly switch it off: morphology data, per-site reports (ancestral states, site rates, positive selection), the covarion model and Gibbs sampling of gamma rates.</div>
-<details><summary>Advanced</summary>
-<div class="row"><label class="lab" for="tp">Chain heating</label><input type="number" id="tp" value="0.1" step="0.05" min="0.01"><div class="n">MrBayes: <code>mcmc temp</code> (default 0.1). Lower it if the swap rate is very low.</div></div>
-<div class="row"><div class="lab">Start from a known tree</div><div class="box">None · Use a tree from IQ-TREE</div><div class="n">MrBayes: <code>mcmcp starttree=user</code>, <code>tree</code>, <code>nperts</code></div></div>
-<div class="row"><div class="lab">Check and save intervals</div><div class="box">Print every 1,000 · Diagnostics every 5,000 · Checkpoint every 1,000</div><div class="n">MrBayes: <code>printfreq</code>, <code>diagnfreq</code>, <code>checkfreq</code></div></div>
-<div class="row"><div class="lab">Repeat a run exactly</div><div class="box">Seed: random · Swap seed: random</div><div class="n">MrBayes: <code>set seed</code>, <code>swapseed</code></div></div>
-<div class="row"><label class="lab" for="pr">GPU precision</label><select id="pr"><option>Single (faster, MrBayes default)</option><option>Double (use if a run reports numerical problems)</option></select>
-<label class="lab" for="sc">Rescaling</label><select id="sc"><option>Dynamic (faster)</option><option>Always</option></select><div class="n">BEAGLE: <code>set beagleprecision=single / double</code>, <code>beaglescaling=dynamic / always</code></div></div>
+<details data-g="Model"><summary>Advanced: dated tree <span class="cnt hide"></span></summary>
+<div class="row"><label class="ck"><input type="checkbox" id="clk" data-k data-def="false"> Dated tree (molecular clock)</label><div class="n">MrBayes: <code>prset brlenspr=clock:uniform / clock:birthdeath</code></div>
+<div id="clkB"><label class="lab" for="cv">Clock type</label><select id="cv" data-k data-def="strict"><option value="strict">Strict</option><option value="igr">Relaxed, independent gamma rates (IGR)</option><option value="iln">Relaxed, independent lognormal (ILN)</option><option value="tk02">Relaxed, autocorrelated (TK02)</option><option value="cpp">Relaxed, compound Poisson (CPP)</option><option value="wn">Relaxed, white noise (WN)</option><option value="mixed">Average over clock models</option></select>
+<div class="n">MrBayes: <code>prset clockvarpr</code></div>
+<div class="row"><span class="lab">Calibrations</span><table><thead><tr><th>Group or tip</th><th>Age</th><th></th></tr></thead><tbody id="cal"></tbody></table><button id="addcal" style="margin-top:6px">Add example calibration</button>
+<div class="n">MrBayes: <code>calibrate</code>, <code>prset nodeagepr=calibrated</code>, <code>treeagepr</code>, <code>clockratepr</code></div><div class="msg wrn" id="e-cal"></div></div></div></div>
 </details>
-<details><summary>Show the MrBayes commands Dr. Dila will send</summary><pre id="blk"></pre></details>
-<button class="btn" id="go">▶ Start run on the GPU computer</button></section>
-
-<section><h2>4. Running</h2>
-<div class="row lab">Running on the home GPU computer. You can close this laptop; the run carries on.</div>
-<div class="row">Step 420,000 of 1,000,000</div><div class="bar"><i></i></div><div class="row">Estimated time left: about 5 h 10 min</div>
-<div class="row"><div class="lab">Agreement between runs (avg. std. dev. of split frequencies)</div><div class="box">0.018, target below 0.01 <span class="ok">trending down ✓</span></div><div class="n">Stops by itself when it reaches the target you chose on Run settings.</div></div>
-<div class="row"><div class="lab">Chain swap rate</div><div class="box">0.42 <span class="ok">healthy</span></div></div>
-<button class="btn">Pause</button><button class="btn">Save and close, resume later</button><div class="n">MrBayes: <code>checkpoint=yes</code>, <code>append=yes</code></div></section>
-
-<section><h2>5. Results</h2>
-<div class="row"><div class="box">Consensus tree with posterior support on each branch (drawn here; root, collapse, recolour)</div><div class="n">MrBayes: <code>sumt</code></div></div>
-<div class="row"><label class="lab" for="bi">Burn-in: discard the first <b id="biv">25</b>% of samples</label><input type="range" id="bi" min="5" max="50" step="5" value="25"><div class="n" id="bin"></div></div>
-<div class="row"><div class="lab">Run check</div><div class="box ok">✓ PSRF ≈ 1.00 · ESS above 200 for all parameters</div><div class="n">MrBayes: <code>sump</code></div></div>
-<div class="row"><label class="lab" for="cf">Tree file format</label><select id="cf"><option value="figtree">FigTree (with support values)</option><option value="simple">Simple Newick</option></select><div class="n" id="cfn"></div></div>
-<details><summary>Advanced</summary>
-<div class="row"><label class="lab" for="ct">Consensus type</label><select id="ct"><option value="halfcompat">Majority rule (50%)</option><option value="allcompat">All compatible groups</option></select><div class="n">MrBayes: <code>sumt contype=halfcompat / allcompat</code></div></div>
-<div class="row"><label class="ck"><input type="checkbox"> List the most probable trees (credible set)</label><div class="n">MrBayes: <code>sumt calctreeprobs=yes</code></div></div>
+<details data-g="Model"><summary>Advanced: compare models <span class="cnt hide"></span></summary>
+<div class="row"><label class="ck"><input type="checkbox" id="ss" data-k data-def="false"> Estimate the marginal likelihood (stepping-stone) to compare models</label><div class="n">MrBayes: <code>ss</code>, <code>sumss</code></div></div>
 </details>
-<button class="btn">Export tree (PNG · PDF · Newick)</button><button class="btn">Methods paragraph</button><button class="btn">Open in FigTree</button></section>
+<div class="nav"><button data-go="0">← Back</button><button class="pri" data-go="2">Continue to Run settings →</button></div></section>
+
+<section data-t="Settings"><div class="stepno">Step 3 of 6</div><h2>Run settings</h2><p class="lead">How long MrBayes samples, and when it stops.</p>
+<h3>Length and stopping</h3>
+<div class="row"><label class="lab" for="rl">Run length</label><select id="rl" data-k><option value="1000000">Standard: 1,000,000 steps</option><option value="100000">Quick test: 100,000 steps</option><option value="c">Custom</option></select><input type="number" id="ngc" value="20000000" min="1" step="1" aria-label="Custom number of steps" data-k><div class="n">MrBayes: <code>mcmc ngen</code></div><div class="msg err" id="e-ngc"></div></div>
+<div class="row"><label class="ck"><input type="checkbox" id="sr" checked data-k> Stop early when the runs agree</label>
+<label class="lab" for="sv">Agreement target</label><select id="sv" data-k><option value="0.01">0.01 (strict)</option><option value="0.05">0.05 (MrBayes default)</option></select>
+<div class="help">Measured as the average standard deviation of split frequencies between the independent runs. Lower means the runs found more similar trees.</div>
+<div class="n">MrBayes: <code>mcmc stoprule=yes stopval</code></div><div class="msg err" id="e-sr"></div></div>
+<h3>Runs and sampling</h3>
+<div class="row inline"><div><label class="lab" for="nr">Independent runs</label><select id="nr" data-k><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div><div><label class="lab" for="nc">Chains per run</label><select id="nc" data-k><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></div></div>
+<div class="help">One chain per run samples normally. The others are heated to help it move between very different trees.</div><div class="n">MrBayes: <code>nruns</code> (default 2), <code>nchains</code> (default 4)</div><div class="msg inf" id="e-nc"></div>
+<div class="row"><label class="lab" for="sf">Save a tree every</label><select id="sf" data-k><option value="1000">1,000 steps</option><option value="500">500 steps (MrBayes default)</option><option value="5000">5,000 steps</option></select><div class="n">MrBayes: <code>samplefreq</code></div></div>
+<h3>Computer</h3>
+<div class="row"><span class="lab">Runs on</span><div class="box">Home GPU computer · NVIDIA RTX 3060</div><div class="n">BEAGLE: <code>set usebeagle=yes beagledevice=gpu</code>, always on</div>
+<div class="msg inf">Options that make MrBayes stop using the GPU are not offered: morphology data, per-site reports (ancestral states, site rates, positive selection), the covarion model and Gibbs sampling of gamma rates.</div></div>
+<details data-g="Settings"><summary>Advanced: sampler and GPU <span class="cnt hide"></span></summary>
+<div class="row"><label class="lab" for="tp">Chain heating</label><input type="number" id="tp" value="0.1" step="0.05" min="0.01" data-k data-def="0.1"><div class="help">Lower it if the swap rate on the Running screen is very low.</div><div class="n">MrBayes: <code>mcmc temp</code> (default 0.1)</div><div class="msg err" id="e-tp"></div></div>
+<div class="row"><label class="lab" for="stt">Starting tree</label><select id="stt" data-k data-def="random"><option value="random">Random (MrBayes default)</option><option value="user">Tree from IQ-TREE</option></select><div class="n">MrBayes: <code>mcmcp starttree=random / user</code>, <code>tree</code>, <code>nperts</code></div></div>
+<div class="row inline"><div><label class="lab" for="pf">Print every</label><input type="number" id="pf" value="1000" min="1" data-k data-def="1000"></div><div><label class="lab" for="df">Check agreement every</label><input type="number" id="df" value="5000" min="1" data-k data-def="5000"></div><div><label class="lab" for="ckf">Save checkpoint every</label><input type="number" id="ckf" value="1000" min="1" data-k data-def="1000"></div></div><div class="n">MrBayes: <code>printfreq</code>, <code>diagnfreq</code>, <code>checkfreq</code> (defaults 1,000, 5,000 and 1,000)</div>
+<div class="row"><label class="lab" for="seed">Random seed</label><input type="text" id="seed" data-k data-def="" placeholder="random"><div class="help">Set a number to repeat a run exactly. Leave empty for a random seed; it is still recorded with the results.</div><div class="n">MrBayes: <code>set seed</code>, <code>swapseed</code></div></div>
+<div class="row inline"><div><label class="lab" for="pr">GPU precision</label><select id="pr" data-k data-def="single"><option value="single">Single (faster, MrBayes default)</option><option value="double">Double</option></select></div><div><label class="lab" for="sc">Rescaling</label><select id="sc" data-k data-def="dynamic"><option value="dynamic">Dynamic (faster)</option><option value="always">Always</option></select></div></div><div class="n">BEAGLE: <code>set beagleprecision</code>, <code>beaglescaling</code></div>
+</details>
+<div class="nav"><button data-go="1">← Back</button><button class="pri" data-go="3">Continue to Review →</button></div></section>
+
+<section data-t="Review"><div class="stepno">Step 4 of 6</div><h2>Review and check</h2><p class="lead">Check the summary and fix any problems before the run starts.</p>
+<h3>Checks</h3><ul class="issues" id="iss"></ul>
+<div class="help">These checks catch settings MrBayes would reject or that look unintended. Passing them doesn't mean the model is the right one for your data.</div>
+<h3>Summary</h3><table id="sum"></table>
+<h3>Save these settings</h3>
+<div class="row inline"><div><label class="lab" for="pname">Name</label><input type="text" id="pname" placeholder="for example COI, 2 runs, strict"></div><button id="psave">Save settings</button></div><div class="help" id="psaved">Saved settings can be loaded on step 1. They hold the choices, not the data or results.</div>
+<details><summary>MrBayes commands that will be sent</summary><pre id="blk"></pre><button id="cpy">Copy commands</button> <span class="help" id="cpyd"></span></details>
+<div class="nav"><button data-go="2">← Back</button><button class="pri" id="go">▶ Start run on the GPU computer</button></div><div class="msg err" id="e-go"></div></section>
+
+<section data-t="Running"><div class="stepno">Step 5 of 6</div><h2>Running</h2><p class="lead">The run is on the home GPU computer. You can close this laptop; it carries on.</p>
+<div class="row">Step 420,000 of 1,000,000</div><div class="bar" role="progressbar" aria-valuenow="42" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="help">Estimated time left: about 5 h 10 min</div>
+<div class="row"><span class="lab">Agreement between runs</span><div class="box">0.018, target below 0.01 <span class="ok">· falling</span></div><div class="help">Stops by itself when it reaches the target set on step 3.</div></div>
+<div class="row"><span class="lab">Chain swap rate</span><div class="box">0.42 <span class="ok">· healthy</span></div></div>
+<div class="nav"><button>Pause</button><button>Save and close, resume later</button></div><div class="n">MrBayes: <code>checkpoint=yes</code>, then <code>mcmc append=yes</code> to resume</div>
+<h3>Something went wrong?</h3><button id="rep">Send error report…</button>
+<div id="repP" class="hide"><div class="box" style="margin-top:8px;font-size:14px">This report contains: the error message, the last 50 lines of the run log and the app version. It doesn't contain your sequences.<pre>ERROR: example line from run.log
+MrBayes 3.2.10 · BEAGLE 4.0.1 · CUDA</pre></div><button class="pri" id="repS">Send report</button> <span class="help" id="repD"></span></div></section>
+
+<section data-t="Results"><div class="stepno">Step 6 of 6</div><h2>Results</h2><p class="lead">The summary tree and checks that the run sampled well.</p>
+<div class="row"><div class="box">Consensus tree with posterior support on each branch (drawn here: root, collapse, recolour)</div><div class="n">MrBayes: <code>sumt</code></div></div>
+<div class="row"><label class="lab" for="bi">Burn-in: discard the first <b id="biv">25</b>% of samples</label><input type="range" id="bi" min="5" max="50" step="5" value="25" data-k><div class="help">Early samples, taken before the runs settled, are discarded.</div><div class="n" id="bin"></div></div>
+<div class="row"><span class="lab">Run check</span><div class="box ok">✓ PSRF ≈ 1.00 · ESS above 200 for all parameters</div><div class="n">MrBayes: <code>sump</code></div></div>
+<div class="row"><label class="lab" for="cf">Tree file format</label><select id="cf" data-k><option value="figtree">FigTree (with support values)</option><option value="simple">Simple Newick</option></select><div class="n" id="cfn"></div></div>
+<details data-g="Results"><summary>Advanced: consensus <span class="cnt hide"></span></summary>
+<div class="row"><label class="lab" for="ct">Consensus type</label><select id="ct" data-k data-def="halfcompat"><option value="halfcompat">Majority rule (50%)</option><option value="allcompat">All compatible groups</option></select><div class="n">MrBayes: <code>sumt contype</code></div></div>
+<div class="row"><label class="ck"><input type="checkbox" id="ctp" data-k data-def="false"> List the most probable trees (credible set)</label><div class="n">MrBayes: <code>sumt calctreeprobs=yes</code></div></div>
+</details>
+<div class="msg inf">Saved with these results: the settings, the exact MrBayes commands and the random seeds, so the run can be repeated.</div>
+<div class="nav"><button>Export tree (PNG · PDF · Newick)</button><button>Methods paragraph</button><button>Open in FigTree</button></div></section>
 <p class="ft">Sample file, taxa and numbers are for illustration only.</p>
 </main><script>{
-const $=i=>document.getElementById(i),n=['1 Data','2 Model','3 Settings','4 Running','5 Results'],t=$('t'),s=[...document.querySelectorAll('section')];
-const show=i=>{s.forEach((e,j)=>e.classList.toggle('on',i==j));[...t.children].forEach((e,j)=>e.classList.toggle('on',i==j));scrollTo({top:0})};
-n.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x;if(!i)b.className='on';b.addEventListener('click',()=>show(i));t.appendChild(b)});
-document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(+b.dataset.go)));
-const st=$('st');$('sim').addEventListener('click',()=>{const off=st.classList.toggle('off');$('stx').textContent=off?'GPU computer not reachable':'GPU computer connected: NVIDIA RTX 3060';$('sim').textContent=off?'Preview: GPU computer back on':'Preview: GPU computer switched off';$('go').disabled=off;$('go').style.opacity=off?.5:1});
+const $=i=>document.getElementById(i),S=[...document.querySelectorAll('section')],ol=$('steps'),seen=new Set([0]);let cur=0,off=false;
 const M=[['GTR','6','dirichlet(1,1,1,1)'],['SYM','6','fixed(equal)'],['HKY','2','dirichlet(1,1,1,1)'],['K80 (K2P)','2','fixed(equal)'],['F81','1','dirichlet(1,1,1,1)'],['JC','1','fixed(equal)']];
 $('sm').innerHTML=M.map((m,i)=>`<option value="${i}">${m[0]}${m[2][0]=='f'?', equal base frequencies':', estimated base frequencies'}</option>`).join('');
-const blk=()=>{const m=M[$('sm').value],d=$('dt').value,rv=$('rv').value,ng=$('rl').value=='c'?$('ngc').value:$('rl').value,L=[];
-if(d=='prot')L.push(`prset aamodelpr=${$('pm').value};`,`lset rates=${rv};`);else L.push(`lset nst=${m[1]} rates=${rv};`,`prset statefreqpr=${m[2]};`);
-if($('pt').checked)L.push('unlink statefreq=(all) revmat=(all) shape=(all) pinvar=(all);','prset applyto=(all) ratepr=variable;');
-L.push('set usebeagle=yes beagledevice=gpu beagleprecision='+($('pr').selectedIndex?'double':'single')+' beaglescaling='+($('sc').selectedIndex?'always':'dynamic')+';');
-L.push(`mcmc ngen=${ng} nruns=2 nchains=4 samplefreq=${['1000','500','5000'][$('sf').selectedIndex]}`+($('sr').checked?` stoprule=yes stopval=${$('sv').selectedIndex?'0.05':'0.01'}`:'')+' checkpoint=yes;');
-const b=$('bi').value/100;L.push(`sump burninfrac=${b};`,`sumt burninfrac=${b} contype=${$('ct').value} conformat=${$('cf').value};`);$('blk').textContent=L.join('\n')};
-const upd=()=>{const m=M[$('sm').value],d=$('dt').value;$('smn').innerHTML=`MrBayes: <code>lset nst=${m[1]}</code> + <code>prset statefreqpr=${m[2]}</code>`;
+const cals=[];const calR=()=>{$('cal').innerHTML=cals.length?cals.map((c,i)=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td><button data-rm="${i}">Remove</button></td></tr>`).join(''):'<tr><td colspan="3" class="help">No calibrations yet</td></tr>'};
+$('addcal').addEventListener('click',()=>{cals.push(cals.length?['Root','Uniform 60–90 Ma']:['Crown primates','Offset exponential, min 55 Ma']);upd()});
+$('cal').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i!=null){cals.splice(+i,1);upd()}});
+const val=e=>e.type=='checkbox'?String(e.checked):e.type=='radio'?(e.checked?e.value:null):e.value;
+const ngen=()=>$('rl').value=='c'?$('ngc').value:$('rl').value;
+const issues=()=>{const I=[],a=(l,s,id,m)=>I.push({l,s,id,m});
+if($('dt').value=='morph')a('err',0,'dt','Morphology data can\'t use the GPU in MrBayes, so Dr. Dila can\'t run it. Choose DNA or protein data.');
+const g=$('ng').value;if(!/^\d+$/.test(g)||+g<2)a('err',1,'ng','Gamma categories must be a whole number, 2 or more.');
+if($('clk').checked&&!cals.length)a('wrn',1,'cal','No calibrations: the tree will be dated in relative units, not millions of years. Add a calibration for ages in time.');
+const n=ngen();if(!/^\d+$/.test(n)||+n<1)a('err',2,'ngc','Run length must be a whole number of steps.');else if(+n<+$('sf').value)a('err',2,'ngc','Run length is shorter than the gap between saved trees, so no trees would be saved. Use more steps.');
+if($('sr').checked&&$('nr').value=='1')a('err',2,'sr','Stopping early compares independent runs, so it needs at least 2 runs. Set runs to 2 or more, or untick this.');
+if(!(+$('tp').value>0))a('err',2,'tp','Chain heating must be a number above 0.');
+if($('nc').value=='1')a('inf',2,'nc','With 1 chain per run there are no heated chains, so no swap rate is shown.');
+if($('mmA').checked)a('inf',1,'mmA','ModelFinder runs first and fills in the substitution model before MrBayes starts.');
+a('inf',2,'sr','If the runs haven\'t agreed when the steps run out, you can continue the same run later instead of starting again.');
+return I};
+const field={dt:'e-dt',ng:'e-ng',cal:'e-cal',ngc:'e-ngc',sr:'e-sr',tp:'e-tp',nc:'e-nc'};
+const blk=()=>{const m=M[$('sm').value],d=$('dt').value,rv=$('rv').value,L=[];
+if(d=='prot')L.push(`prset aamodelpr=${$('pm').value};`,`lset rates=${rv} ngammacat=${$('ng').value};`);else L.push($('mmA').checked?'[substitution model from ModelFinder]':`lset nst=${$('nmx').checked?'mixed':m[1]} rates=${rv} ngammacat=${$('ng').value};`,$('mmA').checked?'':`prset statefreqpr=${m[2]};`);
+if($('pt').checked){L.push('unlink statefreq=(all) revmat=(all) shape=(all) pinvar=(all);');if($('prv').checked)L.push('prset applyto=(all) ratepr=variable;')}
+if($('bl').value=='gd')L.push('prset brlenspr=unconstrained:gammadir(1,0.1,1,1);');
+if($('clk').checked)L.push('prset brlenspr=clock:uniform clockvarpr='+$('cv').value+';');
+L.push(`set usebeagle=yes beagledevice=gpu beagleprecision=${$('pr').value} beaglescaling=${$('sc').value}`+($('seed').value?` seed=${$('seed').value}`:'')+';');
+L.push(`mcmc${$('ss').checked?'p':''} ngen=${ngen()} nruns=${$('nr').value} nchains=${$('nc').value} temp=${$('tp').value} samplefreq=${$('sf').value} printfreq=${$('pf').value} diagnfreq=${$('df').value} checkpoint=yes checkfreq=${$('ckf').value}`+($('sr').checked?` stoprule=yes stopval=${$('sv').value}`:'')+(($('stt').value=='user')?' starttree=user':'')+';');
+if($('ss').checked)L.push('ss;');const b=$('bi').value/100;L.push(`sump burninfrac=${b};`,`sumt burninfrac=${b} contype=${$('ct').value} conformat=${$('cf').value}`+($('ctp').checked?' calctreeprobs=yes':'')+';');return L.filter(x=>x).join('\n')};
+const opt=id=>$(id).selectedOptions[0].textContent;
+const sum=()=>{const r=[[0,'Data',`my_alignment.fasta · ${opt('dt')} · ${opt('gc')} code`],[0,'Outgroup',opt('og')],[1,'Model',$('dt').value=='prot'?opt('pm'):$('mmA').checked?'Chosen by ModelFinder':opt('sm')],[1,'Rate variation',opt('rv')],[1,'Partitions',$('pt').checked?'4, each with its own model'+($('prv').checked?' and rate':''):'None'],[1,'Dated tree',$('clk').checked?`${opt('cv')} · ${cals.length} calibration(s)`:'No'],[2,'Run length',(+ngen()||0).toLocaleString()+' steps'+($('sr').checked?`, stop early at ${$('sv').value}`:'')],[2,'Runs × chains',`${$('nr').value} × ${$('nc').value}`],[2,'Tree saved every',(+$('sf').value).toLocaleString()+' steps'],[2,'Computer',`Home GPU (RTX 3060), ${$('pr').value} precision`],[2,'Random seed',$('seed').value||'Random, recorded with results']];
+$('sum').innerHTML=r.map(x=>`<tr><th scope="row">${x[1]}</th><td></td><td><button data-edit="${x[0]}">Edit</button></td></tr>`).join('');[...$('sum').rows].forEach((tr,i)=>tr.cells[1].textContent=r[i][2])};
+const show=i=>{cur=i;seen.add(i);S.forEach((e,j)=>e.classList.toggle('on',i==j));upd();scrollTo({top:0})};
+const upd=()=>{const m=M[$('sm').value],d=$('dt').value;
+$('smn').innerHTML=`MrBayes: <code>lset nst=${m[1]}</code> + <code>prset statefreqpr=${m[2]}</code>`;$('smh').textContent=$('mmA').checked?'ModelFinder will set this. Shown for reference.':'';$('sm').disabled=$('mmA').checked;
 $('pmn').innerHTML=`MrBayes: <code>prset aamodelpr=${$('pm').value}</code>`;$('rvn').innerHTML=`MrBayes: <code>lset rates=${$('rv').value}</code>`;
-$('morph').classList.toggle('hide',d!='morph');$('dnaM').classList.toggle('hide',d=='prot');$('protM').classList.toggle('hide',d!='prot');
-$('ptT').classList.toggle('hide',!$('pt').checked);$('clkB').classList.toggle('hide',!$('clk').checked);$('ngc').classList.toggle('hide',$('rl').value!='c');
-$('biv').textContent=$('bi').value;$('bin').innerHTML=`MrBayes: <code>sumt burninfrac=${$('bi').value/100}</code>, <code>sump burninfrac=${$('bi').value/100}</code>`;
-$('cfn').innerHTML=`MrBayes: <code>sumt conformat=${$('cf').value}</code>`;blk()};
-document.addEventListener('input',upd);document.addEventListener('change',upd);upd();
+$('dnaM').classList.toggle('hide',d=='prot');$('protM').classList.toggle('hide',d!='prot');$('ptT').classList.toggle('hide',!$('pt').checked);$('clkB').classList.toggle('hide',!$('clk').checked);$('ngc').classList.toggle('hide',$('rl').value!='c');$('sv').disabled=!$('sr').checked;
+$('biv').textContent=$('bi').value;$('bin').innerHTML=`MrBayes: <code>sumt</code> and <code>sump burninfrac=${$('bi').value/100}</code>`;$('cfn').innerHTML=`MrBayes: <code>sumt conformat=${$('cf').value}</code>`;calR();
+const I=issues();Object.entries(field).forEach(([k,e])=>{const x=I.find(q=>q.id==k&&q.l!='inf'||q.id==k&&k=='nc');$(e).textContent=x?x.m:'';const c=$(k=='cal'?'addcal':k);if(c)c.setAttribute('aria-invalid',!!(x&&x.l=='err'))});
+const bad=new Set(I.filter(q=>q.l=='err').map(q=>q.s)),ic={err:'Must fix',wrn:'Check',inf:'Note'};
+$('iss').innerHTML=I.map((q,i)=>`<li class="msg ${q.l}"><span><b>${ic[q.l]}:</b> <span data-m="${i}"></span></span><button data-fix="${i}">Go to setting</button></li>`).join('')||'<li class="msg inf">No problems found.</li>';
+$('iss').querySelectorAll('[data-m]').forEach(s=>s.textContent=I[s.dataset.m].m);$('iss').onclick=e=>{const q=I[e.target.dataset.fix];if(q){show(q.s);const c=$(q.id=='cal'?'addcal':q.id);c.closest('details')?.setAttribute('open','');c.focus();c.scrollIntoView({block:'center'})}};
+const errs=bad.size;$('go').disabled=errs>0||off;$('e-go').textContent=off?'The GPU computer cannot be reached, so the run can\'t start.':errs?'Fix the problems marked "Must fix" to start the run.':'';
+if(!ol.children.length)ol.innerHTML=S.map((s,i)=>`<li><button data-step="${i}"><b>${i+1}</b><span>${s.dataset.t}</span></button></li>`).join('');
+ol.querySelectorAll('button').forEach((b,i)=>{b.className=(i==cur?'cur':seen.has(i)&&i<4?'done':'')+(bad.has(i)&&seen.has(i)?' bad':'');if(i==cur)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+document.querySelectorAll('[data-def]').forEach(e=>{const ch=val(e)!==e.dataset.def;let t=e.parentElement.querySelector('.chg');if(e.type=='checkbox'){const s=e.closest('label').nextElementSibling;t=s&&s.classList.contains('chg')?s:null}if(ch&&!t){t=document.createElement('div');t.className='chg';t.innerHTML='Changed from default <button type="button">Reset</button>';t.querySelector('button').addEventListener('click',()=>{if(e.type=='checkbox')e.checked=e.dataset.def=='true';else e.value=e.dataset.def;upd()});(e.type=='checkbox'?e.closest('label'):e).after(t)}else if(!ch&&t)t.remove()});
+document.querySelectorAll('details[data-g]').forEach(d=>{const n=d.querySelectorAll('.chg').length,c=d.querySelector('.cnt');c.textContent=n+' changed';c.classList.toggle('hide',!n)});
+sum();$('blk').textContent=blk()};
+ol.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)show(+b.dataset.step)});
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(+b.dataset.go)));
+$('sum').addEventListener('click',e=>{const b=e.target.dataset.edit;if(b!=null)show(+b)});
+$('go').addEventListener('click',()=>show(4));
+$('sim').addEventListener('click',()=>{off=$('st').classList.toggle('off');$('stx').textContent=off?'GPU computer not reachable':'GPU computer connected: NVIDIA RTX 3060';$('sim').textContent=off?'Preview: GPU computer back on':'Preview: GPU computer switched off';upd()});
+const K=()=>[...document.querySelectorAll('[data-k]')].filter(e=>!['dt','maf','bi','cf'].includes(e.id)),P={};
+const loadP=()=>{try{Object.assign(P,JSON.parse(localStorage.getItem('drdila-presets')||'{}'))}catch(e){}$('preset').innerHTML='<option value="">None, use defaults</option>'+Object.keys(P).map(k=>`<option></option>`).join('');[...$('preset').options].slice(1).forEach((o,i)=>{o.value=o.textContent=Object.keys(P)[i]})};
+$('psave').addEventListener('click',()=>{const n=$('pname').value.trim();if(!n){$('psaved').textContent='Type a name first.';return}const o={};K().forEach(e=>{if(e.type=='radio'){if(e.checked)o.mm=e.id}else o[e.id]=e.type=='checkbox'?e.checked:e.value});o.cals=cals.slice();P[n]=o;try{localStorage.setItem('drdila-presets',JSON.stringify(P))}catch(e){}loadP();$('psaved').textContent=`Saved as "${n}". Load it on step 1 next time.`});
+$('preset').addEventListener('change',()=>{const o=P[$('preset').value];if(!o)return;Object.entries(o).forEach(([k,v])=>{if(k=='mm')$(v).checked=true;else if(k=='cals'){cals.length=0;cals.push(...v)}else if($(k)){if($(k).type=='checkbox')$(k).checked=v;else $(k).value=v}});upd()});
+$('cpy').addEventListener('click',()=>{navigator.clipboard?.writeText($('blk').textContent).then(()=>$('cpyd').textContent='Copied',()=>$('cpyd').textContent='Copy failed; select the text instead')});
+$('rep').addEventListener('click',()=>$('repP').classList.toggle('hide'));$('repS').addEventListener('click',()=>$('repD').textContent='In the real app this files a private GitHub issue for review.');
+document.addEventListener('input',upd);document.addEventListener('change',upd);loadP();show(0);
 }</script></body></html>
