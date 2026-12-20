@@ -52,6 +52,11 @@ days on a laptop finish much faster.
 
 Run the tests with `pip install -e ".[test,app]"` and then `pytest`.
 
+## User manual
+
+How to install, connect and use Dr. Dila, screen by screen and button by button:
+**[docs/manual](docs/manual/README.md)**.
+
 ## Installing
 
 See **[docs/installing.md](docs/installing.md)**. In short:
