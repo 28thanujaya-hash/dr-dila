@@ -244,3 +244,41 @@ def test_banner_names_laptop_cause(win):
     assert "Tailscale" in w.banner.text()
     w.set_reachable(False)
     assert w.banner.text() == M.UNREACHABLE
+
+
+# ---- faults found in the repeat dry run ----
+
+def test_typed_names_and_sites_are_checked(win):
+    from drdila.settings import Constraint
+    w, _ = win
+    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pann"])]
+    assert any(i.field == "constraints" and "Pann" in i.message for i in w.issues())
+    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pan"])]
+    w.settings.delete_taxa = ["Pan"]
+    assert any(i.field == "constraints" and "left out" in i.message for i in w.issues())
+    w.settings.delete_taxa = ["Gorila"]
+    assert any(i.field == "delete_taxa" for i in w.issues())
+    w.settings.delete_taxa = []
+    w.settings.exclude_sites = "1-3\\2 11"
+    assert any(i.field == "exclude_sites" and "past the end" in i.message for i in w.issues())
+    w.settings.exclude_sites = "1-3\\2 9"
+    assert not any(i.field == "exclude_sites" for i in w.issues())
+
+
+def test_unresolved_start_tree_is_refused(win, tmp_path):
+    w, _ = win
+    t = tmp_path / "t.nwk"
+    t.write_text("(Homo_sapiens,Pan,Gorilla,Mouse);")
+    sc = w.pages[2].start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    assert any("fully resolved" in i.message for i in w.issues())
+
+
+def test_second_run_shows_its_own_results(win, tmp_path):
+    w, gpu = win
+    w.results_dir = str(tmp_path / "first-run")
+    w.pages[5].show_results(w.results_dir)
+    w.reachable = True
+    w.start_run()
+    assert w.results_dir is None and not w.pages[5].open_tree.isEnabled()

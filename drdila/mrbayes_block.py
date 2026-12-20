@@ -91,7 +91,7 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
         c(f"prset topologypr=constraints({', '.join(k.name for k in s.constraints)});")
 
     if s.clock:
-        c(f"prset brlenspr=clock:{s.clock_tree_prior} clockvarpr={s.clock_model};")
+        c(f"prset brlenspr=clock:{s.clock_tree_prior} clockvarpr={s.clock_model} clockratepr={s.clock_rate_prior};")
         if s.calibrations:
             for cal in s.calibrations:
                 c(f"calibrate {cal.target} = {cal.prior};")
@@ -109,7 +109,7 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
         run += f" starttree=current nperts={s.nperts}"
     if s.stepping_stone:
         c(f"ss {run};")
-        c(f"sumss filename={run_name};")
+        c(f"sumss filename={run_name} askmore=no;")  # askmore=yes waits for keyboard input forever
     else:
         if s.stoprule:
             run += f" stoprule=yes stopval={s.stopval}"

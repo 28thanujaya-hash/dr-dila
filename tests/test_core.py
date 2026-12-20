@@ -169,7 +169,7 @@ def test_block_clock_and_constraints():
     s = own(clock=True, clock_model="igr", calibrations=[Calibration("root", "uniform(60,90)")],
             constraints=[Constraint("apes", ["Homo", "Pan"])])
     b = lines(build(s))
-    assert "prset brlenspr=clock:uniform clockvarpr=igr;" in b
+    assert "prset brlenspr=clock:uniform clockvarpr=igr clockratepr=fixed(1.0);" in b
     assert "calibrate root = uniform(60,90);" in b and "prset nodeagepr=calibrated;" in b
     assert "constraint apes = Homo Pan;" in b and "prset topologypr=constraints(apes);" in b
 
@@ -226,3 +226,23 @@ def test_progress_na_and_completion():
     p = progress.parse_text("Average standard deviation of split frequencies: NA (no splits above min. frequency)\n"
                             "   Analysis completed in 2 mins 3 seconds\n")
     assert p.asdsf is None and p.finished and not p.stopped_early
+
+
+def test_clock_rate_prior_is_checked_and_written():
+    from drdila.settings import Calibration
+    s = AnalysisSettings(clock=True, calibrations=[Calibration("Mouse", "uniform(60,90)")])
+    assert any(i.field == "clock_rate_prior" and i.level == WARNING for i in check(s))  # fixed at 1 with calibrations
+    s.clock_rate_prior = "normal(0.2,0.02)"
+    assert not any(i.field == "clock_rate_prior" for i in check(s))
+    assert "clockratepr=normal(0.2,0.02)" in build(s)
+    s.clock_rate_prior = "normal(0.2)"
+    assert any(i.field == "clock_rate_prior" and i.level == ERROR for i in check(s))
+
+
+def test_stepping_stone_needs_enough_samples_and_never_waits():
+    s = AnalysisSettings(stepping_stone=True, ngen=100_000, samplefreq=5000)
+    assert any(i.field == "ngen" and i.level == ERROR for i in check(s))
+    s.ngen = 1_000_000
+    s.samplefreq = 1000
+    assert not any(i.field == "ngen" for i in check(s))
+    assert "sumss filename=run askmore=no;" in build(s)

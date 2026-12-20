@@ -6,6 +6,7 @@ Start it with:  python -m drdila.app
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -192,6 +193,11 @@ class MainWindow(QMainWindow):
             elif missing:
                 out.append(Issue(ERROR, 3, "start_tree", f"The start tree is missing {len(missing)} of the sequences, such as "
                                  f"{', '.join(missing[:3])}. It must contain every sequence."))
+            elif not nexus.newick_fully_resolved(self.start_tree):
+                out.append(Issue(ERROR, 3, "start_tree", "The start tree has groups of three or more branches joined at one "
+                                 "point. MrBayes needs a fully resolved (bifurcating) start tree."))
+        if self.alignment:
+            out += self._name_checks(names)
         if s.clock and self.alignment:
             groups = {k.name for k in s.constraints}
             bad = [c.target for c in s.calibrations if c.target.strip() and c.target not in names | groups]
@@ -199,6 +205,29 @@ class MainWindow(QMainWindow):
                 out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so MrBayes can't "
                                  "date it. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
         return out + check(s)
+
+    def _name_checks(self, names: set[str]) -> list[Issue]:
+        """Names and sites typed by hand must exist in the file (dry run 2, fault 5)."""
+        s, out = self.settings, []
+        unknown = [n for n in s.delete_taxa if n not in names]
+        if unknown:
+            out.append(Issue(ERROR, STEP_DATA, "delete_taxa", f"'{unknown[0]}' isn't a sequence in the file. "
+                             "Check the spelling (spaces in names are written as _)."))
+        for k in s.constraints:
+            bad = [n for n in k.taxa if n not in names]
+            if bad:
+                out.append(Issue(ERROR, 2, "constraints", f"'{bad[0]}' isn't a sequence in the file. Check the spelling "
+                                 "(spaces in names are written as _)."))
+            elif set(k.taxa) & set(s.delete_taxa):
+                out.append(Issue(ERROR, 2, "constraints", f"'{sorted(set(k.taxa) & set(s.delete_taxa))[0]}' is in the group "
+                                 "but is also left out on the Data step. Remove it from one of them."))
+        nums = [int(x) for x in re.findall(r"\d+", re.sub(r"\\\d+", "", s.exclude_sites))]  # "1-30\3": \3 is a step
+        if s.exclude_sites.strip() and not re.fullmatch(r"[\d\s\-\\]+", s.exclude_sites.strip()):
+            out.append(Issue(ERROR, STEP_DATA, "exclude_sites", "Sites to leave out: use numbers and ranges such as 1-30 45 100-120."))
+        elif nums and max(nums) > self.alignment.nchar:
+            out.append(Issue(ERROR, STEP_DATA, "exclude_sites", f"Site {max(nums):,} is past the end of the data, "
+                             f"which has {self.alignment.nchar:,} sites."))
+        return out
 
     def tree_for_run(self) -> str | None:
         """The start tree, only while 'A tree I provide' is chosen."""
@@ -314,6 +343,8 @@ class MainWindow(QMainWindow):
         if not self.alignment_path:
             return
         path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
+        self.results_dir = None  # a new run: its results replace the last run's
+        self.pages[5].show_results(None)
 
         def done(job_id, err):
             if isinstance(err, (Unreachable, NotReady)):

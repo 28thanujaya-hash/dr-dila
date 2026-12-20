@@ -60,6 +60,18 @@ def low_priority(cmd: list[str]) -> list[str]:
     return cmd
 
 
+def mrbayes_reason(tail: list[str], code: int) -> str:
+    """MrBayes's own words for why it stopped, for the Running screen."""
+    lines = [l.strip() for l in tail]
+    first = next((i for i, l in enumerate(lines) if "error" in l.lower()), None)
+    if first is not None:
+        # MrBayes usually explains the problem on the line just before its first "Error ..." line.
+        before = next((l for l in reversed(lines[:first]) if l), "")
+        why = lines[first] if not before or "error" in before.lower() else f"{before} ({lines[first]})"
+        return "MrBayes stopped: " + why
+    return f"MrBayes stopped unexpectedly (exit code {code}). The error report has its last lines."
+
+
 def read_status(job: Path) -> dict:
     try:
         return json.loads((job / "status.json").read_text())
@@ -171,7 +183,7 @@ class Job:
             state = "stopped_early" if p.stopped_early else "done"
         else:
             state = "failed"
-        extra = {"error": f"MrBayes stopped with exit code {code}", "log_tail": tail} if state == "failed" else {}
+        extra = {"error": mrbayes_reason(tail, code), "log_tail": tail} if state == "failed" else {}
         self.save(state=state, progress=asdict(p), finished=time.time(), gpu_share=None, **extra)
         return state
 

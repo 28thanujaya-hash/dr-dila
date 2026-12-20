@@ -177,10 +177,20 @@ class GpuComputer:
         t = f"sumt filename=drdila burninfrac={s.burninfrac} contype={s.contype} conformat={s.conformat}"
         if s.calctreeprobs:
             t += " calctreeprobs=yes"
-        nex = ("#NEXUS\nbegin mrbayes;\n  set autoclose=yes nowarnings=yes;\n"
-               f"  sump filename=drdila burninfrac={s.burninfrac};\n  {t};\nend;\n")
+        block = ("begin mrbayes;\n  set autoclose=yes nowarnings=yes;\n"
+                 f"  sump filename=drdila burninfrac={s.burninfrac};\n  {t};\nend;\n")
         j = shlex.quote(self._job(job_id))
-        self._ssh(f"cd {j} && printf %s {shlex.quote(nex)} > resummarise.nex && {shlex.quote(self.cfg.mb)} resummarise.nex > resummarise.out 2>&1")
+        # sumt needs the data matrix: reuse the run's data block, its taxon changes (exclude/delete/outgroup)
+        # from job.nex, and then the summary commands. The MCMC itself is not run again.
+        prep = ("sed '/^begin mrbayes;/,$d' job.nex > resummarise.nex && "
+                "printf 'begin mrbayes;\\n' >> resummarise.nex && "
+                "{ grep -E '^  (exclude|delete|outgroup) ' job.nex >> resummarise.nex || true; } && "
+                "printf 'end;\\n' >> resummarise.nex && "
+                f"printf %s {shlex.quote(block)} >> resummarise.nex")
+        r = self._ssh(f"cd {j} && {prep} && {shlex.quote(self.cfg.mb)} resummarise.nex > resummarise.out 2>&1; "
+                      "echo EXIT=$?; tail -5 resummarise.out", check_ok=False)
+        if "EXIT=0" not in r.stdout:
+            raise RuntimeError("Summarising again failed: " + r.stdout.split("EXIT=", 1)[-1].strip()[-500:])
 
     def error_report(self, job_id: str) -> str:
         """Text for the manual "Send error report" button. Never includes sequences."""

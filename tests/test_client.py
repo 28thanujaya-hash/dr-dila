@@ -83,3 +83,21 @@ def test_config_save_load(tmp_path):
     Config(host="home-gpu", user="dila").save(p)
     c = Config.load(p)
     assert c.target == "dila@home-gpu"
+
+
+def test_resummarise_sends_the_data(gpu, tmp_path):
+    """Dry run 2: sumt needs the matrix. The summary file must hold the data block, not just sump/sumt."""
+    g, home = gpu
+    j = home / "drdila-jobs" / "job1"
+    j.mkdir(parents=True)
+    (j / "job.nex").write_text("#NEXUS\nbegin data;\n  matrix\n  A ACGT\n  ;\nend;\n\nbegin mrbayes;\n"
+                               "  set autoclose=yes;\n  outgroup Mouse;\n  mcmc ngen=1000;\nend;\n")
+    g.cfg.mb = str(FAKES / "mb_summary")
+    s = AnalysisSettings(burninfrac=0.3)
+    g.resummarise("job1", s)
+    nex = (j / "resummarise.nex").read_text()
+    assert "begin data;" in nex and "outgroup Mouse;" in nex and "sumt filename=drdila burninfrac=0.3" in nex
+    assert "mcmc" not in nex
+    g.cfg.mb = "false"
+    with pytest.raises(RuntimeError, match="Summarising again failed"):
+        g.resummarise("job1", s)
