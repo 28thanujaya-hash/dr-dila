@@ -10,6 +10,8 @@ The GPU lines are always written: Dr. Dila runs only on the home GPU computer.
 
 from __future__ import annotations
 
+from . import clockrate
+from .nexus import Alignment
 from .settings import DNA_MODELS, AnalysisSettings, SiteModel
 from .validate import blocking, check
 
@@ -36,11 +38,12 @@ def _site_model_cmds(m: SiteModel, data_type: str, applyto: str) -> list[str]:
 
 
 def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str | None = None,
-          append: bool = False) -> str:
+          append: bool = False, alignment: Alignment | None = None) -> str:
     """Return the MrBayes block. Raises InvalidSettings if a check blocks the run.
 
     With use_modelfinder, the caller first sets s.model from modelfinder.parse().
     append=True continues an interrupted run from its checkpoint (mcmc append=yes).
+    alignment is needed for the automatic clock rate (clockrate.py).
     """
     issues = check(s)
     if blocking(issues):
@@ -91,7 +94,8 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
         c(f"prset topologypr=constraints({', '.join(k.name for k in s.constraints)});")
 
     if s.clock:
-        c(f"prset brlenspr=clock:{s.clock_tree_prior} clockvarpr={s.clock_model} clockratepr={s.clock_rate_prior};")
+        c(f"prset brlenspr=clock:{s.clock_tree_prior} clockvarpr={s.clock_model} "
+          f"clockratepr={clockrate.resolve(s.clock_rate_prior, alignment, s.data_type, s.calibrations)};")
         if s.calibrations:
             for cal in s.calibrations:
                 c(f"calibrate {cal.target} = {cal.prior};")

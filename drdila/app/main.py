@@ -18,14 +18,14 @@ from PyQt5.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import nexus, reports
+from .. import clockrate, nexus, reports
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from .connect import ConnectDialog
 from .treeview import open_tree_file
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
-from ..validate import ERROR, STEP_DATA, Issue, check
+from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
 from .widgets import STYLE, StepButton, label
 
@@ -205,6 +205,13 @@ class MainWindow(QMainWindow):
             if bad:
                 out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so MrBayes can't "
                                  "date it. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
+            elif s.calibrations and s.clock_rate_prior == clockrate.AUTO:
+                r = clockrate.auto_rate(self.alignment, s.data_type, s.calibrations)
+                out.append(Issue(NOTE, 2, "clock_rate_prior", f"Clock rate is chosen automatically: a broad prior centred on "
+                                 f"about {r:.3g} substitutions per site per time unit, from your sequences and oldest "
+                                 "calibration. Change it under Advanced: dated tree if you know your rate." if r else
+                                 "Clock rate: the calibrations' ages couldn't be read, so the rate stays fixed at 1. "
+                                 "Choose a clock rate under Advanced: dated tree."))
         return out + check(s)
 
     def _name_checks(self, names: set[str]) -> list[Issue]:
@@ -258,7 +265,8 @@ class MainWindow(QMainWindow):
             ("Outgroup", s.outgroup or "None", 0),
             ("Model", f"{model} · rates {s.model.rates}", 1),
             ("Partitions", f"{len(s.partitions)}" if s.partitions else "None", 1),
-            ("Dated tree", f"{s.clock_model} clock · {len(s.calibrations)} calibration(s)" if s.clock else "No", 1),
+            ("Dated tree", f"{s.clock_model} clock · {len(s.calibrations)} calibration(s) · rate "
+             f"{clockrate.resolve(s.clock_rate_prior, a, s.data_type, s.calibrations)}" if s.clock else "No", 1),
             ("Run length", f"{s.ngen:,} steps" + (", full length (model comparison)" if s.stepping_stone else
                                                   f", stop early at {s.stopval}" if s.stoprule else ""), 2),
             ("Runs × chains", f"{s.nruns} × {s.nchains}", 2),
@@ -269,7 +277,7 @@ class MainWindow(QMainWindow):
 
     def commands(self) -> str:
         try:
-            return build(self.settings, run_name="drdila", start_tree_newick=self.tree_for_run())
+            return build(self.settings, run_name="drdila", start_tree_newick=self.tree_for_run(), alignment=self.alignment)
         except Exception as e:
             return f"[Not ready: {e}]"
 

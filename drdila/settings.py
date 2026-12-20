@@ -87,7 +87,7 @@ class AnalysisSettings:
     clock: bool = False
     clock_model: str = "strict"
     clock_tree_prior: str = "uniform"  # brlenspr=clock:uniform | clock:birthdeath
-    clock_rate_prior: str = "fixed(1.0)"  # prset clockratepr= (MrBayes default; time unit = expected changes per site)
+    clock_rate_prior: str = "auto"  # prset clockratepr=; "auto" = from data and calibrations (clockrate.py)
     calibrations: list[Calibration] = field(default_factory=list)
     stepping_stone: bool = False
 

@@ -138,7 +138,7 @@ class Job:
         elif resume and (self.path / "settings.used.json").exists():
             s = AnalysisSettings.from_dict(json.loads((self.path / "settings.used.json").read_text()))
         tree = (self.path / "start_tree.nwk").read_text() if s.start_tree == "user" else None
-        text = nexus.to_nexus(a, s.data_type) + "\n" + build(s, run_name=RUN, start_tree_newick=tree, append=resume)
+        text = nexus.to_nexus(a, s.data_type) + "\n" + build(s, run_name=RUN, start_tree_newick=tree, append=resume, alignment=a)
         f = self.path / "job.nex"
         f.write_text(text)
         return f

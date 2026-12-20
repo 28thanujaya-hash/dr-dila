@@ -77,12 +77,15 @@ def check(s: AnalysisSettings) -> list[Issue]:
         if not s.calibrations:
             add(WARNING, STEP_MODEL, "calibrations", "No calibrations: the tree will be dated in relative units, not millions of years. Add a calibration for ages in time.")
         m = re.fullmatch(r"(fixed|normal|lognormal|exponential|gamma)\(([^()]*)\)", s.clock_rate_prior.replace(" ", ""))
+        auto = s.clock_rate_prior == "auto"  # chosen from the data and calibrations (clockrate.py)
         nargs = {"fixed": 1, "normal": 2, "lognormal": 2, "exponential": 1, "gamma": 2}
         try:
             vals = [float(x) for x in m.group(2).split(",")] if m else []
         except ValueError:
             vals = []
-        if not m or len(vals) != nargs[m.group(1)]:
+        if auto:
+            pass
+        elif not m or len(vals) != nargs[m.group(1)]:
             add(ERROR, STEP_MODEL, "clock_rate_prior", "Clock rate: give " + ("one number" if m and nargs[m.group(1)] == 1
                 else "two numbers separated by a comma") + ", for example 0.2 or 0.2, 0.02.")
         elif m.group(1) != "lognormal" and any(v <= 0 for v in vals):

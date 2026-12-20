@@ -169,6 +169,7 @@ def test_block_clock_and_constraints():
     s = own(clock=True, clock_model="igr", calibrations=[Calibration("root", "uniform(60,90)")],
             constraints=[Constraint("apes", ["Homo", "Pan"])])
     b = lines(build(s))
+    # Automatic clock rate with no alignment to go on: MrBayes's default.
     assert "prset brlenspr=clock:uniform clockvarpr=igr clockratepr=fixed(1.0);" in b
     assert "calibrate root = uniform(60,90);" in b and "prset nodeagepr=calibrated;" in b
     assert "constraint apes = Homo Pan;" in b and "prset topologypr=constraints(apes);" in b
@@ -231,6 +232,8 @@ def test_progress_na_and_completion():
 def test_clock_rate_prior_is_checked_and_written():
     from drdila.settings import Calibration
     s = AnalysisSettings(clock=True, calibrations=[Calibration("Mouse", "uniform(60,90)")])
+    assert s.clock_rate_prior == "auto" and not any(i.field == "clock_rate_prior" for i in check(s))
+    s.clock_rate_prior = "fixed(1.0)"
     assert any(i.field == "clock_rate_prior" and i.level == WARNING for i in check(s))  # fixed at 1 with calibrations
     s.clock_rate_prior = "normal(0.2,0.02)"
     assert not any(i.field == "clock_rate_prior" for i in check(s))
@@ -246,3 +249,36 @@ def test_stepping_stone_needs_enough_samples_and_never_waits():
     s.samplefreq = 1000
     assert not any(i.field == "ngen" for i in check(s))
     assert "sumss filename=run askmore=no;" in build(s)
+
+
+def test_automatic_clock_rate_puts_ages_in_calibration_units():
+    import math
+    from drdila import clockrate
+    from drdila.nexus import Alignment
+    from drdila.settings import Calibration
+    # Two pairs 10% apart within; A2 and B2 differ at 50% of sites: root height is half their JC distance.
+    base = "ACGT" * 25
+    nxt = {"A": "C", "C": "G", "G": "T", "T": "A"}
+    mut = lambda s, i, j: s[:i] + "".join(nxt[c] for c in s[i:j]) + s[j:]  # noqa: E731
+    b1 = mut(base, 50, 80)
+    a = Alignment(["A1", "A2", "B1", "B2"], [base, mut(base, 0, 10), b1, mut(b1, 90, 100)])
+    h = clockrate.root_height(a, "dna")
+    assert h == pytest.approx(-0.75 * math.log(1 - 0.5 / 0.75) / 2)
+    assert clockrate.root_height(a, "dna") == h  # remembered
+    cals = [Calibration("group1", "offsetexponential(55,60)"), Calibration("A1", "fixed(5)")]  # tip is ignored
+    r = clockrate.auto_rate(a, "dna", cals)
+    assert r == h / 60
+    got = clockrate.resolve("auto", a, "dna", cals)
+    assert got == f"lognormal({math.log(h / 60):.2f},1.00)"
+    assert clockrate.resolve("normal(0.2,0.02)", a, "dna", cals) == "normal(0.2,0.02)"
+    assert clockrate.resolve("auto", a, "dna", []) == "fixed(1.0)"
+    s = AnalysisSettings(clock=True, calibrations=cals[:1], constraints=[Constraint("group1", ["A1", "A2"])])
+    assert f"clockratepr={got};" in build(s, alignment=a)
+
+
+def test_calibration_ages_are_read():
+    from drdila.clockrate import cal_age
+    assert cal_age("fixed(10)") == 10 and cal_age("uniform(60,90)") == 75
+    assert cal_age("offsetexponential(55,60)") == 60 and cal_age("truncatednormal(10,20,2)") == 20
+    assert cal_age("lognormal(30,5)") == 30 and cal_age("offsetgamma(1,40,3)") == 40
+    assert cal_age("nonsense") is None and cal_age("uniform(1)") is None

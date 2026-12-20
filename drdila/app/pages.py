@@ -334,7 +334,8 @@ class ModelPage(Page):
         self.tprior = combo([("Uniform", "uniform"), ("Birth-death", "birthdeath")])
         self.row("Tree prior", self.tprior, cmd="MrBayes: prset brlenspr=clock:…",
                  bind=self.bind(self.tprior, "clock_tree_prior", default="uniform"))
-        rate_type = combo([("Fixed rate", "fixed"), ("Normal (mean, sd)", "normal"),
+        rate_type = combo([("Automatic, from your data and calibrations", "auto"), ("Fixed rate", "fixed"),
+                           ("Normal (mean, sd)", "normal"),
                            ("Lognormal (mean, sd on log scale)", "lognormal"), ("Exponential (rate)", "exponential"),
                            ("Gamma (shape, rate)", "gamma")])
         rate_vals = QLineEdit(placeholderText="for example 0.2, 0.02")
@@ -345,14 +346,28 @@ class ModelPage(Page):
         rh.addWidget(rate_vals, 1)
         kind = lambda s: s.clock_rate_prior.split("(")[0]  # noqa: E731
         args = lambda s: s.clock_rate_prior.partition("(")[2].rstrip(")")  # noqa: E731
-        self.binds.append(self.bind(rate_type, "clock_rate_prior", get=kind,
-                                    put=lambda s, v: setattr(s, "clock_rate_prior", f"{v}({args(s)})")))
-        self.row("Clock rate", rw, help="Substitutions per site per time unit. The MrBayes default, fixed at 1, measures "
-                 "time in expected changes. For ages in millions of years, give a rate in those units, for example "
-                 "Normal 0.2, 0.02.", cmd="MrBayes: prset clockratepr (default fixed(1.0))",
-                 bind=self.bind(rate_vals, "clock_rate_prior", default="1.0", get=args,
-                                put=lambda s, v: setattr(s, "clock_rate_prior", f"{kind(s)}({v.replace(' ', '')})")),
-                 field="clock_rate_prior")
+        example = lambda k: "1.0" if k in ("fixed", "exponential") else "0.01, 0.005"  # noqa: E731
+
+        def type_changed() -> None:
+            k = rate_type.currentData()
+            rate_vals.setEnabled(k != "auto")
+            if k != "auto" and not rate_vals.text().strip():
+                rate_vals.setText(example(k))
+        rate_type.currentIndexChanged.connect(lambda *_: type_changed())
+        type_bind = self.bind(rate_type, "clock_rate_prior", default="auto", get=kind,
+                              put=lambda s, v: setattr(s, "clock_rate_prior", "auto" if v == "auto" else
+                                                       f"{v}({args(s) or example(v).replace(' ', '')})"))
+        self.row("Clock rate", rw, help="Substitutions per site per million years (or whatever unit your calibrations use). "
+                 "Automatic centres a broad lognormal prior on a rough rate from your sequences and oldest calibration, so "
+                 "ages come out in your calibrations' units. Choose another option if you know your rate, for example "
+                 "Normal 0.2, 0.02.", cmd="MrBayes: prset clockratepr (MrBayes's own default is fixed(1.0))",
+                 bind=type_bind, field="clock_rate_prior")
+        # After the type, so a typed value is stored into the chosen kind.
+        self.binds.append(self.bind(rate_vals, "clock_rate_prior", get=args,
+                                    put=lambda s, v: kind(s) != "auto" and v.strip() != "" and
+                                    setattr(s, "clock_rate_prior", f"{kind(s)}({v.replace(' ', '')})")))
+        rate_vals.setEnabled(False)
+        self.rate_vals = rate_vals
         self.cals = QTableWidget(0, 2)
         self.cals.setHorizontalHeaderLabels(["Group or tip", "Age prior (MrBayes syntax)"])
         self.cals.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)

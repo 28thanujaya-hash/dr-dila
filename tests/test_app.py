@@ -282,3 +282,31 @@ def test_second_run_shows_its_own_results(win, tmp_path):
     w.reachable = True
     w.start_run()
     assert w.results_dir is None and not w.pages[5].open_tree.isEnabled()
+
+
+def test_clock_rate_is_automatic_and_can_be_changed(win):
+    from drdila.settings import Calibration
+    w, _ = win
+    m = w.pages[1]
+    w.settings.clock = True
+    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
+    w._loading = True  # as when settings are opened: no refresh half way through
+    m.load(w.settings)
+    w._loading = False
+    w.refresh()
+    note = [i for i in w.issues() if i.field == "clock_rate_prior"]
+    assert note and note[0].level == "note" and "automatically" in note[0].message
+    assert "clockratepr=lognormal(" in w.commands()
+    assert "rate lognormal(" in dict((k, v) for k, v, _ in w.summary())["Dated tree"]
+    rate_type = m.focus["clock_rate_prior"].findChildren(QtWidgets.QComboBox)[0]
+    assert rate_type.currentData() == "auto" and not m.rate_vals.isEnabled()
+    rate_type.setCurrentIndex(rate_type.findData("normal"))
+    assert m.rate_vals.isEnabled() and m.rate_vals.text() == "0.01, 0.005"
+    w.refresh()
+    assert w.settings.clock_rate_prior == "normal(0.01,0.005)"
+    m.rate_vals.setText("0.2, 0.02")
+    w.refresh()
+    assert w.settings.clock_rate_prior == "normal(0.2,0.02)" and "clockratepr=normal(0.2,0.02);" in w.commands()
+    rate_type.setCurrentIndex(rate_type.findData("auto"))
+    w.refresh()
+    assert w.settings.clock_rate_prior == "auto" and not m.rate_vals.isEnabled()
