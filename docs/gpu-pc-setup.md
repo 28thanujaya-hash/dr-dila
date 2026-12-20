@@ -201,8 +201,40 @@ runs once someone opens Ubuntu. In Windows Task Scheduler, choose Create Task:
 After a restart, `systemctl status drdila-server@YOURNAME` inside Ubuntu should show
 "active (running)", without anyone logging in.
 
-The laptop connection (Tailscale and SSH) is set up in the next step, which will be
-added with the laptop part of the app.
+## Step 8. Connect the laptop with Tailscale
+
+Tailscale gives the GPU computer a private address that the laptop can reach from home
+or the office. With Tailscale SSH there are no passwords or keys to manage.
+
+**On the GPU computer, inside Ubuntu:**
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh --hostname=gpu-pc
+```
+
+Open the link it prints and sign in. Use the same Tailscale account you'll use on the
+laptop. Tailscale starts at boot on its own once systemd is on (step 7).
+
+**On the laptop:**
+
+1. Install Tailscale from https://tailscale.com/download and sign in with the same account.
+2. Open a terminal (PowerShell on Windows) and check the connection, replacing `YOURNAME`
+   with the Ubuntu user name on the GPU computer:
+
+   ```
+   ssh YOURNAME@gpu-pc true
+   ```
+
+   The first time, accept the host key. It should finish with no error.
+3. Dr. Dila keeps the address in `~/.drdila/config.json`:
+
+   ```json
+   {"host": "gpu-pc", "user": "YOURNAME", "jobs_dir": "drdila-jobs"}
+   ```
+
+If the GPU computer is off, Dr. Dila shows "The GPU computer cannot be reached. Please ask
+someone at home to switch it on."
 
 ## If something fails
 

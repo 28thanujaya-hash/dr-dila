@@ -9,7 +9,7 @@ license = {text = "GPL-3.0-or-later"}
 test = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["drdila", "drdila.server"]
+packages = ["drdila", "drdila.server", "drdila.client"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

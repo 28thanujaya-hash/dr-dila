@@ -1,0 +1,155 @@
+"""Send jobs to the home GPU computer and follow them.
+
+The laptop reaches the GPU computer over Tailscale with plain `ssh` and `scp`
+(built into Windows 10/11, macOS and Linux), so no passwords are stored here:
+Tailscale SSH handles sign-in. See docs/gpu-pc-setup.md, step 8.
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import secrets
+import shlex
+import subprocess
+import tempfile
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from .. import __version__
+from ..settings import AnalysisSettings
+from ..validate import blocking, check
+
+UNREACHABLE = "The GPU computer cannot be reached. Please ask someone at home to switch it on."
+CONFIG = Path.home() / ".drdila" / "config.json"
+RESULT_GLOBS = ("drdila*", "mrbayes.out", "status.json", "settings.json", "settings.used.json",
+                "renamed_taxa.json", "job.nex", "modelfinder.iqtree")
+
+
+class Unreachable(ConnectionError):
+    def __init__(self) -> None:
+        super().__init__(UNREACHABLE)
+
+
+class NotReady(ValueError):
+    """The settings have a "Must fix" problem."""
+
+
+@dataclass
+class Config:
+    host: str = "gpu-pc"  # Tailscale machine name of the GPU computer
+    user: str = ""  # Ubuntu user name there; empty = same as the laptop's
+    jobs_dir: str = "drdila-jobs"  # relative to that user's home folder
+    ssh: str = "ssh"
+    scp: str = "scp"
+    timeout: int = 8  # seconds before deciding the computer is off
+
+    @classmethod
+    def load(cls, path: Path = CONFIG) -> "Config":
+        try:
+            return cls(**json.loads(path.read_text()))
+        except FileNotFoundError:
+            return cls()
+
+    def save(self, path: Path = CONFIG) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(asdict(self), indent=1))
+
+    @property
+    def target(self) -> str:
+        return f"{self.user}@{self.host}" if self.user else self.host
+
+
+def new_job_id() -> str:
+    return time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
+
+
+class GpuComputer:
+    def __init__(self, cfg: Config | None = None):
+        self.cfg = cfg or Config.load()
+
+    # ---- low level ----
+    def _ssh(self, remote_cmd: str, check_ok: bool = True) -> subprocess.CompletedProcess:
+        c = self.cfg
+        args = [c.ssh, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={c.timeout}", c.target, remote_cmd]
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=c.timeout + 30)
+        except subprocess.TimeoutExpired:
+            raise Unreachable() from None
+        if r.returncode == 255:  # ssh's own code for "could not connect"
+            raise Unreachable()
+        if check_ok and r.returncode != 0:
+            raise RuntimeError(r.stderr.strip() or f"command failed: {remote_cmd}")
+        return r
+
+    def _scp(self, *args: str) -> None:
+        c = self.cfg
+        r = subprocess.run([c.scp, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={c.timeout}", "-q", *args],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            if "Could not resolve" in r.stderr or "timed out" in r.stderr or "Connection refused" in r.stderr:
+                raise Unreachable()
+            raise RuntimeError(r.stderr.strip() or "copy failed")
+
+    def _job(self, job_id: str) -> str:
+        return f"{self.cfg.jobs_dir}/{job_id}"
+
+    # ---- what the screens use ----
+    def reachable(self) -> bool:
+        try:
+            self._ssh("true")
+            return True
+        except (Unreachable, RuntimeError):
+            return False
+
+    def submit(self, alignment: Path, settings: AnalysisSettings, start_tree: str | None = None) -> str:
+        """Copy a job to the GPU computer and queue it. Returns the job id."""
+        if blocking(check(settings)):
+            raise NotReady("Fix the problems marked 'Must fix' on the Review step first.")
+        if settings.start_tree == "user" and not start_tree:
+            raise NotReady("A start tree was chosen but none was given.")
+        job_id = new_job_id()
+        ext = ".nex" if alignment.read_text(errors="ignore").lstrip().upper().startswith("#NEXUS") else ".fasta"
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / f"{job_id}.partial"
+            d.mkdir()
+            (d / f"alignment{ext}").write_bytes(alignment.read_bytes())
+            (d / "settings.json").write_text(json.dumps(settings.to_dict(), indent=1))
+            (d / "job.json").write_text(json.dumps({"name": alignment.name, "submitted": time.time(),
+                                                    "app_version": __version__}))
+            if start_tree:
+                (d / "start_tree.nwk").write_text(start_tree)
+            self._ssh(f"mkdir -p {shlex.quote(self.cfg.jobs_dir)}")
+            self._scp("-r", str(d), f"{self.cfg.target}:{self.cfg.jobs_dir}/")
+        j = shlex.quote(self._job(job_id))
+        # Rename then mark READY, so the service never sees a half-copied job.
+        self._ssh(f"mv {j}.partial {j} && touch {j}/READY")
+        return job_id
+
+    def status(self, job_id: str) -> dict:
+        r = self._ssh(f"cat {shlex.quote(self._job(job_id))}/status.json", check_ok=False)
+        if r.returncode != 0 or not r.stdout.strip():
+            return {"state": "queued"}
+        return json.loads(r.stdout)
+
+    def cancel(self, job_id: str) -> None:
+        self._ssh(f"touch {shlex.quote(self._job(job_id))}/CANCEL")
+
+    def fetch_results(self, job_id: str, dest: Path) -> list[Path]:
+        dest.mkdir(parents=True, exist_ok=True)
+        j = self._job(job_id)
+        listing = self._ssh(f"cd {shlex.quote(j)} && ls -1 {' '.join(RESULT_GLOBS)} 2>/dev/null", check_ok=False)
+        names = [n for n in listing.stdout.split() if n]
+        for n in names:
+            self._scp(f"{self.cfg.target}:{j}/{n}", str(dest / n))
+        return [dest / n for n in names]
+
+    def error_report(self, job_id: str) -> str:
+        """Text for the manual "Send error report" button. Never includes sequences."""
+        st = self.status(job_id)
+        lines = [f"Dr. Dila {__version__} on {platform.system()} {platform.release()}",
+                 f"Job {job_id}: state {st.get('state')}",
+                 f"Error: {st.get('error', 'none recorded')}", "", "Last log lines:"]
+        lines += st.get("log_tail", [])
+        return "\n".join(lines)
