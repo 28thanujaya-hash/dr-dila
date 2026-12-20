@@ -1,0 +1,115 @@
+import json
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from drdila import nexus
+from drdila.server.runner import Job, next_job, read_status, serve
+from drdila.settings import AnalysisSettings
+
+FAKES = Path(__file__).parent / "fakes"
+MB, IQ = str(FAKES / "mb"), str(FAKES / "iqtree2")
+FASTA = ">Homo sapiens\nACGTACGTAC\n>Pan\nACGTACGTAA\n>Gorilla\nACGTACGAAC\n>Mouse\nACGAACGTAC\n"
+
+
+def make_job(root: Path, name="job1", **settings) -> Path:
+    j = root / name
+    j.mkdir(parents=True)
+    (j / "alignment.fasta").write_text(FASTA)
+    s = AnalysisSettings(ngen=100000, outgroup="Mouse", **settings)
+    (j / "settings.json").write_text(json.dumps(s.to_dict()))
+    (j / "READY").write_text("")
+    return j
+
+
+# ---------- alignments ----------
+
+def test_fasta_to_nexus_and_safe_names():
+    a = nexus.read(FASTA)
+    assert a.names[0] == "Homo_sapiens" and a.renamed == {"Homo_sapiens": "Homo sapiens"}
+    assert a.guess_data_type() == "dna"
+    t = nexus.to_nexus(a, "dna")
+    assert "dimensions ntax=4 nchar=10;" in t and "format datatype=dna missing=? gap=-;" in t
+
+
+def test_interleaved_nexus():
+    t = "#NEXUS\nbegin data;\nmatrix\nA ACGT\nB ACGA\nC ACGG\nD ACGC\n\nA TT\nB TT\nC TA\nD TC\n;\nend;"
+    a = nexus.read(t)
+    assert a.seqs[0] == "ACGTTT" and a.nchar == 6
+
+
+@pytest.mark.parametrize("bad", [">a\nAC\n>b\nACG\n>c\nAC\n>d\nAC\n", ">a\nAC\n>b\nAC\n", "hello"])
+def test_bad_alignments(bad):
+    with pytest.raises(nexus.AlignmentError):
+        nexus.read(bad)
+
+
+def test_protein_guess():
+    a = nexus.read(">a\nMKLV\n>b\nMKLI\n>c\nMRLV\n>d\nMKEV\n")
+    assert a.guess_data_type() == "protein"
+
+
+# ---------- jobs ----------
+
+def test_job_runs_with_modelfinder(tmp_path):
+    j = make_job(tmp_path)
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    st = read_status(j)
+    assert st["state"] == "done" and st["modelfinder_model"] == "HKY+F+G4"
+    assert st["progress"]["generation"] == 100000 and st["progress"]["asdsf"] == 0.009
+    nex = (j / "seen_job.nex").read_text()
+    assert "lset nst=2 rates=gamma ngammacat=4;" in nex  # from ModelFinder
+    assert "outgroup Mouse;" in nex and "Homo_sapiens" in nex
+    assert json.loads((j / "renamed_taxa.json").read_text()) == {"Homo_sapiens": "Homo sapiens"}
+
+
+def test_stopped_early(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_MB_STOP", "1")
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ).run(poll=0) == "stopped_early"
+
+
+def test_failure_keeps_log_tail(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_MB_CRASH", "1")
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ).run(poll=0) == "failed"
+    st = read_status(j)
+    assert "exit code 3" in st["error"] and any("split frequencies" in x for x in st["log_tail"])
+
+
+def test_resume_after_power_cut(tmp_path):
+    j = make_job(tmp_path, use_modelfinder=False)
+    (j / "drdila.ckp").write_text("checkpoint")
+    (j / "status.json").write_text(json.dumps({"state": "running"}))
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    nex = (j / "seen_job.nex").read_text()
+    assert "append=yes" in nex and "log start filename=drdila.log append;" in nex
+    assert read_status(j)["resumed"] is True
+
+
+def test_cancel(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_MB_DELAY", "0.2")
+    j = make_job(tmp_path, use_modelfinder=False)
+    threading.Timer(0.3, lambda: (j / "CANCEL").write_text("")).start()
+    assert Job(j, MB, IQ).run(poll=0) == "cancelled"
+
+
+def test_invalid_settings_fail_cleanly(tmp_path):
+    j = make_job(tmp_path, use_modelfinder=False, nruns=1)  # stoprule needs 2 runs
+    assert Job(j, MB, IQ).run() == "failed"
+    assert "2 runs" in read_status(j)["error"]
+
+
+def test_queue_order_and_serve_once(tmp_path):
+    a = make_job(tmp_path, "a", use_modelfinder=False)
+    time.sleep(0.02)
+    b = make_job(tmp_path, "b", use_modelfinder=False)
+    (b / "status.json").write_text(json.dumps({"state": "running"}))  # interrupted job goes first
+    (tmp_path / "c").mkdir()  # not READY: ignored
+    assert next_job(tmp_path) == b
+    serve(tmp_path, MB, IQ, once=True)
+    assert read_status(a)["state"] == "done" and read_status(b)["state"] == "done"
+    assert next_job(tmp_path) is None
+    assert (tmp_path / "server.json").exists()
