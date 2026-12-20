@@ -1,0 +1,15 @@
+[project]
+name = "drdila"
+version = "0.1.0"
+description = "Dr. Dila: a simple, GPU-only front end for MrBayes"
+requires-python = ">=3.10"
+license = {text = "GPL-3.0-or-later"}
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["drdila"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
