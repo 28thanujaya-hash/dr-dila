@@ -75,8 +75,10 @@ class Page(QWidget):
         self.cur = self.lay  # where row() adds; Advanced groups switch it
 
     # ---- layout helpers ----
-    def h3(self, text: str) -> None:
-        self.cur.addWidget(label(text, "h3"))
+    def h3(self, text: str) -> QLabel:
+        w = label(text, "h3")
+        self.cur.addWidget(w)
+        return w
 
     def row(self, title: str | None, w: QWidget, *, help: str = "", cmd: str = "", field: str | None = None,
             bind: Bound | None = None) -> QWidget:
@@ -502,11 +504,12 @@ class RunPage(Page):
                  "between very different trees.", cmd="MrBayes: nchains (default 4)", bind=Bound(self.nc, "nchains"))
         self.sf = combo([("1,000 steps", 1000), ("500 steps", 500), ("5,000 steps", 5000)])
         self.row("Save a tree every", self.sf, cmd="MrBayes: samplefreq", bind=Bound(self.sf, "samplefreq"))
-        self.h3("Computer")
+        # Shown only while Connect GPU is on: running on this computer is simply the default.
+        self.gpu_head = self.h3("GPU computer")
         self.runs_on = label("")
         self.runs_on_cmd = label("", "cmd")
-        box = self.row("Runs on", self.runs_on, help="Change it with the Connect GPU switch at the top right.")
-        box.layout().addWidget(self.runs_on_cmd)
+        self.runs_on_box = self.row("Runs on", self.runs_on, help="Turn off Connect GPU at the top right to run on this computer.")
+        self.runs_on_box.layout().addWidget(self.runs_on_cmd)
         self.gpu_note = label("Options that would stop the GPU being used are not offered: morphology data, per-site "
                               "reports (ancestral states, site rates, positive selection), the covarion model and Gibbs "
                               "sampling of gamma rates.", "note")
@@ -582,7 +585,8 @@ class RunPage(Page):
                              "This computer, using its processor")
         self.runs_on_cmd.setText("BEAGLE: set usebeagle=yes beagledevice=gpu" if gpu else
                                  "MrBayes's own calculations, without BEAGLE")
-        self.gpu_note.setVisible(gpu)
+        for w in (self.gpu_head, self.runs_on_box, self.gpu_note):
+            w.setVisible(gpu)
         for w in self.gpu_only:
             w.setEnabled(gpu)
 

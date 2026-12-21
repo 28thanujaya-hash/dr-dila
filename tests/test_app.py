@@ -345,8 +345,8 @@ def test_runs_on_this_computer_by_default(here):
     gpu.up = False  # the GPU computer doesn't matter while the switch is off
     w.poll()
     assert not w.gpu_switch.isChecked() and not w.banner.isVisibleTo(w)
-    assert "this computer" in w.conn.text() and "this computer" in w.pages[3].start.toolTip()
-    assert "processor" in w.pages[2].runs_on.text() and not w.pages[2].gpu_note.isVisibleTo(w)
+    assert not w.conn.isVisibleTo(w) and "this computer" in w.pages[3].start.toolTip()
+    assert not w.pages[2].runs_on_box.isVisibleTo(w) and not w.pages[2].gpu_note.isVisibleTo(w)
     assert "beagle" not in w.commands().lower()
     w.start_run()
     assert local.submitted and not gpu.submitted and w.job_on_gpu is False

@@ -117,8 +117,8 @@ that run carries on on the GPU computer and DILAS still shows its progress.
 
 **Along the top**
 
-- **Where runs happen**: **● Runs on this computer** (grey) while Connect GPU is off. With it
-  on, **● GPU computer connected** (green) or **● GPU computer not reachable** (red), checked
+- **GPU computer status**: shown only while Connect GPU is on (otherwise runs simply happen on
+  this computer): **● GPU computer connected** (green) or **● GPU computer not reachable** (red), checked
   every 15 seconds. When it is red, a banner explains why, for example "The GPU computer can't
   be reached. Check that it is switched on, or turn off Connect GPU to run on this computer."
 - **Connect GPU**: the switch for using a GPU computer ([section 3](#3-connect-gpu-using-a-gpu-computer-optional)).

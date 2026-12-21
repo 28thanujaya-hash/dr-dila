@@ -433,8 +433,9 @@ class MainWindow(QMainWindow):
         gpu = self.use_gpu
         self.banner.setText(reason or UNREACHABLE)
         self.banner.setVisible(gpu and not ok)
-        self.conn.setText("● Runs on this computer" if not gpu else
-                          "● GPU computer connected" if ok else "● GPU computer not reachable")
+        # Nothing is shown while Connect GPU is off: running on this computer is just the default.
+        self.conn.setVisible(gpu)
+        self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
         self.conn.setStyleSheet(f"color: {'#555' if not gpu else '#1d7a3a' if ok else '#b3261e'};")
         self.refresh()
 
