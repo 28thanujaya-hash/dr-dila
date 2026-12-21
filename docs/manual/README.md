@@ -1,5 +1,7 @@
 # Dilas user manual
 
+*Dilas: Divergence Inference of Lineages And Species*
+
 Dilas runs Bayesian phylogenetic analyses with MrBayes. You choose your file and settings,
 and Dilas runs MrBayes and shows the results. By default the run happens on the computer
 Dilas is installed on. If you also have a computer with an NVIDIA graphics card (a **GPU

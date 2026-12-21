@@ -1,5 +1,7 @@
 # Dilas
 
+*Divergence Inference of Lineages And Species*
+
 Dilas is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
 It's made for a researcher who doesn't want to use the command line. Runs happen on the
 computer Dilas is installed on. With the **Connect GPU** switch on, they go instead to a

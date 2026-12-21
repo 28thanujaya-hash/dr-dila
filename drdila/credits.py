@@ -2,6 +2,7 @@
 
 from . import __version__
 
+SUBTITLE = "Divergence Inference of Lineages And Species"
 CREATOR = "Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
 
 CITATIONS = [
@@ -36,7 +37,7 @@ THANKS = [
 
 
 def about_text() -> str:
-    lines = [f"Dilas {__version__}", f"Created by {CREATOR}.",
+    lines = [f"Dilas {__version__}", SUBTITLE, "", f"Created by {CREATOR}.",
              "Free software under the GNU General Public License, version 3.", "",
              "Please cite the programs that did your analysis:", ""]
     for what, ref in CITATIONS:

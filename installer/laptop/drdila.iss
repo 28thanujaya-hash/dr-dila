@@ -23,6 +23,7 @@ LicenseFile=..\..\LICENSE
 ; Shown before installing: who made Dilas and the programs it is built on (made by the build from drdila/credits.py).
 InfoBeforeFile=..\..\dist\credits.txt
 UninstallDisplayName=Dilas
+AppComments=Divergence Inference of Lineages And Species
 UninstallDisplayIcon={app}\Dilas.exe
 SetupIconFile=..\..\drdila\app\assets\drdila.ico
 WizardSmallImageFile=..\..\drdila\app\assets\installer-small.bmp
