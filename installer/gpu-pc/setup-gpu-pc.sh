@@ -76,7 +76,8 @@ MB_SRC=$PREFIX/src/third_party/mrbayes
 if ! /usr/local/bin/mb -v 2>/dev/null | grep -q "3.2.10"; then
   (cd $MB_SRC && ./configure --with-beagle=/usr/local --without-mpi && make -j"$(nproc)" && make install)
 fi
-/usr/local/bin/mb -v | head -3 || fail "MrBayes did not build"
+[ -x /usr/local/bin/mb ] || fail "MrBayes did not build"
+/usr/local/bin/mb -v 2>&1 | head -3 || true  # head closing the pipe early must not stop setup (pipefail)
 
 step "7/9 The DILAS service (user '$USER_NAME', starts at boot, lowest priority)"
 id $USER_NAME >/dev/null 2>&1 || useradd -m -s /bin/bash $USER_NAME
@@ -128,7 +129,7 @@ if [ -d /run/systemd/system ]; then
     echo ">>> Open the link below and sign in with your Tailscale account (the laptop uses the same one)."
     tailscale up --ssh --hostname=gpu-pc
   fi
-  tailscale status | head -3
+  tailscale status | head -3 || true  # head closing the pipe early must not stop setup (pipefail)
 else
   echo "Tailscale is installed; it is signed in after WSL restarts with systemd (the Windows installer does this)."
 fi
