@@ -115,7 +115,6 @@ def about_text(markup: bool = False) -> str:
 def about_html() -> str:
     """The About window: the same four sections as about_text, with real headings."""
     import html
-    import re
     out, para = [], []
 
     def flush():
