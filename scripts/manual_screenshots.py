@@ -129,7 +129,7 @@ def main() -> None:
     w.poll()
     w.show_step(4)
     shot(w, "5-running.png", height=820)
-    w.pages[5].show_results("C:\\Users\\Example\\Dilas results\\primates 1")
+    w.pages[5].show_results("C:\\Users\\Example\\DILAS results\\primates 1")
     w.show_step(5)
     shot(w, "6-results.png", height=900)
 
