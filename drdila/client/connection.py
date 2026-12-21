@@ -122,6 +122,18 @@ class GpuComputer:
         except (Unreachable, RuntimeError):
             return False
 
+    def code_commit(self) -> str:
+        """The code commit the GPU computer runs (written by its setup and its updater)."""
+        return self._ssh("cat /opt/drdila/VERSION 2>/dev/null || true").stdout.strip()
+
+    def update(self) -> str:
+        """Bring the GPU computer to the newest DILAS. It refuses while a run is going."""
+        r = self._ssh("sudo -n /opt/drdila/update.sh", check_ok=False)
+        if r.returncode != 0:
+            raise RuntimeError((r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip()
+                               else "The GPU computer couldn't update.")
+        return r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "Updated."
+
     def server_info(self) -> dict:
         """The service's heartbeat file; empty if the service has never run."""
         r = self._ssh(f"cat {shlex.quote(self.cfg.jobs_dir)}/server.json 2>/dev/null || true")

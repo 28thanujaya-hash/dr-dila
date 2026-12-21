@@ -6,6 +6,8 @@
 
 [Setup]
 AppId={{7B0E3C9A-4C1E-4F6B-9D55-D7D1A0C0D111}
+CloseApplications=yes
+RestartApplications=no
 AppName=DILAS
 AppVersion={#AppVersion}
 AppPublisher=DILAS

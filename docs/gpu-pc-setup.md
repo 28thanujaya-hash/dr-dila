@@ -252,6 +252,13 @@ hours. DILAS connects in the background, so change it to `"accept"` and include 
 ]
 ```
 
+## Updates
+
+Setup installs an updater, `/opt/drdila/update.sh`, which fetches the newest DILAS, reinstalls
+it and restarts the service. The laptop's **Update** button (in About) runs it, with Connect GPU
+on; the service user may run that one script with `sudo` and nothing else. It refuses while a run
+is going. To run it by hand inside Ubuntu: `sudo /opt/drdila/update.sh`.
+
 ## If something fails
 
 Copy the last 30 lines of the terminal and send them into the Pylogen project.

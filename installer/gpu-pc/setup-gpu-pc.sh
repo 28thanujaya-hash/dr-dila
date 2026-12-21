@@ -87,6 +87,13 @@ else
   echo "No reports key given: error reports wait on this computer until one is added."
 fi
 install -m 644 $PREFIX/src/deploy/drdila-server.service /etc/systemd/system/drdila-server.service
+# Updates: the laptop's Update button runs this (and only this) as root, through sudo.
+git -C $PREFIX/src rev-parse HEAD > $PREFIX/VERSION
+echo "$BRANCH" > $PREFIX/BRANCH
+install -m 755 $PREFIX/src/installer/gpu-pc/update-gpu-pc.sh $PREFIX/update.sh
+echo "$USER_NAME ALL=(root) NOPASSWD: $PREFIX/update.sh" > /etc/sudoers.d/drdila-update
+chmod 440 /etc/sudoers.d/drdila-update
+visudo -cf /etc/sudoers.d/drdila-update >/dev/null || { rm -f /etc/sudoers.d/drdila-update; fail "sudoers rule for updates is invalid"; }
 if [ "$IS_WSL" = 1 ]; then
   # systemd on, and the service user as the default user.
   cat > /etc/wsl.conf <<CONF

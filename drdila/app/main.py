@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (
     QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from .. import citation, clockrate, credits, nexus, reports
+from .. import citation, clockrate, credits, nexus, reports, updates
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from ..client.local import LocalComputer
@@ -163,6 +163,8 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.poll)
         self.timer.start(15000)
         self.poll()
+        if self.run_async and updates.current_commit():  # installed copies look for a newer DILAS once at start
+            QTimer.singleShot(5000, lambda: self.check_updates(quiet=True))
 
     @property
     def gpu(self):
@@ -247,7 +249,11 @@ class MainWindow(QMainWindow):
         cp.clicked.connect(lambda: (copy_rich(credits.citations_text(), credits.citations_html()), cp.setText("Copied")))
         close = QPushButton("Close")
         close.clicked.connect(d.accept)
+        up = QPushButton("Update")
+        up.setToolTip("Look for a newer DILAS, for this computer and the GPU computer")
+        up.clicked.connect(lambda: self.check_updates(quiet=False))
         h.addWidget(cp)
+        h.addWidget(up)
         h.addStretch()
         h.addWidget(close)
         v.addLayout(h)
@@ -255,6 +261,55 @@ class MainWindow(QMainWindow):
         d.exec_()
 
     # ---- background work ----
+    # ---- updates ----
+    def check_updates(self, quiet: bool) -> None:
+        """Look for a newer DILAS. quiet: the check at start, which says nothing unless there is one."""
+        gpu_on = self.use_gpu and self.reachable and hasattr(self.remote, "code_commit")
+
+        def work():
+            latest = updates.fetch_latest()
+            return latest, (self.remote.code_commit() if gpu_on else "")
+
+        def done(res, err):
+            if err or not res:
+                if not quiet:
+                    QMessageBox.information(self, "Update", "DILAS couldn't check for updates. Check the internet "
+                                                            "connection and try again.")
+                return
+            latest, gpu_commit = res
+            here = updates.newer(latest)
+            there = bool(gpu_on and latest.get("commit") and gpu_commit != latest["commit"])
+            if not here and not there:
+                if not quiet:
+                    mine = updates.current_commit()
+                    QMessageBox.information(self, "Update", "DILAS is up to date." if mine else
+                                            "This copy of DILAS runs from its source code, so it updates with git.")
+                return
+            what = " and ".join(w for w, n in (("this computer", here), ("the GPU computer", there)) if n)
+            if QMessageBox.question(self, "Update", f"A newer DILAS (version {latest.get('version', '')}) is ready for "
+                                    f"{what}. Update now?") != QMessageBox.Yes:
+                return
+            self.do_update(here, there)
+        self.bg(work, done)
+
+    def do_update(self, here: bool, there: bool) -> None:
+        busy = self.job_status.get("state") in ("queued", "modelfinder", "running")
+        if here and busy and not self.job_on_gpu:
+            QMessageBox.information(self, "Update", "A run is going on this computer. Update after it finishes; "
+                                                    "the run is not interrupted.")
+            here = False
+
+        def laptop():
+            if not here:
+                return
+            self.bg(updates.download_installer, lambda path, err: QMessageBox.warning(self, "Update", f"The download "
+                    f"failed: {err}") if err else (updates.run_installer(path), QApplication.quit()))
+        if there:
+            self.bg(self.remote.update, lambda msg, err: (QMessageBox.information(self, "Update", str(err or msg)),
+                                                          laptop()))
+        else:
+            laptop()
+
     def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
         if self.run_async:
             self.pool.start(_Task(fn, cb))

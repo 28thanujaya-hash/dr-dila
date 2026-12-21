@@ -429,3 +429,25 @@ def test_no_other_program_names_in_messages():
     from drdila.server.runner import mrbayes_reason
     assert mrbayes_reason(["ERROR: x"], 1).startswith("The analysis stopped")
     assert mrbayes_reason(["no clue"], 1).startswith("The analysis stopped")
+
+
+def test_update_check(win, monkeypatch):
+    """Update: says up to date, or offers the newer build (from the release's latest.json)."""
+    from drdila import updates
+    w, _ = win
+    assert updates.newer({"commit": "b"}, "a") and not updates.newer({"commit": "a"}, "a")
+    assert not updates.newer({"commit": "b"}, None)  # run from source: never offered
+    monkeypatch.setattr(updates, "fetch_latest", lambda timeout=10: {"version": "0.2.0", "commit": "new"})
+    monkeypatch.setattr(updates, "current_commit", lambda: "new")
+    said = []
+    monkeypatch.setattr(M.QMessageBox, "information", lambda *a: said.append(a[2]))
+    w.check_updates(quiet=False)
+    assert said == ["DILAS is up to date."]
+    monkeypatch.setattr(updates, "current_commit", lambda: "old")
+    asked = []
+    monkeypatch.setattr(M.QMessageBox, "question", lambda *a: asked.append(a[2]) or M.QMessageBox.No)
+    w.check_updates(quiet=True)
+    assert asked and "0.2.0" in asked[0] and "this computer" in asked[0]
+    w.job_status, w.job_on_gpu = {"state": "running"}, False  # never replace the app under a local run
+    w.do_update(True, False)
+    assert "A run is going on this computer" in said[-1]
