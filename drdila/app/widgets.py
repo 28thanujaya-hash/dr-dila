@@ -188,37 +188,60 @@ class StepButton(QPushButton):
 
 
 class Switch(QCheckBox):
-    """An on/off switch with its label, drawn as a white button with blue text holding a sliding
-    pill, so it stands out on the blue top bar (used for Connect GPU)."""
+    """The Connect GPU control: a white button holding a sliding pill, which shows its own state
+    in its label and colour, like a VPN or Bluetooth toggle. States: off, connecting, connected, offline."""
 
     PAD = 10
+    LOOK = {  # state: (label, button colour, text colour, pill colour, tooltip)
+        "off": ("Connect GPU", "white", ACCENT, "#b8c2c8",
+                "Runs happen on this computer. Switch on to send them to the GPU computer, through Tailscale."),
+        "connecting": ("Connecting…", "white", ACCENT, "#e0a100", "Looking for the GPU computer."),
+        "connected": ("GPU connected", "#1d7a3a", "white", "#4caf6e",
+                      "New runs go to the GPU computer. Switch off to run on this computer."),
+        "offline": ("GPU offline", "white", "#b3261e", "#d9534f",
+                    "The GPU computer can't be reached. Check that it is switched on, or switch off to run on this computer."),
+    }
 
     def __init__(self, text: str):
         super().__init__(text)
+        self.state = "off"
         self.setCursor(Qt.PointingHandCursor)
+        self.set_state("off")
+
+    def set_state(self, state: str) -> None:
+        self.state = state
+        text, *_, tip = self.LOOK[state]
+        self.setText(text)
+        self.setToolTip(tip)
+        self.update()
 
     def sizeHint(self) -> QSize:
-        fm = self.fontMetrics()
-        return QSize(self.PAD + 40 + 10 + fm.horizontalAdvance(self.text()) + 12 + self.PAD, max(32, fm.height() + 12))
+        f = self.font()
+        f.setBold(True)
+        from PyQt5.QtGui import QFontMetrics
+        fm = QFontMetrics(f)
+        widest = max(fm.horizontalAdvance(v[0]) for v in self.LOOK.values())  # no jumping as the label changes
+        return QSize(self.PAD + 40 + 10 + widest + 8 + self.PAD, max(32, fm.height() + 12))
 
     def hitButton(self, pos) -> bool:
         return self.rect().contains(pos)
 
     def paintEvent(self, _e) -> None:
+        _, face, ink, pill, _ = self.LOOK[self.state]
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor("white"))
+        p.setBrush(QColor(face))
         p.drawRoundedRect(QRectF(self.rect()), 6, 6)
         h = 20
         top = (self.height() - h) / 2
         on = self.isChecked()
         x = self.PAD
-        p.setBrush(QColor(ACCENT if on else "#b8c2c8"))
+        p.setBrush(QColor(pill if on else "#b8c2c8"))
         p.drawRoundedRect(QRectF(x, top, 40, h), h / 2, h / 2)
         p.setBrush(QColor("white"))
         p.drawEllipse(QRectF(x + (22 if on else 2), top + 2, h - 4, h - 4))
-        p.setPen(QColor(ACCENT))
+        p.setPen(QColor(ink))
         f = self.font()
         f.setBold(True)
         p.setFont(f)

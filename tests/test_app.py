@@ -345,7 +345,7 @@ def test_runs_on_this_computer_by_default(here):
     gpu.up = False  # the GPU computer doesn't matter while the switch is off
     w.poll()
     assert not w.gpu_switch.isChecked() and not w.banner.isVisibleTo(w)
-    assert not w.conn.isVisibleTo(w) and "this computer" in w.pages[3].start.toolTip()
+    assert w.gpu_switch.state == "off" and w.gpu_switch.text() == "Connect GPU" and "this computer" in w.pages[3].start.toolTip()
     assert not w.pages[2].runs_on_box.isVisibleTo(w) and not w.pages[2].gpu_note.isVisibleTo(w)
     assert "beagle" not in w.commands().lower()
     w.start_run()
@@ -370,7 +370,7 @@ def test_connect_gpu_when_unreachable_shows_banner(here):
     gpu.up = False
     w.gpu_switch.setChecked(True)
     w.poll()
-    assert w.banner.isVisibleTo(w) and "not reachable" in w.conn.text() and not w.pages[3].start.isEnabled()
+    assert w.banner.isVisibleTo(w) and w.gpu_switch.text() == "GPU offline" and not w.pages[3].start.isEnabled()
 
 
 def test_branding_icon_and_name(qapp):

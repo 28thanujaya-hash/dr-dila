@@ -113,12 +113,11 @@ class MainWindow(QMainWindow):
             tag.setStyleSheet("color:#d6e9f1; font-style:italic; font-size:12px; padding-bottom:4px;")
             head.addWidget(tag, 0, Qt.AlignBottom)
             self.tagline = tag
-        self.conn = label("Checking the GPU computer…", "help", wrap=False)
         head.addStretch()
-        head.addWidget(self.conn)
+        # One control that shows its own state, like a VPN or Bluetooth toggle: no status text beside it.
         self.gpu_switch = Switch("Connect GPU")
-        self.gpu_switch.setToolTip("Off: runs happen on this computer. On: runs go to the GPU computer, through Tailscale.")
         self.gpu_switch.setChecked(self.use_gpu)
+        self.gpu_switch.set_state("connecting" if self.use_gpu else "off")
         self.gpu_switch.toggled.connect(self.set_use_gpu)
         head.addWidget(self.gpu_switch)
         about = QPushButton("About")
@@ -185,6 +184,8 @@ class MainWindow(QMainWindow):
         self.settings.use_gpu = on
         if on:
             self.set_reachable(False, "Looking for the GPU computer…")
+            self.banner.hide()  # the switch itself says "Connecting…"
+            self.gpu_switch.set_state("connecting")
             self.link_gpu()
         else:
             self.set_reachable(True)
@@ -194,7 +195,7 @@ class MainWindow(QMainWindow):
             self.poll()
             return
         cfg = self.remote.cfg
-        self.conn.setText("● Looking for the GPU computer…")
+        self.gpu_switch.set_state("connecting")
 
         def done(res, err):
             if err or res is None:
@@ -442,9 +443,7 @@ class MainWindow(QMainWindow):
         self.banner.setText(reason or UNREACHABLE)
         self.banner.setVisible(gpu and not ok)
         # Nothing is shown while Connect GPU is off: running on this computer is just the default.
-        self.conn.setVisible(gpu)
-        self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
-        self.conn.setStyleSheet(f"color: {'#b9f6ca' if ok else '#ffd6d2'}; font-weight:600;")  # readable on the blue bar
+        self.gpu_switch.set_state("off" if not gpu else "connected" if ok else "offline")
         self.refresh()
 
     def poll(self) -> None:
