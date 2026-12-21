@@ -16,6 +16,16 @@ $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Data = Join-Path $env:ProgramData 'Dilas'
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 Start-Transcript -Path (Join-Path $Data 'install.log') -Append | Out-Null
+# Any unexpected error: show it and keep the window open, instead of the window just closing.
+trap {
+    Write-Host ""
+    Write-Host "Setup stopped with an error:" -ForegroundColor Red
+    Write-Host ($_ | Out-String) -ForegroundColor Red
+    Write-Host "Please take a photo of this window. The full log is in $Data\install.log" -ForegroundColor Yellow
+    try { Stop-Transcript | Out-Null } catch {}
+    Read-Host "Press Enter to close"
+    exit 1
+}
 
 function Say($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 function Stop-With($t) { Write-Host ""; Write-Host $t -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
@@ -62,7 +72,7 @@ while (-not $disk) {
         $mark = if ($d.DeviceID -eq $best.DeviceID) { '   <- suggested' } else { '' }
         Write-Host ("  {0})  {1}  {2,6:N0} GB free{3}{4}" -f ($i + 1), $d.DeviceID, ($d.FreeSpace / 1GB), $name, $mark)
     }
-    $ans = (Read-Host ("Type the number or the drive letter, or press Enter for {0}" -f $best.DeviceID)).Trim().TrimEnd(':', '\')
+    $ans = (Read-Host ("Type the number or the drive letter, or press Enter for {0}" -f $best.DeviceID.TrimEnd(':'))).Trim().TrimEnd(':', '\')
     if (-not $ans) { $c = $best }
     elseif ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $drives.Count) { $c = $drives[[int]$ans - 1] }
     elseif ($ans -match '^[A-Za-z]$') { $c = $drives | Where-Object { $_.DeviceID -eq ($ans.ToUpper() + ':') } }
@@ -78,12 +88,40 @@ $pick = $disk.DeviceID
 $Where = "$pick\Dilas\WSL"
 New-Item -ItemType Directory -Force -Path $Where | Out-Null
 
-$have = (wsl.exe -l -q) -replace "`0", '' | Where-Object { $_.Trim() -eq $Distro }
-if (-not $have) {
-    wsl.exe --install -d $Distro --no-launch --location $Where
-    # Register it with root as the first user (no username/password questions).
-    $launcher = Get-Command ubuntu2404.exe -ErrorAction SilentlyContinue
-    if ($launcher) { & $launcher.Source install --root } else { wsl.exe -d $Distro -u root -- true }
+function Test-Distro { [bool]((wsl.exe -l -q) -replace "`0", '' | Where-Object { $_.Trim() -eq $Distro }) }
+if (-not (Test-Distro)) {
+    wsl.exe --install -d $Distro --no-launch --location $Where --web-download
+    if (Test-Distro) {
+        # Register it with root as the first user (no username/password questions).
+        $launcher = Get-Command ubuntu2404.exe -ErrorAction SilentlyContinue
+        if ($launcher) { & $launcher.Source install --root } else { wsl.exe -d $Distro -u root -- true }
+    }
+}
+if (-not (Test-Distro)) {
+    # Windows' own Ubuntu download failed (it needs a list from raw.githubusercontent.com, which can
+    # time out). Download Canonical's official Ubuntu 24.04 WSL image instead and import it onto
+    # the chosen drive. Nothing of it goes on C:.
+    Write-Host ""
+    Write-Host "Windows could not download Ubuntu itself. Downloading it from ubuntu.com instead (about 340 MB)..." -ForegroundColor Yellow
+    $base = 'https://cloud-images.ubuntu.com/wsl/releases/noble/current'
+    $name = 'ubuntu-noble-wsl-amd64-24.04lts.rootfs.tar.gz'
+    $dl = "$pick\Dilas\download"
+    New-Item -ItemType Directory -Force -Path $dl | Out-Null
+    $tar = Join-Path $dl $name
+    $sums = Join-Path $dl 'SHA256SUMS'
+    curl.exe -fL --retry 5 --retry-delay 10 --retry-all-errors -C - -o $tar "$base/$name"
+    if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not be downloaded. Check the internet connection, then run this again; it continues the download where it stopped." }
+    curl.exe -fsSL --retry 5 -o $sums "$base/SHA256SUMS"
+    $want = (Get-Content $sums | Where-Object { $_ -match [regex]::Escape($name) }) -replace '\s.*$', ''
+    $got = (Get-FileHash $tar -Algorithm SHA256).Hash
+    if (-not $want -or $want.ToUpper() -ne $got.ToUpper()) {
+        Remove-Item $tar -Force
+        Stop-With "The Ubuntu download was damaged and has been deleted. Run this again to download it once more."
+    }
+    wsl.exe --import $Distro $Where $tar --version 2
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Distro)) { Stop-With "Ubuntu could not be set up on $pick. The log is in $Data\install.log" }
+    Remove-Item $dl -Recurse -Force
+    Write-Host "Ubuntu 24.04 is set up on $pick." -ForegroundColor Green
 }
 # Make sure Ubuntu is on the chosen drive (moves an earlier install, or one an old WSL put on C:).
 $key = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DistributionName -eq $Distro }
@@ -94,7 +132,7 @@ if ($key -and -not $key.BasePath.Replace('\\?\', '').StartsWith($pick, 'OrdinalI
     if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not be moved to $Where. Run 'wsl --update', then run this again." }
 }
 wsl.exe -d $Distro -u root -- true
-if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Open 'Ubuntu 24.04' from the Start menu once, then run this again." }
+if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Restart the PC, then run this again. The log is in $Data\install.log" }
 
 # ---- questions, asked once ----
 Say "3/6 A few questions (press Enter to skip any)"
