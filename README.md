@@ -105,6 +105,8 @@ If you publish results, cite those programs. The full references are in
 
 ## Licence
 
+Copyright © 2026 Dr. Dilakshini Dayananda.
+
 DILAS is free software under the GNU General Public License, version 3 (see `LICENSE`).
 It has to be: it includes MrBayes, which is GPL-3.0. Anyone may use, study, change and share
 it. Changed versions that are shared must also be GPL-3.0, with their source.

@@ -4,6 +4,7 @@ from . import __version__
 
 # Tagline: shown near the name, but never part of the brand name or logo.
 TAGLINE = "Divergence Inference of Lineages And Species"
+COPYRIGHT = "Copyright © 2026 Dr. Dilakshini Dayananda"
 CREATOR = "Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
 
 CITATIONS = [
@@ -38,7 +39,7 @@ THANKS = [
 
 
 def about_text() -> str:
-    lines = [f"DILAS {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.",
+    lines = [f"DILAS {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.", COPYRIGHT + ".",
              "Free software under the GNU General Public License, version 3.", "",
              "Please cite the programs that did your analysis:", ""]
     for what, ref in CITATIONS:

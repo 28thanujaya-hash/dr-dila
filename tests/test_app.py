@@ -309,6 +309,7 @@ def test_about_dialog_opens(win, monkeypatch):
     monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QPlainTextEdit).toPlainText()))
     w.about()
     assert "Divergence Inference of Lineages And Species" in shown["text"]
+    assert "Copyright © 2026 Dr. Dilakshini Dayananda" in shown["text"]
     assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
 
 

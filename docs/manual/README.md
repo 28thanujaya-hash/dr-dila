@@ -9,6 +9,8 @@ computer**), the **Connect GPU** switch sends runs there instead, which is much 
 You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
 small blue text under each choice shows the exact command it sets.
 
+Copyright © 2026 Dr. Dilakshini Dayananda. Free software under the GNU General Public License, version 3.
+
 DILAS is built on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
 the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
 runs it on a graphics card, and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,

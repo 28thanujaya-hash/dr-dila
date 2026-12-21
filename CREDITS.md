@@ -1,5 +1,7 @@
 # Credits
 
+DILAS: Copyright © 2026 Dr. Dilakshini Dayananda. The programs DILAS uses keep their own copyright notices, listed below.
+
 DILAS is free software under the GNU General Public License, version 3 (see `LICENSE`).
 It stands on the work of many people. If DILAS helps your research, please cite the
 programs that did the analysis (below), not only DILAS.
