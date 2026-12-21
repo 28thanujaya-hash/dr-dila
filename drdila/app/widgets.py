@@ -23,10 +23,10 @@ QLabel[role="error"] {{ background: #fdecea; color: #b3261e; border: 1px solid #
 QLabel[role="warning"] {{ background: #fff4dc; color: #8a5a00; border: 1px solid #8a5a00; border-radius: 6px; padding: 6px; }}
 QLabel[role="note"] {{ background: #eef3f6; color: #3b5563; border: 1px solid #d3dde2; border-radius: 6px; padding: 6px; }}
 QLabel[role="banner"] {{ background: #fdecea; color: #b3261e; border: 1px solid #b3261e; border-radius: 8px; padding: 10px; font-weight: 600; }}
-QPushButton {{ min-height: 34px; padding: 0 14px; }}
+QPushButton {{ min-height: 36px; max-height: 36px; min-width: 112px; padding: 0 14px; }}
 QPushButton[role="primary"] {{ background: {ACCENT}; color: white; font-weight: 600; border-radius: 6px; }}
 QPushButton[role="primary"]:disabled {{ background: #9fb6c2; }}
-QPushButton[role="step"] {{ min-height: 44px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
+QPushButton[role="step"] {{ min-height: 44px; max-height: 44px; min-width: 0px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
 QPushButton[role="step"][state="cur"] {{ background: {ACCENT}; color: white; }}
 QPushButton[role="step"][state="done"] {{ background: #e2eff5; border-color: {ACCENT}; }}
 QPushButton[role="step"][bad="true"] {{ border-bottom: 3px solid #b3261e; }}
@@ -221,7 +221,7 @@ class Switch(QCheckBox):
         from PyQt5.QtGui import QFontMetrics
         fm = QFontMetrics(f)
         widest = max(fm.horizontalAdvance(v[0]) for v in self.LOOK.values())  # no jumping as the label changes
-        return QSize(self.PAD + 40 + 10 + widest + 8 + self.PAD, max(32, fm.height() + 12))
+        return QSize(self.PAD + 40 + 10 + widest + 8 + self.PAD, max(36, fm.height() + 12))
 
     def hitButton(self, pos) -> bool:
         return self.rect().contains(pos)

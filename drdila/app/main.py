@@ -718,7 +718,7 @@ TOPBAR_STYLE = f"""
 #topbar QLabel {{ color: white; }}
 #topbar QLabel#logo {{ background: white; border-radius: 8px; padding: 2px; }}
 #topbar QPushButton#topbutton {{ background: white; color: {ACCENT}; font-weight: 600; border: none;
-    border-radius: 6px; padding: 6px 14px; }}
+    border-radius: 6px; padding: 0 14px; min-height: 36px; max-height: 36px; min-width: 90px; }}
 #topbar QPushButton#topbutton:hover {{ background: #e6f1f5; }}
 """
 
