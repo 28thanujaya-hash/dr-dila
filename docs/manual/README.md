@@ -335,9 +335,9 @@ When the run finishes, the results are copied to your **DILAS results** folder a
 
 - **Results saved in …**: results go in the **DILAS results** folder in your user folder, one
   folder per run.
-- **Show tree**: opens the summary (consensus) tree in DILAS's tree viewer
+- **Tree**: opens the summary (consensus) tree in DILAS's tree viewer
   ([section 11](#11-the-tree-viewer)).
-- **Open results folder**: opens the folder in Windows Explorer. It holds the MrBayes output
+- **Results**: opens the results folder in Windows Explorer. It holds the MrBayes output
   files: the consensus tree (`.con.tre`), the sampled trees (`.t`), the parameter files (`.p`),
   the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
   commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
