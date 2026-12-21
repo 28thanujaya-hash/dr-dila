@@ -11,7 +11,9 @@ Jobs are folders under one jobs directory. The laptop copies a job in over SSH:
 The service runs one job at a time (there is one GPU) and writes
 `status.json` while it runs. The laptop reads it for the Running screen.
 Creating `CANCEL` in a job folder stops that job. If the computer is switched
-off mid-run, the job is continued from its MrBayes checkpoint at the next start.
+off mid-run, the job is continued from its MrBayes checkpoint at the next start. If MrBayes
+itself stops mid-run (killed, crashed), the job is continued from the checkpoint straight away,
+up to AUTO_RESUMES times.
 
 Status states: queued, modelfinder, running, done, stopped_early, cancelled, failed.
 While running, `gpu_share` says how the GPU is shared with the PC's own user
@@ -43,12 +45,39 @@ from ..settings import AnalysisSettings
 log = logging.getLogger("drdila.server")
 RUN = "drdila"  # MrBayes output file base name inside each job folder
 FINAL = {"done", "stopped_early", "cancelled", "failed"}
+# If MrBayes itself stops in the middle of a run (killed, crashed, GPU error) and a checkpoint
+# exists, the run is continued from the checkpoint this many times before it counts as failed.
+AUTO_RESUMES = 3
+RESUME_WAIT = 30.0  # seconds before trying again
 
 
 def _write_json(path: Path, data: dict) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1))
     os.replace(tmp, path)  # readers never see half a file
+
+
+def _complete(ckp: Path) -> bool:
+    try:
+        return ckp.read_bytes()[-4096:].rstrip().endswith(b"end;")  # MrBayes writes "end;" last
+    except OSError:
+        return False
+
+
+def _usable_checkpoint(ckp: Path) -> bool:
+    """True if there is a whole checkpoint to continue from.
+
+    MrBayes keeps the previous checkpoint as <name>.ckp~ while it writes a new one. If the power
+    went off in the middle of writing, the new file is cut short: fall back to the previous one
+    (MrBayes then trims the sample files back to that generation itself)."""
+    if _complete(ckp):
+        return True
+    old = ckp.with_name(ckp.name + "~")
+    if _complete(old):
+        shutil.copy2(old, ckp)
+        log.warning("checkpoint %s was cut short; continuing from the one before it", ckp)
+        return True
+    return False
 
 
 def low_priority(cmd: list[str]) -> list[str]:
@@ -172,7 +201,7 @@ class Job:
 
     def run(self, poll: float = 2.0) -> str:
         # Interrupted mid-run (power cut, reboot) with a checkpoint: continue it.
-        resume = self.status.get("state") == "running" and (self.path / f"{RUN}.ckp").exists()
+        resume = self.status.get("state") == "running" and _usable_checkpoint(self.path / f"{RUN}.ckp")
         try:
             nex = self.prepare(resume)
         except Exception as e:  # shown to the user and included in an error report
@@ -211,6 +240,18 @@ class Job:
         else:
             state = "failed"
         extra = {"error": mrbayes_reason(tail, code), "log_tail": tail} if state == "failed" else {}
+        tries = int(self.status.get("auto_resumes") or 0)
+        if state == "failed" and not p.finished and _usable_checkpoint(self.path / f"{RUN}.ckp") and tries < AUTO_RESUMES:
+            # Stopped mid-run with a checkpoint: nothing is lost, carry on from it.
+            log.warning("job %s: MrBayes stopped (%s); continuing from the checkpoint (try %d of %d)",
+                        self.path.name, extra["error"], tries + 1, AUTO_RESUMES)
+            self.save(state="running", progress=asdict(p), gpu_share=None, auto_resumes=tries + 1,
+                      last_interruption=extra["error"], log_tail=tail)
+            time.sleep(RESUME_WAIT)
+            if (self.path / "CANCEL").exists():
+                self.save(state="cancelled", finished=time.time())
+                return "cancelled"
+            return self.run(poll)
         self.save(state=state, progress=asdict(p), finished=time.time(), gpu_share=None, **extra)
         return state
 

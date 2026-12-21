@@ -11,6 +11,7 @@ from drdila.settings import AnalysisSettings
 
 FAKES = Path(__file__).parent / "fakes"
 MB, IQ = str(FAKES / "mb"), str(FAKES / "iqtree2")
+CKP = "#NEXUS\n[generation: 50000]\nbegin mrbayes;\nend;\n\n"
 FASTA = ">Homo sapiens\nACGTACGTAC\n>Pan\nACGTACGTAA\n>Gorilla\nACGTACGAAC\n>Mouse\nACGAACGTAC\n"
 
 
@@ -71,17 +72,35 @@ def test_stopped_early(tmp_path, monkeypatch):
     assert Job(j, MB, IQ).run(poll=0) == "stopped_early"
 
 
+@pytest.fixture(autouse=True)
+def no_resume_wait(monkeypatch):
+    monkeypatch.setattr("drdila.server.runner.RESUME_WAIT", 0)
+
+
 def test_failure_keeps_log_tail(tmp_path, monkeypatch):
-    monkeypatch.setenv("FAKE_MB_CRASH", "1")
+    monkeypatch.setenv("FAKE_MB_CRASH", "always")
     j = make_job(tmp_path, use_modelfinder=False)
     assert Job(j, MB, IQ).run(poll=0) == "failed"
     st = read_status(j)
     assert "exit code 3" in st["error"] and any("split frequencies" in x for x in st["log_tail"])
+    assert st["auto_resumes"] == 3  # it tried to carry on from the checkpoint first
+
+
+def test_mrbayes_stopping_mid_run_continues_from_checkpoint(tmp_path, monkeypatch):
+    """MrBayes killed or crashed halfway: the run carries on from its checkpoint, nothing lost."""
+    monkeypatch.setenv("FAKE_MB_CRASH", "1")  # crashes once, at generation 50000
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    st = read_status(j)
+    assert st["auto_resumes"] == 1 and st["resumed"] is True and "exit code 3" in st["last_interruption"]
+    assert "append=yes" in (j / "seen_job.nex").read_text()
+    out = (j / "mrbayes.out").read_text()
+    assert out.count("Chain results") == 2  # both parts kept in the log
 
 
 def test_resume_after_power_cut(tmp_path):
     j = make_job(tmp_path, use_modelfinder=False)
-    (j / "drdila.ckp").write_text("checkpoint")
+    (j / "drdila.ckp").write_text(CKP)
     (j / "status.json").write_text(json.dumps({"state": "running"}))
     assert Job(j, MB, IQ).run(poll=0) == "done"
     nex = (j / "seen_job.nex").read_text()
@@ -155,3 +174,39 @@ def test_modelfinder_gets_a_clean_fasta(tmp_path):
     assert Job(j, MB, IQ).run(poll=0) == "done"
     fa = (j / "modelfinder_input.fasta").read_text()
     assert fa.startswith(">Homo_sapiens\nACGTACGTAC\n") and "Gorilla" not in fa and ">Mouse" in fa
+
+
+def test_cut_short_checkpoint_falls_back_to_the_previous_one(tmp_path):
+    """Power cut while MrBayes was writing its checkpoint: continue from the one before."""
+    j = make_job(tmp_path, use_modelfinder=False)
+    (j / "drdila.ckp").write_text("#NEXUS\n[generation: 52000]\nbegin trees;\n  tree a = (A,")  # cut short
+    (j / "drdila.ckp~").write_text(CKP)
+    (j / "status.json").write_text(json.dumps({"state": "running"}))
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "append=yes" in (j / "seen_job.nex").read_text()
+
+
+def test_no_usable_checkpoint_starts_again(tmp_path):
+    j = make_job(tmp_path, use_modelfinder=False)
+    (j / "drdila.ckp").write_text("#NEXUS\n[generation: 2000]\nbegin trees;")  # cut short, nothing before it
+    (j / "status.json").write_text(json.dumps({"state": "running"}))
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "append=yes" not in (j / "seen_job.nex").read_text()
+
+
+def test_no_retry_once_mrbayes_had_finished(tmp_path, monkeypatch):
+    """A failure after the sampling finished (in the summaries) is not retried from the checkpoint."""
+    monkeypatch.setenv("FAKE_MB_FAIL_AFTER_DONE", "1")
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ).run(poll=0) == "failed"
+    assert "auto_resumes" not in read_status(j)
+
+
+@pytest.mark.parametrize("samplefreq,checkfreq,want", [(1000, 1000, 1000), (500, 1000, 1000), (5000, 1000, 5000),
+                                                         (1000, 2500, 3000), (200, 1000, 1000)])
+def test_checkpoint_falls_on_a_sample(samplefreq, checkfreq, want):
+    """MrBayes can only continue from a checkpoint taken at a sampled generation."""
+    from drdila.mrbayes_block import build, checkpoint_every
+    s = AnalysisSettings(samplefreq=samplefreq, checkfreq=checkfreq, outgroup="A")
+    assert checkpoint_every(s) == want and want % samplefreq == 0
+    assert f"checkfreq={want} " in build(s, run_name="drdila")
