@@ -379,6 +379,19 @@ def test_tagline_on_every_screen_but_not_the_brand(win):
     assert M.credits.TAGLINE not in w.windowTitle()
 
 
+def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
+    """Once the artwork's header image (icon + DILAS + tagline) is in assets, the top bar shows it."""
+    import shutil
+    shutil.copy(M.ICON / "drdila.png", tmp_path / "drdila.png")
+    shutil.copy(M.ICON / "drdila.png", tmp_path / "header.png")
+    monkeypatch.setattr(M, "ICON", tmp_path)
+    monkeypatch.setattr(M, "HOME", tmp_path / "home")
+    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    w = M.MainWindow(FakeGpu(), run_async=False)
+    w.timer.stop()
+    assert not w.tagline.pixmap().isNull() and M.credits.TAGLINE in w.tagline.toolTip()
+
+
 def test_no_other_program_names_in_messages():
     """Error and status messages carry only DILAS's name; credits stay on the About screen."""
     from drdila.server.runner import mrbayes_reason

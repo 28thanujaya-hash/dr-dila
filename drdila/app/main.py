@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from PyQt5.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
 from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
@@ -86,18 +86,26 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         v = QVBoxLayout(root)
         head = QHBoxLayout()
-        logo = QLabel()
-        logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
-        head.addWidget(logo)
-        t = QLabel("DILAS")
-        t.setStyleSheet("font-size:28px; font-weight:600;")
-        head.addWidget(t)
-        # The tagline sits at the bottom right of the name, apart from it: it is not part of the brand or logo.
-        head.addSpacing(8)
-        tag = label(credits.TAGLINE, "tagline", wrap=False)
-        tag.setStyleSheet("color:#6b7280; font-style:italic; font-size:12px; padding-bottom:4px;")
-        head.addWidget(tag, 0, Qt.AlignBottom)
-        self.tagline = tag
+        banner = ICON / "header.png"  # the artwork's ribbon: icon + DILAS + tagline, when it is supplied
+        if banner.exists():
+            art = QLabel()
+            art.setPixmap(QIcon(str(banner)).pixmap(QIcon(str(banner)).actualSize(QSize(1000, 44))))
+            art.setToolTip(f"DILAS: {credits.TAGLINE}")
+            head.addWidget(art)
+            self.tagline = art
+        else:
+            logo = QLabel()
+            logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
+            head.addWidget(logo)
+            t = QLabel("DILAS")
+            t.setStyleSheet("font-size:28px; font-weight:600;")
+            head.addWidget(t)
+            # The tagline sits at the bottom right of the name, apart from it: it is not part of the brand or logo.
+            head.addSpacing(8)
+            tag = label(credits.TAGLINE, "tagline", wrap=False)
+            tag.setStyleSheet("color:#6b7280; font-style:italic; font-size:12px; padding-bottom:4px;")
+            head.addWidget(tag, 0, Qt.AlignBottom)
+            self.tagline = tag
         self.conn = label("Checking the GPU computer…", "help", wrap=False)
         head.addStretch()
         head.addWidget(self.conn)
