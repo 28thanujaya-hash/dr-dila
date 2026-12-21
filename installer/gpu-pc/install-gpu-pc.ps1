@@ -3,7 +3,8 @@
 #
 # What it does:
 #   1. Checks the NVIDIA GPU and driver.
-#   2. Turns on WSL2 and installs Ubuntu 24.04 (a restart may be needed once).
+#   2. Turns on WSL2 and installs Ubuntu 24.04 on the drive you choose
+#      (a restart may be needed once).
 #   3. Inside Ubuntu: CUDA toolkit, BEAGLE, MrBayes 3.2.10, IQ-TREE, the DILAS
 #      service and Tailscale (setup-gpu-pc.sh).
 #   4. Starts everything at boot, hidden: no windows, nothing to click.
@@ -44,12 +45,53 @@ if (-not $wslOk) {
     exit 0
 }
 wsl.exe --update | Out-Null
+
+# Which drive holds Ubuntu (programs ~8 GB + run folders, a few hundred MB per run).
+# A numbered list of the real drives; asks again until the answer is one of them.
+$drives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Sort-Object DeviceID)
+$best = $drives | Where-Object { $_.DeviceID -ne $env:SystemDrive -and $_.FileSystem -in @('NTFS', 'ReFS') } | Sort-Object FreeSpace -Descending | Select-Object -First 1
+if (-not $best -or $best.FreeSpace -lt 15GB) { $best = $drives | Sort-Object FreeSpace -Descending | Select-Object -First 1 }
+Write-Host "Choose the drive for DILAS. Ubuntu, the analysis programs (about 8 GB)"
+Write-Host "and the run folders go there. It needs at least 15 GB free."
+$disk = $null
+while (-not $disk) {
+    Write-Host ""
+    for ($i = 0; $i -lt $drives.Count; $i++) {
+        $d = $drives[$i]
+        $name = if ($d.VolumeName) { "  ($($d.VolumeName))" } else { '' }
+        $mark = if ($d.DeviceID -eq $best.DeviceID) { '   <- suggested' } else { '' }
+        Write-Host ("  {0})  {1}  {2,6:N0} GB free{3}{4}" -f ($i + 1), $d.DeviceID, ($d.FreeSpace / 1GB), $name, $mark)
+    }
+    $ans = (Read-Host ("Type the number or the drive letter, or press Enter for {0}" -f $best.DeviceID)).Trim().TrimEnd(':', '\')
+    if (-not $ans) { $c = $best }
+    elseif ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $drives.Count) { $c = $drives[[int]$ans - 1] }
+    elseif ($ans -match '^[A-Za-z]$') { $c = $drives | Where-Object { $_.DeviceID -eq ($ans.ToUpper() + ':') } }
+    else { $c = $null }
+    if (-not $c) { Write-Host "'$ans' is not one of the drives above. Please type one of the numbers or letters shown." -ForegroundColor Yellow; continue }
+    if ($c.FileSystem -notin @('NTFS', 'ReFS')) { Write-Host ("{0} is formatted as {1}. Ubuntu needs an NTFS drive. Please choose another." -f $c.DeviceID, $c.FileSystem) -ForegroundColor Yellow; continue }
+    if ($c.FreeSpace -lt 15GB) { Write-Host ("{0} has only {1:N0} GB free. Please choose a drive with at least 15 GB." -f $c.DeviceID, ($c.FreeSpace / 1GB)) -ForegroundColor Yellow; continue }
+    $ok = Read-Host ("DILAS will go on {0}. Is that right? [Y/n]" -f $c.DeviceID)
+    if ($ok -match '^[nN]') { continue }
+    $disk = $c
+}
+$pick = $disk.DeviceID
+$Where = "$pick\Dilas\WSL"
+New-Item -ItemType Directory -Force -Path $Where | Out-Null
+
 $have = (wsl.exe -l -q) -replace "`0", '' | Where-Object { $_.Trim() -eq $Distro }
 if (-not $have) {
-    wsl.exe --install -d $Distro --no-launch
+    wsl.exe --install -d $Distro --no-launch --location $Where
     # Register it with root as the first user (no username/password questions).
     $launcher = Get-Command ubuntu2404.exe -ErrorAction SilentlyContinue
     if ($launcher) { & $launcher.Source install --root } else { wsl.exe -d $Distro -u root -- true }
+}
+# Make sure Ubuntu is on the chosen drive (moves an earlier install, or one an old WSL put on C:).
+$key = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DistributionName -eq $Distro }
+if ($key -and -not $key.BasePath.Replace('\\?\', '').StartsWith($pick, 'OrdinalIgnoreCase')) {
+    Write-Host "Moving Ubuntu to $Where ..."
+    wsl.exe --shutdown
+    wsl.exe --manage $Distro --move $Where
+    if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not be moved to $Where. Run 'wsl --update', then run this again." }
 }
 wsl.exe -d $Distro -u root -- true
 if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Open 'Ubuntu 24.04' from the Start menu once, then run this again." }
