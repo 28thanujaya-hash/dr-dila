@@ -188,7 +188,10 @@ class StepButton(QPushButton):
 
 
 class Switch(QCheckBox):
-    """An on/off switch with its label, drawn as a sliding pill (used for Connect GPU)."""
+    """An on/off switch with its label, drawn as a white button with blue text holding a sliding
+    pill, so it stands out on the blue top bar (used for Connect GPU)."""
+
+    PAD = 10
 
     def __init__(self, text: str):
         super().__init__(text)
@@ -196,7 +199,7 @@ class Switch(QCheckBox):
 
     def sizeHint(self) -> QSize:
         fm = self.fontMetrics()
-        return QSize(52 + fm.horizontalAdvance(self.text()) + 8, max(30, fm.height() + 8))
+        return QSize(self.PAD + 40 + 10 + fm.horizontalAdvance(self.text()) + 12 + self.PAD, max(32, fm.height() + 12))
 
     def hitButton(self, pos) -> bool:
         return self.rect().contains(pos)
@@ -204,16 +207,20 @@ class Switch(QCheckBox):
     def paintEvent(self, _e) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        h = 22
-        top = (self.height() - h) // 2
-        on = self.isChecked()
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(ACCENT if on else "#b8c2c8"))
-        p.drawRoundedRect(QRectF(0, top, 42, h), h / 2, h / 2)
         p.setBrush(QColor("white"))
-        p.drawEllipse(QRectF(22 if on else 2, top + 2, h - 4, h - 4))
-        p.setPen(self.palette().color(self.foregroundRole()))
+        p.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        h = 20
+        top = (self.height() - h) / 2
+        on = self.isChecked()
+        x = self.PAD
+        p.setBrush(QColor(ACCENT if on else "#b8c2c8"))
+        p.drawRoundedRect(QRectF(x, top, 40, h), h / 2, h / 2)
+        p.setBrush(QColor("white"))
+        p.drawEllipse(QRectF(x + (22 if on else 2), top + 2, h - 4, h - 4))
+        p.setPen(QColor(ACCENT))
         f = self.font()
         f.setBold(True)
         p.setFont(f)
-        p.drawText(QRectF(52, 0, self.width() - 52, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        tx = x + 40 + 10
+        p.drawText(QRectF(tx, 0, self.width() - tx, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())

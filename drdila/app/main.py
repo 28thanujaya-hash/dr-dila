@@ -27,7 +27,7 @@ from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import STYLE, StepButton, Switch, label
+from .widgets import ACCENT, STYLE, StepButton, Switch, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
@@ -85,7 +85,13 @@ class MainWindow(QMainWindow):
         root = QWidget()
         self.setCentralWidget(root)
         v = QVBoxLayout(root)
-        head = QHBoxLayout()
+        # The top bar: DILAS's blue, with white name and tagline; Connect GPU and About are white with blue text.
+        topbar = QWidget()
+        topbar.setObjectName("topbar")
+        topbar.setAttribute(Qt.WA_StyledBackground, True)
+        topbar.setStyleSheet(TOPBAR_STYLE)
+        head = QHBoxLayout(topbar)
+        head.setContentsMargins(10, 6, 10, 6)
         banner = ICON / "header.png"  # the artwork's ribbon: icon + DILAS + tagline, when it is supplied
         if banner.exists():
             art = QLabel()
@@ -96,14 +102,15 @@ class MainWindow(QMainWindow):
         else:
             logo = QLabel()
             logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
+            logo.setObjectName("logo")
             head.addWidget(logo)
             t = QLabel("DILAS")
-            t.setStyleSheet("font-size:28px; font-weight:600;")
+            t.setStyleSheet("font-size:28px; font-weight:600; color:white;")
             head.addWidget(t)
             # The tagline sits at the bottom right of the name, apart from it: it is not part of the brand or logo.
             head.addSpacing(8)
             tag = label(credits.TAGLINE, "tagline", wrap=False)
-            tag.setStyleSheet("color:#6b7280; font-style:italic; font-size:12px; padding-bottom:4px;")
+            tag.setStyleSheet("color:#d6e9f1; font-style:italic; font-size:12px; padding-bottom:4px;")
             head.addWidget(tag, 0, Qt.AlignBottom)
             self.tagline = tag
         self.conn = label("Checking the GPU computer…", "help", wrap=False)
@@ -115,10 +122,11 @@ class MainWindow(QMainWindow):
         self.gpu_switch.toggled.connect(self.set_use_gpu)
         head.addWidget(self.gpu_switch)
         about = QPushButton("About")
+        about.setObjectName("topbutton")
         about.setToolTip("Credits, licence and what to cite")
         about.clicked.connect(self.about)
         head.addWidget(about)
-        v.addLayout(head)
+        v.addWidget(topbar)
         self.banner = label(UNREACHABLE, "banner")
         self.banner.hide()
         v.addWidget(self.banner)
@@ -436,7 +444,7 @@ class MainWindow(QMainWindow):
         # Nothing is shown while Connect GPU is off: running on this computer is just the default.
         self.conn.setVisible(gpu)
         self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
-        self.conn.setStyleSheet(f"color: {'#555' if not gpu else '#1d7a3a' if ok else '#b3261e'};")
+        self.conn.setStyleSheet(f"color: {'#b9f6ca' if ok else '#ffd6d2'}; font-weight:600;")  # readable on the blue bar
         self.refresh()
 
     def poll(self) -> None:
@@ -649,6 +657,16 @@ def _log_errors() -> None:
             f.write(text + "\n")
         QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}\n\nUse Report on the Running screen to share the details.")
     sys.excepthook = hook
+
+
+TOPBAR_STYLE = f"""
+#topbar {{ background: {ACCENT}; border-radius: 8px; }}
+#topbar QLabel {{ color: white; }}
+#topbar QLabel#logo {{ background: white; border-radius: 8px; padding: 2px; }}
+#topbar QPushButton#topbutton {{ background: white; color: {ACCENT}; font-weight: 600; border: none;
+    border-radius: 6px; padding: 6px 14px; }}
+#topbar QPushButton#topbutton:hover {{ background: #e6f1f5; }}
+"""
 
 
 def copy_rich(text: str, html: str) -> None:
