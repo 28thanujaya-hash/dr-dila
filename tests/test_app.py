@@ -372,6 +372,13 @@ def test_branding_icon_and_name(qapp):
     assert not qapp.windowIcon().isNull() and qapp.applicationName() == "Dilas"
 
 
+def test_tagline_on_every_screen_but_not_the_brand(win):
+    """The tagline shows in the header above every screen, apart from the name (person, 21 December)."""
+    w, _ = win
+    assert w.tagline.text() == M.credits.TAGLINE
+    assert M.credits.TAGLINE not in w.windowTitle()
+
+
 def test_no_other_program_names_in_messages():
     """Error and status messages carry only Dilas's name; credits stay on the About screen."""
     from drdila.server.runner import mrbayes_reason
