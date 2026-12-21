@@ -337,6 +337,10 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   folder per run.
 - **Show tree**: opens the summary (consensus) tree in DILAS's tree viewer
   ([section 11](#11-the-tree-viewer)).
+- **Open results folder**: opens the folder in Windows Explorer. It holds the MrBayes output
+  files: the consensus tree (`.con.tre`), the sampled trees (`.t`), the parameter files (`.p`),
+  the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
+  commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
 - **Citation**: a methods paragraph and the reference list for this run, ready to paste into a
   paper, with a **Copy** button. It names only what the run used: BEAGLE only if the run used
   Connect GPU, and ModelFinder and IQ-TREE only if they chose the model. Check it against
@@ -344,10 +348,6 @@ When the run finishes, the results are copied to your **DILAS results** folder a
 
   ![Citation](images/citation.png)
 
-- **Open results folder**: opens the folder in Windows Explorer. It holds the MrBayes output
-  files: the consensus tree (`.con.tre`), the sampled trees (`.t`), the parameter files (`.p`),
-  the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
-  commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
 - **Burn-in**: the share of early samples to throw away, taken before the runs settled. Default
   25%. Move the slider, then press **Summarise again with these settings**.
 - **Tree file format**: **With support values (FigTree format)** (default; opens in FigTree and
@@ -424,17 +424,14 @@ list for DILAS and every program it includes). After a run, the **Citation** but
 Results screen gives the references for that run alone. **Copy citations** copies the references, ready to paste
 into a manuscript. **Close** closes it.
 
-**What to cite in a paper.** Cite the programs that did the analysis:
+**What to cite in a paper.** References follow APA 7th edition style:
 
-- **MrBayes 3.2**: always.
-- **BEAGLE**: when the run used a GPU computer (Connect GPU on). Both BEAGLE papers are listed.
-- **IQ-TREE 2 and ModelFinder**: only if you used **Choose the best model for me**.
+- **DILAS and MrBayes 3.2**: always.
+- **ModelFinder and IQ-TREE 2**: when **Choose the best model for me** was used.
+- **BEAGLE**: when the run used Connect GPU. BEAGLE's authors ask for both of its papers.
 
-The full references are in [CREDITS.md](../../CREDITS.md) and [CITATION.cff](../../CITATION.cff).
-A methods sentence could read: *"Bayesian inference was performed in MrBayes 3.2.10 (Ronquist et
-al. 2012) using the BEAGLE library on a GPU (Ayres et al. 2012, 2019), run through DILAS."*
-For a run on your own computer, leave out the BEAGLE part.
-Add the settings from the Review step's commands (model, run length, runs and chains, burn-in).
+The easiest way is the **Citation** button on the Results screen: it gives the methods
+paragraph and reference list for that run, and **Copy** keeps the italics when pasted into Word.
 
 ## 14. Troubleshooting
 

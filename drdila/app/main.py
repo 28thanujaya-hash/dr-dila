@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from PyQt5.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QMimeData, QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
 from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
@@ -230,7 +230,7 @@ class MainWindow(QMainWindow):
         v.addWidget(t)
         h = QHBoxLayout()
         cp = QPushButton("Copy citations")
-        cp.clicked.connect(lambda: (QApplication.clipboard().setText(credits.citations_text()), cp.setText("Copied")))
+        cp.clicked.connect(lambda: (copy_rich(credits.citations_text(), credits.citations_html()), cp.setText("Copied")))
         close = QPushButton("Close")
         close.clicked.connect(d.accept)
         h.addWidget(cp)
@@ -515,7 +515,7 @@ class MainWindow(QMainWindow):
             self.show_step(5)
         self.bg(lambda: self.job_computer().fetch_results(job, dest), done)
 
-    def run_citation(self) -> str:
+    def run_citation(self, as_html: bool = False) -> str:
         """Methods and references for the finished run, from the settings it really used."""
         s = self.settings
         used = Path(self.results_dir or "") / "settings.used.json"
@@ -523,7 +523,8 @@ class MainWindow(QMainWindow):
             s = AnalysisSettings.from_dict(json.loads(used.read_text()))
             s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype  # as summarised on this screen
         p = (self.job_status or {}).get("progress") or {}
-        return citation.citation_text(s, self.job_on_gpu, p.get("generation") or None, p.get("asdsf"))
+        make = citation.citation_html if as_html else citation.citation_text
+        return make(s, self.job_on_gpu, p.get("generation") or None, p.get("asdsf"))
 
     def show_citation(self) -> None:
         d = QDialog(self)
@@ -532,12 +533,15 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(d)
         v.addWidget(label("For your paper: a methods paragraph and the references for this run. "
                           "Check it against your own analysis before you use it.", "help"))
-        text = self.run_citation()
-        t = QPlainTextEdit(text, readOnly=True)
+        text, rich = self.run_citation(), self.run_citation(as_html=True)
+        t = QTextBrowser()
+        t.setOpenExternalLinks(True)
+        t.setHtml(rich)
         v.addWidget(t)
         h = QHBoxLayout()
         cp = QPushButton("Copy")
-        cp.clicked.connect(lambda: (QApplication.clipboard().setText(text), cp.setText("Copied")))
+        cp.setToolTip("Copies with italics, for Word; plain text elsewhere")
+        cp.clicked.connect(lambda: (copy_rich(text, rich), cp.setText("Copied")))
         close = QPushButton("Close")
         close.clicked.connect(d.accept)
         h.addWidget(cp)
@@ -641,6 +645,14 @@ def _log_errors() -> None:
             f.write(text + "\n")
         QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
     sys.excepthook = hook
+
+
+def copy_rich(text: str, html: str) -> None:
+    """Put both plain text and HTML on the clipboard, so Word keeps the italics."""
+    m = QMimeData()
+    m.setText(text)
+    m.setHtml(html)
+    QApplication.clipboard().setMimeData(m)
 
 
 def brand(app: QApplication) -> None:

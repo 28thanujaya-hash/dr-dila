@@ -9,25 +9,53 @@ TAGLINE = "Divergence Inference of Lineages And Species"
 COPYRIGHT = "Copyright © 2026 Dr. Dilakshini Dayananda"
 CREATOR = "Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
 
+REPO = "https://github.com/28thanujaya-hash/dr-dila"
+
+# References in APA 7th edition style. *...* marks italics (journal, volume, software title):
+# plain text drops the marks, and the copied HTML (pasted into Word) keeps the italics.
+DILAS_REF = (f"Dayananda, D. (2026). *DILAS: Divergence Inference of Lineages And Species* "
+             f"(Version {__version__}) [Computer software]. {REPO}")
+MRBAYES_REF = ("Ronquist, F., Teslenko, M., van der Mark, P., Ayres, D. L., Darling, A., Höhna, S., Larget, B., Liu, L., "
+               "Suchard, M. A., & Huelsenbeck, J. P. (2012). MrBayes 3.2: Efficient Bayesian phylogenetic inference and "
+               "model choice across a large model space. *Systematic Biology, 61*(3), 539–542. "
+               "https://doi.org/10.1093/sysbio/sys029")
+MODELFINDER_REF = ("Kalyaanamoorthy, S., Minh, B. Q., Wong, T. K. F., von Haeseler, A., & Jermiin, L. S. (2017). ModelFinder: "
+                   "Fast model selection for accurate phylogenetic estimates. *Nature Methods, 14*(6), 587–589. "
+                   "https://doi.org/10.1038/nmeth.4285")
+IQTREE_REF = ("Minh, B. Q., Schmidt, H. A., Chernomor, O., Schrempf, D., Woodhams, M. D., von Haeseler, A., & Lanfear, R. "
+              "(2020). IQ-TREE 2: New models and efficient methods for phylogenetic inference in the genomic era. "
+              "*Molecular Biology and Evolution, 37*(5), 1530–1534. https://doi.org/10.1093/molbev/msaa015")
+BEAGLE3_REF = ("Ayres, D. L., Cummings, M. P., Baele, G., Darling, A. E., Lewis, P. O., Swofford, D. L., Huelsenbeck, J. P., "
+               "Lemey, P., Rambaut, A., & Suchard, M. A. (2019). BEAGLE 3: Improved performance, scaling, and usability for "
+               "a high-performance computing library for statistical phylogenetics. *Systematic Biology, 68*(6), 1052–1061. "
+               "https://doi.org/10.1093/sysbio/syz020")
+BEAGLE_REF = ("Ayres, D. L., Darling, A., Zwickl, D. J., Beerli, P., Holder, M. T., Lewis, P. O., Huelsenbeck, J. P., "
+              "Ronquist, F., Swofford, D. L., Cummings, M. P., Rambaut, A., & Suchard, M. A. (2012). BEAGLE: An application "
+              "programming interface and high-performance computing library for statistical phylogenetics. "
+              "*Systematic Biology, 61*(1), 170–173. https://doi.org/10.1093/sysbio/syr100")
+
+# Which references a run needs, by what it used. Each list is in APA order (alphabetical).
 CITATIONS = [
-    ("MrBayes 3.2", "Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, "
-     "Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice "
-     "across a large model space. Systematic Biology 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029"),
-    ("BEAGLE (if the run used Connect GPU)", "Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, "
-     "Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance "
-     "computing library for statistical phylogenetics. Systematic Biology 68(6): 1052–1061. "
-     "https://doi.org/10.1093/sysbio/syz020"),
-    ("BEAGLE, original paper (if the run used Connect GPU)", "Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, "
-     "Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming "
-     "interface and high-performance computing library for statistical phylogenetics. Systematic Biology 61(1): "
-     "170–173. https://doi.org/10.1093/sysbio/syr100"),
-    ("IQ-TREE 2 (if ModelFinder chose the model)", "Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, "
-     "von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in "
-     "the genomic era. Molecular Biology and Evolution 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015"),
-    ("ModelFinder (if it chose the model)", "Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. "
-     "ModelFinder: fast model selection for accurate phylogenetic estimates. Nature Methods 14(6): 587–589. "
-     "https://doi.org/10.1038/nmeth.4285"),
+    ("For every analysis", [DILAS_REF, MRBAYES_REF]),
+    ("Also, when ModelFinder chose the model", [MODELFINDER_REF, IQTREE_REF]),
+    ("Also, when the run used Connect GPU (BEAGLE asks for both papers)", [BEAGLE3_REF, BEAGLE_REF]),
 ]
+
+
+def plain(ref: str) -> str:
+    return ref.replace("*", "")
+
+
+def html_ref(ref: str) -> str:
+    import html
+    import re
+    t = html.escape(ref, quote=False)
+    t = re.sub(r"\*(.+?)\*", r"<i>\1</i>", t)
+    return re.sub(r"(https://\S+)", r'<a href="\1">\1</a>', t)
+
+
+def apa_sorted(refs: list[str]) -> list[str]:
+    return sorted(refs, key=lambda r: plain(r).casefold())
 
 # Copyright notices of the programs DILAS includes or installs, copied word for word from each
 # project's own files: MrBayes's disclaimer (src/command.c) and source headers, IQ-TREE 2.4.0's
@@ -65,14 +93,16 @@ def _heading(title: str) -> list[str]:
     return [title.upper(), "─" * len(title), ""]
 
 
-def about_text() -> str:
+def about_text(markup: bool = False) -> str:
     """The About window's text (also the installer's credits page), in four headed sections."""
     lines = _heading("About DILAS") + [f"DILAS {__version__}", TAGLINE, "", f"Created by {CREATOR}.", ""]
     lines += _heading("Citations") + [
-        "Please cite the programs that did your analysis. After a run, the Citation button on the "
-        "Results screen gives the methods paragraph and references for that run.", ""]
-    for what, ref in CITATIONS:
-        lines += [f"{what}:", ref, ""]
+        "Please cite DILAS and the programs that did your analysis (APA 7th edition style). After a run, "
+        "the Citation button on the Results screen gives the methods paragraph and references for that run.", ""]
+    for group, refs in CITATIONS:
+        lines += [f"{group}:", ""]
+        for r in refs:
+            lines += [r if markup else plain(r), ""]
     lines += _heading("With thanks to") + [f"• {t}" for t in THANKS] + [""]
     lines += _heading("Copyrights and licences") + [
         "DILAS and the programs it includes. All are free software and come with no warranty; see each licence.", ""]
@@ -91,16 +121,18 @@ def about_html() -> str:
     def flush():
         if para:
             items = [p for p in para if p.startswith("• ")]
-            if items and len(items) == len(para):
+            if len(para) == 1 and para[0].endswith(":"):
+                out.append(f"<p><b>{html.escape(para[0], quote=False)}</b></p>")
+            elif items and len(items) == len(para):
                 out.append("<ul>" + "".join(f"<li>{link(p[2:])}</li>" for p in para) + "</ul>")
             else:
                 out.append("<p>" + "<br>".join(link(p) for p in para) + "</p>")
             para.clear()
 
     def link(t: str) -> str:
-        return re.sub(r"(https://\S+)", r'<a href="\1">\1</a>', html.escape(t, quote=False))
+        return html_ref(t)
 
-    lines = about_text().split("\n")
+    lines = about_text(markup=True).split("\n")
     i = 0
     while i < len(lines):
         ln = lines[i]
@@ -118,5 +150,13 @@ def about_html() -> str:
     return "<style>h3{margin-top:14px; color:#1f6a8a;} ul{margin-left:-20px;}</style>" + "".join(out)
 
 
+def all_refs() -> list[str]:
+    return apa_sorted([r for _, refs in CITATIONS for r in refs])
+
+
 def citations_text() -> str:
-    return "\n\n".join(ref for _, ref in CITATIONS)
+    return "\n\n".join(plain(r) for r in all_refs())
+
+
+def citations_html() -> str:
+    return "".join(f"<p>{html_ref(r)}</p>" for r in all_refs())

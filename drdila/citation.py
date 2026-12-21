@@ -7,15 +7,10 @@ IQ-TREE/ModelFinder only if ModelFinder chose the model.
 from __future__ import annotations
 
 from . import __version__
-from .credits import CITATIONS, CREATOR
+from .credits import (BEAGLE3_REF, BEAGLE_REF, DILAS_REF, IQTREE_REF, MODELFINDER_REF, MRBAYES_REF,
+                      apa_sorted, html_ref, plain)
 from .settings import AnalysisSettings, SiteModel
 
-REF = dict(CITATIONS)
-MRBAYES = REF["MrBayes 3.2"]
-BEAGLE_2012 = REF["BEAGLE, original paper (if the run used Connect GPU)"]
-BEAGLE_2019 = REF["BEAGLE (if the run used Connect GPU)"]
-IQTREE = REF["IQ-TREE 2 (if ModelFinder chose the model)"]
-MODELFINDER = REF["ModelFinder (if it chose the model)"]
 
 RATE_SUFFIX = {"equal": "", "gamma": "+G", "propinv": "+I", "invgamma": "+I+G"}
 CLOCKS = {
@@ -48,13 +43,13 @@ def _count(n: int) -> str:
 def methods(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
     """A methods paragraph for this run, in plain words, matching its real settings."""
     used_mf = s.use_modelfinder and not s.partitions
-    out = [f"Bayesian phylogenetic analysis was carried out in MrBayes 3.2.10 (Ronquist et al. 2012), run with DILAS {__version__}."]
+    out = [f"Bayesian phylogenetic analysis was carried out in MrBayes 3.2.10 (Ronquist et al., 2012), run with DILAS {__version__} (Dayananda, 2026)."]
     if s.partitions:
         out.append(f"The alignment was divided into {len(s.partitions)} partitions, each with its own model: "
                    + "; ".join(f"{p.name}, {model_name(p.model, s.data_type)}" for p in s.partitions) + ".")
     elif used_mf:
         out.append(f"The substitution model, {model_name(s.model, s.data_type)}, was chosen with ModelFinder "
-                   "(Kalyaanamoorthy et al. 2017) in IQ-TREE 2 (Minh et al. 2020) from the models available in MrBayes.")
+                   "(Kalyaanamoorthy et al., 2017) in IQ-TREE 2 (Minh et al., 2020) from the models available in MrBayes.")
     else:
         out.append(f"The substitution model was {model_name(s.model, s.data_type)}.")
     if s.clock:
@@ -78,20 +73,27 @@ def methods(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, a
         out.append(f"The first {round(s.burninfrac * 100)}% of samples were discarded as burn-in, and a {kind} "
                    "consensus tree with posterior probabilities was made from the remaining trees.")
     if on_gpu:
-        out.append("Likelihood calculations ran on a GPU with the BEAGLE library (Ayres et al. 2012, 2019).")
+        out.append("Likelihood calculations ran on a GPU with the BEAGLE library (Ayres et al., 2012, 2019).")
     return " ".join(out)
 
 
 def references(s: AnalysisSettings, on_gpu: bool) -> list[str]:
-    refs = [MRBAYES]
+    """The run's reference list, APA 7th edition, alphabetical; *...* marks italics."""
+    refs = [DILAS_REF, MRBAYES_REF]
     if s.use_modelfinder and not s.partitions:
-        refs += [MODELFINDER, IQTREE]
+        refs += [MODELFINDER_REF, IQTREE_REF]
     if on_gpu:
-        refs += [BEAGLE_2012, BEAGLE_2019]
-    refs.sort()  # alphabetical by first author, as reference lists usually are
-    return refs + [f"DILAS {__version__}. Created by {CREATOR}. https://github.com/28thanujaya-hash/dr-dila"]
+        refs += [BEAGLE3_REF, BEAGLE_REF]
+    return apa_sorted(refs)
 
 
 def citation_text(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
     return ("Methods\n\n" + methods(s, on_gpu, generations, asdsf) + "\n\nReferences\n\n"
-            + "\n\n".join(references(s, on_gpu)))
+            + "\n\n".join(plain(r) for r in references(s, on_gpu)))
+
+
+def citation_html(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
+    """The same, with italics, for pasting into Word."""
+    import html
+    return (f"<h3>Methods</h3><p>{html.escape(methods(s, on_gpu, generations, asdsf), quote=False)}</p><h3>References</h3>"
+            + "".join(f"<p>{html_ref(r)}</p>" for r in references(s, on_gpu)))

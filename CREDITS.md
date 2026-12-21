@@ -18,6 +18,10 @@ programs that did the analysis (below), not only DILAS.
 | **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | Runs MrBayes's likelihood calculations on the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 — and the original BEAGLE paper, which MrBayes and BEAGLE also ask you to cite: Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics. *Systematic Biology* 61(1): 170–173. https://doi.org/10.1093/sysbio/syr100 |
 | **IQ-TREE 2 and ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues), included in the laptop installer (IQ-TREE 2.4.0 for Windows) and installed on the GPU computer | "Choose the best model for me" | GPL-2.0 | Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution* 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015 — and Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. ModelFinder: fast model selection for accurate phylogenetic estimates. *Nature Methods* 14(6): 587–589. https://doi.org/10.1038/nmeth.4285 |
 
+Cite DILAS itself as software (APA 7th edition): Dayananda, D. (2026). *DILAS: Divergence
+Inference of Lineages And Species* (Version 0.1.0) [Computer software].
+https://github.com/28thanujaya-hash/dr-dila
+
 Cite IQ-TREE 2 and ModelFinder only if "Choose the best model for me" was used. Cite BEAGLE
 whenever the run used the GPU (Connect GPU on).
 

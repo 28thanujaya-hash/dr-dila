@@ -300,6 +300,10 @@ def test_about_credits_everyone():
     for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
         assert who in t
     assert credits.citations_text().count("https://doi.org/") == 5
+    assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
+    assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
+    assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()
+    assert "(if" not in credits.about_text()
 
 
 def test_about_dialog_opens(win, monkeypatch):
@@ -409,7 +413,7 @@ def test_citation_matches_the_run(win, tmp_path, monkeypatch):
     assert "stopped when the average standard deviation of split frequencies fell below 0.01 (final value 0.0081)" in local
     assert "400,000 generations" in local and "Two independent runs of 4 chains" in local
     gpu = citation.citation_text(s, True)
-    assert "BEAGLE library (Ayres et al. 2012, 2019)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    assert "BEAGLE library (Ayres et al., 2012, 2019)" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
     s.use_modelfinder = False
     assert "IQ-TREE" not in citation.citation_text(s, False)
     shown = {}
