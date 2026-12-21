@@ -1,8 +1,9 @@
-"""Draw DILAS's icon: a white tree (a small rectangular phylogeny) on the app's blue.
+"""Make DILAS's icon files from the logo artwork (assets/artwork/01_DILAS_app_icon.png), or
+draw the original placeholder tree if the artwork is missing. Also cuts the top-bar header.
 
 Run from the repository root: python scripts/make_icon.py
-Writes drdila/app/assets/drdila.png (512 px, for windows) and drdila.ico (16 to 256 px,
-for the Windows app, installer and shortcuts).
+Writes drdila/app/assets/drdila.png (512 px, for windows), drdila.ico (16 to 256 px, for the
+Windows app, installer and shortcuts), installer-small.bmp and header.png (the top bar).
 """
 from pathlib import Path
 
@@ -44,7 +45,12 @@ def draw(size: int = 1024) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    big = draw(1024)
+    art = OUT / "artwork"
+    icon_art = art / "01_DILAS_app_icon.png"
+    big = Image.open(icon_art).convert("RGBA").resize((1024, 1024), Image.LANCZOS) if icon_art.exists() else draw(1024)
+    banner = art / "05_DILAS_header_banner_1600x200.png"
+    if banner.exists():  # the banner's artwork ends near x = 850; the rest is plain blue, like the top bar
+        Image.open(banner).convert("RGBA").crop((30, 22, 880, 178)).save(OUT / "header.png")
     big.resize((512, 512), Image.LANCZOS).save(OUT / "drdila.png")
     big.save(OUT / "drdila.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     # The installer's top-right picture (Inno Setup's small wizard image, 58 x 58 at 100 %).

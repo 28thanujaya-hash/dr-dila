@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from PyQt5.QtCore import QMimeData, QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices, QIcon
+from PyQt5.QtGui import QDesktopServices, QIcon, QPixmap
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
     QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
@@ -91,11 +91,15 @@ class MainWindow(QMainWindow):
         topbar.setAttribute(Qt.WA_StyledBackground, True)
         topbar.setStyleSheet(TOPBAR_STYLE)
         head = QHBoxLayout(topbar)
-        head.setContentsMargins(10, 6, 10, 6)
+        head.setContentsMargins(4, 2, 10, 2)
         banner = ICON / "header.png"  # the artwork's ribbon: icon + DILAS + tagline, when it is supplied
         if banner.exists():
             art = QLabel()
-            art.setPixmap(QIcon(str(banner)).pixmap(QIcon(str(banner)).actualSize(QSize(1000, 44))))
+            art.setObjectName("banner_art")
+            dpr = self.devicePixelRatioF()
+            pm = QPixmap(str(banner)).scaledToHeight(int(70 * dpr), Qt.SmoothTransformation)
+            pm.setDevicePixelRatio(dpr)
+            art.setPixmap(pm)
             art.setToolTip(f"DILAS: {credits.TAGLINE}")
             head.addWidget(art)
             self.tagline = art

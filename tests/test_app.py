@@ -383,7 +383,7 @@ def test_branding_icon_and_name(qapp):
 def test_tagline_on_every_screen_but_not_the_brand(win):
     """The tagline shows in the header above every screen, apart from the name (person, 21 December)."""
     w, _ = win
-    assert w.tagline.text() == M.credits.TAGLINE
+    assert M.credits.TAGLINE in (w.tagline.text() or w.tagline.toolTip())
     assert M.credits.TAGLINE not in w.windowTitle()
 
 
