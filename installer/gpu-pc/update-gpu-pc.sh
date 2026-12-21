@@ -21,7 +21,7 @@ if [ "$OLD" = "$NEW" ]; then
   echo "The GPU computer already has the newest DILAS."
   exit 0
 fi
-MB_CHANGED=$(git diff --name-only "$OLD" "$NEW" -- third_party/mrbayes | head -1)
+MB_CHANGED=$(git diff --name-only "$OLD" "$NEW" -- third_party/mrbayes | head -1 || true)
 git checkout -q -B "$BRANCH" "$NEW"
 $PREFIX/venv/bin/pip install -q "$PREFIX/src"
 if [ -n "$MB_CHANGED" ]; then
