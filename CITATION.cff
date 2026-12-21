@@ -1,0 +1,108 @@
+cff-version: 1.2.0
+message: >-
+  If you use DILAS, please cite the programs that did the analysis
+  (MrBayes, BEAGLE, and IQ-TREE/ModelFinder if used). See CREDITS.md.
+title: "DILAS"
+abstract: "Divergence Inference of Lineages And Species. A simple desktop app for Bayesian phylogenetics with MrBayes."
+type: software
+license: GPL-3.0-or-later
+authors:
+  - given-names: Dilakshini
+    family-names: Dayananda
+    affiliation: "Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
+repository-code: "https://github.com/28thanujaya-hash/dr-dila"
+references:
+  - type: article
+    title: "MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space"
+    authors:
+      - {family-names: Ronquist, given-names: Fredrik}
+      - {family-names: Teslenko, given-names: Maxim}
+      - {family-names: van der Mark, given-names: Paul}
+      - {family-names: Ayres, given-names: Daniel L.}
+      - {family-names: Darling, given-names: Aaron}
+      - {family-names: Höhna, given-names: Sebastian}
+      - {family-names: Larget, given-names: Bret}
+      - {family-names: Liu, given-names: Liang}
+      - {family-names: Suchard, given-names: Marc A.}
+      - {family-names: Huelsenbeck, given-names: John P.}
+    journal: Systematic Biology
+    volume: 61
+    issue: 3
+    start: 539
+    end: 542
+    year: 2012
+    doi: 10.1093/sysbio/sys029
+  - type: article
+    title: "BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics"
+    authors:
+      - {family-names: Ayres, given-names: Daniel L.}
+      - {family-names: Cummings, given-names: Michael P.}
+      - {family-names: Baele, given-names: Guy}
+      - {family-names: Darling, given-names: Aaron E.}
+      - {family-names: Lewis, given-names: Paul O.}
+      - {family-names: Swofford, given-names: David L.}
+      - {family-names: Huelsenbeck, given-names: John P.}
+      - {family-names: Lemey, given-names: Philippe}
+      - {family-names: Rambaut, given-names: Andrew}
+      - {family-names: Suchard, given-names: Marc A.}
+    journal: Systematic Biology
+    volume: 68
+    issue: 6
+    start: 1052
+    end: 1061
+    year: 2019
+    doi: 10.1093/sysbio/syz020
+  - type: article
+    title: "BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics"
+    authors:
+      - {family-names: Ayres, given-names: Daniel L.}
+      - {family-names: Darling, given-names: Aaron}
+      - {family-names: Zwickl, given-names: Derrick J.}
+      - {family-names: Beerli, given-names: Peter}
+      - {family-names: Holder, given-names: Mark T.}
+      - {family-names: Lewis, given-names: Paul O.}
+      - {family-names: Huelsenbeck, given-names: John P.}
+      - {family-names: Ronquist, given-names: Fredrik}
+      - {family-names: Swofford, given-names: David L.}
+      - {family-names: Cummings, given-names: Michael P.}
+      - {family-names: Rambaut, given-names: Andrew}
+      - {family-names: Suchard, given-names: Marc A.}
+    journal: Systematic Biology
+    volume: 61
+    issue: 1
+    start: 170
+    end: 173
+    year: 2012
+    doi: 10.1093/sysbio/syr100
+  - type: article
+    title: "IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era"
+    authors:
+      - {family-names: Minh, given-names: Bui Quang}
+      - {family-names: Schmidt, given-names: Heiko A.}
+      - {family-names: Chernomor, given-names: Olga}
+      - {family-names: Schrempf, given-names: Dominik}
+      - {family-names: Woodhams, given-names: Michael D.}
+      - {family-names: von Haeseler, given-names: Arndt}
+      - {family-names: Lanfear, given-names: Robert}
+    journal: Molecular Biology and Evolution
+    volume: 37
+    issue: 5
+    start: 1530
+    end: 1534
+    year: 2020
+    doi: 10.1093/molbev/msaa015
+  - type: article
+    title: "ModelFinder: fast model selection for accurate phylogenetic estimates"
+    authors:
+      - {family-names: Kalyaanamoorthy, given-names: Subha}
+      - {family-names: Minh, given-names: Bui Quang}
+      - {family-names: Wong, given-names: Thomas K. F.}
+      - {family-names: von Haeseler, given-names: Arndt}
+      - {family-names: Jermiin, given-names: Lars S.}
+    journal: Nature Methods
+    volume: 14
+    issue: 6
+    start: 587
+    end: 589
+    year: 2017
+    doi: 10.1038/nmeth.4285

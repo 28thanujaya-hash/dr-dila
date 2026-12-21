@@ -1,4 +1,4 @@
-# Installing Dr. Dila
+# Installing DILAS
 
 There are two computers:
 
@@ -17,45 +17,45 @@ Both installers are on the [Releases page](../../../releases/tag/laptop-latest).
    This takes one minute.
 3. **Optional: a private GitHub repository for error reports** (make one yourself, for example `yourname/dr-dila-reports`, and keep it private), and a reports key for it. This is a GitHub
    fine-grained token with access to **only** your private reports repository, and only the
-   **Issues: read and write** permission. Without it, Dr. Dila keeps reports on the GPU
+   **Issues: read and write** permission. Without it, DILAS keeps reports on the GPU
    computer until a key is added.
 
 ## 1. The GPU computer (about 30–60 minutes, mostly waiting)
 
 1. Update the NVIDIA driver (GeForce or Studio driver) and restart.
-2. Download `Dr-Dila-GPU-Computer-Setup.zip`, unzip it, and double-click
+2. Download `Dilas-GPU-Computer-Setup.zip`, unzip it, and double-click
    **`Install-GPU-Computer.cmd`**. Say **Yes** to the administrator prompt.
-   Use the Windows account that will own Dr. Dila, and make sure it is an administrator.
+   Use the Windows account that will own DILAS, and make sure it is an administrator.
 3. If Windows needs to restart to turn on WSL, it says so. Setup continues by itself after
    you log in again.
 4. Answer the questions: your private reports repository and its key (or press Enter to skip both), the Tailscale key (or press Enter
    and sign in with your Tailscale account in the browser), and whether to keep the PC awake
    when plugged in (**yes** is recommended, because runs take days).
-5. When it says **Done**, nothing else is needed. From then on, Dr. Dila starts by itself
+5. When it says **Done**, nothing else is needed. From then on, DILAS starts by itself
    whenever the PC is switched on, even before anyone logs in, with no windows.
 
 What it changes: it turns on WSL2 and installs Ubuntu 24.04, CUDA, BEAGLE, MrBayes 3.2.10,
-IQ-TREE, the Dr. Dila service and Tailscale (all inside Ubuntu). It adds two hidden scheduled
-tasks, *Dr Dila GPU service* and *Dr Dila idle helper*, and turns off sleep if you chose that.
-The setup log is in `C:\ProgramData\DrDila\install.log`.
+IQ-TREE, the DILAS service and Tailscale (all inside Ubuntu). It adds two hidden scheduled
+tasks, *DILAS GPU service* and *DILAS idle helper*, and turns off sleep if you chose that.
+The setup log is in `C:\ProgramData\Dilas\install.log`.
 
-**Sharing the GPU:** when nobody has used the keyboard or mouse for 5 minutes, Dr. Dila uses
+**Sharing the GPU:** when nobody has used the keyboard or mouse for 5 minutes, DILAS uses
 the GPU fully. While someone is using the PC, it uses about half. Games and other programs
 always come first.
 
 ## 2. The laptop (5 minutes)
 
-1. Install Tailscale from https://tailscale.com/download and sign in with the **same** Tailscale account as the GPU computer.
-2. Download **`Dr-Dila-Setup.exe`** and double-click it.
-3. Open Dr. Dila. The first time, the **Connect to the GPU computer** screen opens by itself.
-   You can also open it any time with **Connect…** at the top right. It checks four things
-   and shows a tick or what to do for each:
-   - Tailscale is installed on this laptop
-   - this laptop is signed in to Tailscale
-   - the GPU computer is found and switched on
-   - Dr. Dila is running on the GPU computer
-4. When all four are ticked, it says **Connected**, and that's it. The reports key is copied
-   from the GPU computer, so the laptop's **Send error report** button works too.
+1. Download **`Dilas-Setup.exe`** and double-click it. It includes MrBayes 3.2.10 and
+   IQ-TREE 2, so DILAS can run on the laptop straight away, with no other setup.
+2. **To use the GPU computer** (optional): install Tailscale from https://tailscale.com/download
+   and sign in with the **same** Tailscale account as the GPU computer. Then turn on
+   **Connect GPU** at the top right of DILAS. If Tailscale isn't installed or signed in yet,
+   DILAS opens its download page or its sign-in for you. After that it finds the GPU
+   computer by itself, and the switch is all anyone touches. The reports key is copied from
+   the GPU computer at the same time, so the laptop's **Report…** button works too.
+
+Tailscale is a separate service with its own terms. Each person or organisation using
+Connect GPU uses their own Tailscale account; check its terms for your use.
 
 ## What stays on your computers
 

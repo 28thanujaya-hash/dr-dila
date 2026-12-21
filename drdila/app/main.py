@@ -1,4 +1,4 @@
-"""Dr. Dila main window: a step bar, the six screens, and the GPU computer status.
+"""DILAS main window: a step bar, the six screens, and the GPU computer status.
 
 Start it with:  python -m drdila.app
 """
@@ -11,29 +11,30 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from PyQt5.QtCore import QObject, QRunnable, QThreadPool, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtCore import QMimeData, QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QDesktopServices, QIcon, QPixmap
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from .. import clockrate, nexus, reports
+from .. import citation, clockrate, credits, nexus, reports, updates
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
-from .connect import ConnectDialog
+from ..client.local import LocalComputer
 from .treeview import open_tree_file
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import STYLE, StepButton, label
+from .widgets import ACCENT, STYLE, StepButton, Switch, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
 CURRENT = HOME / "current_job.json"
-RESULTS = Path.home() / "Dr Dila results"
+RESULTS = Path.home() / "DILAS results"
 STEPS = ["Data", "Model", "Settings", "Review", "Running", "Results"]
+ICON = Path(__file__).parent / "assets"  # drdila.png and drdila.ico (scripts/make_icon.py)
 
 
 class _Sig(QObject):
@@ -56,9 +57,15 @@ class _Task(QRunnable):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, gpu: GpuComputer | None = None, run_async: bool = True):
+    def __init__(self, gpu: GpuComputer | None = None, run_async: bool = True, local: LocalComputer | None = None,
+                 use_gpu: bool | None = None):
+        """gpu: the GPU computer (or a stand-in); local: this computer. use_gpu is the "Connect GPU" switch,
+        read from the laptop's own settings unless given (a stand-in GPU computer turns it on, for tests)."""
         super().__init__()
-        self.gpu = gpu or GpuComputer()
+        self.remote = gpu or GpuComputer()
+        self.local = local or LocalComputer()
+        self.use_gpu = (gpu is not None or Config.load().use_gpu) if use_gpu is None else use_gpu
+        self.job_on_gpu = self.use_gpu  # where the current run is, which may differ from the switch
         self.run_async = run_async
         self.pool = QThreadPool.globalInstance()
         self.settings = AnalysisSettings()
@@ -73,23 +80,56 @@ class MainWindow(QMainWindow):
         self.seen = {0}
         self._loading = False
 
-        self.setWindowTitle("Dr. Dila")
+        self.setWindowTitle("DILAS")
         self.resize(900, 820)
         root = QWidget()
         self.setCentralWidget(root)
         v = QVBoxLayout(root)
-        head = QHBoxLayout()
-        t = QLabel("Dr. Dila")
-        t.setStyleSheet("font-size:28px; font-weight:600;")
-        head.addWidget(t)
-        self.conn = label("Checking the GPU computer…", "help", wrap=False)
+        # The top bar: DILAS's blue, with white name and tagline; Connect GPU and About are white with blue text.
+        topbar = QWidget()
+        topbar.setObjectName("topbar")
+        topbar.setAttribute(Qt.WA_StyledBackground, True)
+        topbar.setStyleSheet(TOPBAR_STYLE)
+        head = QHBoxLayout(topbar)
+        head.setContentsMargins(4, 2, 10, 2)
+        banner = ICON / "header.png"  # the artwork's ribbon: icon + DILAS + tagline, when it is supplied
+        if banner.exists():
+            art = QLabel()
+            art.setObjectName("banner_art")
+            dpr = self.devicePixelRatioF()
+            pm = QPixmap(str(banner)).scaledToHeight(int(70 * dpr), Qt.SmoothTransformation)
+            pm.setDevicePixelRatio(dpr)
+            art.setPixmap(pm)
+            art.setToolTip(f"DILAS: {credits.TAGLINE}")
+            head.addWidget(art)
+            self.tagline = art
+        else:
+            logo = QLabel()
+            logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
+            logo.setObjectName("logo")
+            head.addWidget(logo)
+            t = QLabel("DILAS")
+            t.setStyleSheet("font-size:28px; font-weight:600; color:white;")
+            head.addWidget(t)
+            # The tagline sits at the bottom right of the name, apart from it: it is not part of the brand or logo.
+            head.addSpacing(8)
+            tag = label(credits.TAGLINE, "tagline", wrap=False)
+            tag.setStyleSheet("color:#d6e9f1; font-style:italic; font-size:12px; padding-bottom:4px;")
+            head.addWidget(tag, 0, Qt.AlignBottom)
+            self.tagline = tag
         head.addStretch()
-        head.addWidget(self.conn)
-        link = QPushButton("Connect…")
-        link.setToolTip("Link this laptop to the home GPU computer")
-        link.clicked.connect(self.connect_gpu)
-        head.addWidget(link)
-        v.addLayout(head)
+        # One control that shows its own state, like a VPN or Bluetooth toggle: no status text beside it.
+        self.gpu_switch = Switch("Connect GPU")
+        self.gpu_switch.setChecked(self.use_gpu)
+        self.gpu_switch.set_state("connecting" if self.use_gpu else "off")
+        self.gpu_switch.toggled.connect(self.set_use_gpu)
+        head.addWidget(self.gpu_switch)
+        about = QPushButton("About")
+        about.setObjectName("topbutton")
+        about.setToolTip("Credits, licence and what to cite")
+        about.clicked.connect(self.about)
+        head.addWidget(about)
+        v.addWidget(topbar)
         self.banner = label(UNREACHABLE, "banner")
         self.banner.hide()
         v.addWidget(self.banner)
@@ -105,7 +145,7 @@ class MainWindow(QMainWindow):
         for p in self.pages:
             self.stack.addWidget(p)
         nav = QHBoxLayout()
-        self.back, self.next = QPushButton("← Back"), QPushButton("Continue →")
+        self.back, self.next = QPushButton("← Back"), QPushButton("Next →")
         self.next.setProperty("role", "primary")
         self.back.clicked.connect(lambda: self.show_step(self.stack.currentIndex() - 1))
         self.next.clicked.connect(lambda: self.show_step(self.stack.currentIndex() + 1))
@@ -123,21 +163,149 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.poll)
         self.timer.start(15000)
         self.poll()
-        if run_async and gpu is None and not Config.exists():
-            QTimer.singleShot(300, self.connect_gpu)  # first start: link to the GPU computer
+        if self.run_async and updates.current_commit():  # installed copies look for a newer DILAS once at start
+            QTimer.singleShot(5000, lambda: self.check_updates(quiet=True))
+
+    @property
+    def gpu(self):
+        """The computer new runs go to: the GPU computer when Connect GPU is on, else this computer."""
+        return self.remote if self.use_gpu else self.local
+
+    def job_computer(self):
+        """The computer the current run is on."""
+        return self.remote if self.job_on_gpu else self.local
 
     def local_reason(self) -> str | None:
         """Why the GPU computer can't be reached, when the cause is on this laptop."""
-        if not hasattr(self.gpu, "cfg"):  # a stand-in used by tests
+        if not hasattr(self.remote, "cfg"):  # a stand-in used by tests
             return None
         return pairing.local_reason()
 
-    def connect_gpu(self) -> None:
-        d = ConnectDialog(self, self.gpu.cfg, run_async=self.bg if self.run_async else None)
+    def set_use_gpu(self, on: bool) -> None:
+        """The Connect GPU switch. The first time, it opens Tailscale's own sign-in if needed."""
+        self.use_gpu = on
+        if hasattr(self.remote, "cfg"):
+            self.remote.cfg.use_gpu = on
+            self.remote.cfg.save()
+        self.settings.use_gpu = on
+        if on:
+            self.set_reachable(False, "Looking for the GPU computer…")
+            self.banner.hide()  # the switch itself says "Connecting…"
+            self.gpu_switch.set_state("connecting")
+            self.link_gpu()
+        else:
+            self.set_reachable(True)
+
+    def link_gpu(self) -> None:
+        if not hasattr(self.remote, "cfg"):  # a stand-in used by tests
+            self.poll()
+            return
+        cfg = self.remote.cfg
+        self.gpu_switch.set_state("connecting")
+
+        def done(res, err):
+            if err or res is None:
+                self.set_reachable(False)
+                return
+            if res.ok:
+                cfg.host = res.host
+                cfg.save()
+                self.set_reachable(True)
+                return
+            fix = pairing.fix_of(res)
+            if fix == "install":
+                if QMessageBox.question(self, "Connect GPU", "Connect GPU uses Tailscale to reach the GPU computer, "
+                                        "and Tailscale isn't installed on this computer. Open the Tailscale download "
+                                        "page now?") == QMessageBox.Yes:
+                    QDesktopServices.openUrl(QUrl(pairing.DOWNLOAD))
+            elif fix == "signin":
+                pairing.sign_in()  # Tailscale opens its sign-in page in the browser
+                QMessageBox.information(self, "Connect GPU", "Sign in to Tailscale in the browser window that "
+                                        "opened, with the same account as the GPU computer. DILAS connects by "
+                                        "itself once you are signed in.")
+            self.set_reachable(False, pairing.summary(res))
+        self.bg(lambda: pairing.check(cfg), done)
+
+    def about(self) -> None:
+        d = QDialog(self)
+        d.setWindowTitle("About DILAS")
+        v = QVBoxLayout(d)
+        top = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(64, 64))
+        name = QLabel("DILAS")
+        name.setStyleSheet("font-size:26px; font-weight:600;")
+        top.addWidget(logo)
+        top.addWidget(name)
+        top.addStretch()
+        v.addLayout(top)
+        t = QTextBrowser()
+        t.setOpenExternalLinks(True)
+        t.setHtml(credits.about_html())
+        v.addWidget(t)
+        h = QHBoxLayout()
+        cp = QPushButton("Copy")
+        cp.setToolTip("Copy all the references")
+        cp.clicked.connect(lambda: (copy_rich(credits.citations_text(), credits.citations_html()), cp.setText("Copied")))
+        close = QPushButton("Close")
+        close.clicked.connect(d.accept)
+        h.addWidget(cp)
+        h.addStretch()
+        h.addWidget(close)
+        v.addLayout(h)
+        d.resize(680, 560)
         d.exec_()
-        self.poll()
 
     # ---- background work ----
+    # ---- updates ----
+    def check_updates(self, quiet: bool) -> None:
+        """Look for a newer DILAS. quiet: the check at start, which says nothing unless there is one."""
+        gpu_on = self.use_gpu and self.reachable and hasattr(self.remote, "code_commit")
+
+        def work():
+            latest = updates.fetch_latest()
+            return latest, (self.remote.code_commit() if gpu_on else "")
+
+        def done(res, err):
+            if err or not res:
+                if not quiet:
+                    QMessageBox.information(self, "Update", "DILAS couldn't check for updates. Check the internet "
+                                                            "connection and try again.")
+                return
+            latest, gpu_commit = res
+            here = updates.newer(latest)
+            there = bool(gpu_on and latest.get("commit") and gpu_commit != latest["commit"])
+            if not here and not there:
+                if not quiet:
+                    mine = updates.current_commit()
+                    QMessageBox.information(self, "Update", "DILAS is up to date." if mine else
+                                            "This copy of DILAS runs from its source code, so it updates with git.")
+                return
+            what = " and ".join(w for w, n in (("this computer", here), ("the GPU computer", there)) if n)
+            if QMessageBox.question(self, "Update", f"A newer DILAS (version {latest.get('version', '')}) is ready for "
+                                    f"{what}. Update now?") != QMessageBox.Yes:
+                return
+            self.do_update(here, there)
+        self.bg(work, done)
+
+    def do_update(self, here: bool, there: bool) -> None:
+        busy = self.job_status.get("state") in ("queued", "modelfinder", "running")
+        if here and busy and not self.job_on_gpu:
+            QMessageBox.information(self, "Update", "A run is going on this computer. Update after it finishes; "
+                                                    "the run is not interrupted.")
+            here = False
+
+        def laptop():
+            if not here:
+                return
+            self.bg(updates.download_installer, lambda path, err: QMessageBox.warning(self, "Update", f"The download "
+                    f"failed: {err}") if err else (updates.run_installer(path), QApplication.quit()))
+        if there:
+            self.bg(self.remote.update, lambda msg, err: (QMessageBox.information(self, "Update", str(err or msg)),
+                                                          laptop()))
+        else:
+            laptop()
+
     def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
         if self.run_async:
             self.pool.start(_Task(fn, cb))
@@ -154,7 +322,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(i)
         self.back.setVisible(0 < i < 4)
         self.next.setVisible(i < 3)
-        self.next.setText(f"Continue to {STEPS[i + 1]} →" if i < 3 else "")
+        self.next.setText("Next →" if i < 3 else "")
         self.refresh()
 
     def go_to(self, step: int, field: str) -> None:
@@ -196,15 +364,15 @@ class MainWindow(QMainWindow):
                                  f"{', '.join(missing[:3])}. It must contain every sequence."))
             elif not nexus.newick_fully_resolved(self.start_tree):
                 out.append(Issue(ERROR, 3, "start_tree", "The start tree has groups of three or more branches joined at one "
-                                 "point. MrBayes needs a fully resolved (bifurcating) start tree."))
+                                 "point. The analysis needs a fully resolved (bifurcating) start tree."))
         if self.alignment:
             out += self._name_checks(names)
         if s.clock and self.alignment:
             groups = {k.name for k in s.constraints}
             bad = [c.target for c in s.calibrations if c.target.strip() and c.target not in names | groups]
             if bad:
-                out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so MrBayes can't "
-                                 "date it. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
+                out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so it can't "
+                                 "be dated. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
             elif s.calibrations and s.clock_rate_prior == clockrate.AUTO:
                 r = clockrate.auto_rate(self.alignment, s.data_type, s.calibrations)
                 out.append(Issue(NOTE, 2, "clock_rate_prior", f"Clock rate is chosen automatically: a broad prior centred on "
@@ -246,6 +414,7 @@ class MainWindow(QMainWindow):
             return
         for p in self.pages:
             p.store(self.settings)
+        self.settings.use_gpu = self.use_gpu
         issues = self.issues()
         bad = {i.step for i in issues if i.level == ERROR}
         cur = self.stack.currentIndex()
@@ -254,11 +423,11 @@ class MainWindow(QMainWindow):
         for p in self.pages:
             p.refresh()
             p.show_issues(issues)
-        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable)
+        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable or not self.use_gpu, self.use_gpu)
 
     def summary(self) -> list[tuple[str, str, int]]:
         s, a = self.settings, self.alignment
-        model = ("Chosen by ModelFinder" if s.use_modelfinder and not s.partitions else
+        model = ("Chosen automatically" if s.use_modelfinder and not s.partitions else
                  s.model.protein_model.upper() if s.data_type == "protein" else s.model.dna_model)
         return [
             ("Data", f"{Path(self.alignment_path).name} · {len(a.names):,} sequences · {s.data_type}" if a else "No file chosen", 0),
@@ -271,8 +440,9 @@ class MainWindow(QMainWindow):
                                                   f", stop early at {s.stopval}" if s.stoprule else ""), 2),
             ("Runs × chains", f"{s.nruns} × {s.nchains}", 2),
             ("Tree saved every", f"{s.samplefreq:,} steps", 2),
-            ("Computer", f"Home GPU computer, {s.beagle_precision} precision", 2),
-            ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded by MrBayes", 2),
+            ("Computer", f"GPU computer, {s.beagle_precision} precision" if self.use_gpu else
+             "This computer (processor only)", 2),
+            ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded with the results", 2),
         ]
 
     def commands(self) -> str:
@@ -324,16 +494,18 @@ class MainWindow(QMainWindow):
     # ---- the GPU computer ----
     def set_reachable(self, ok: bool, reason: str | None = None) -> None:
         self.reachable = ok
+        gpu = self.use_gpu
         self.banner.setText(reason or UNREACHABLE)
-        self.banner.setVisible(not ok)
-        self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
-        self.conn.setStyleSheet(f"color: {'#1d7a3a' if ok else '#b3261e'};")
+        self.banner.setVisible(gpu and not ok)
+        # Nothing is shown while Connect GPU is off: running on this computer is just the default.
+        self.gpu_switch.set_state("off" if not gpu else "connected" if ok else "offline")
         self.refresh()
 
     def poll(self) -> None:
         def work():
             ok = self.gpu.reachable()
-            st = self.gpu.status(self.job_id) if ok and self.job_id else None
+            job = self.job_computer()
+            st = job.status(self.job_id) if self.job_id and (job is not self.gpu or ok) else None
             why = None if ok else self.local_reason()
             return ok, st, why
 
@@ -352,29 +524,31 @@ class MainWindow(QMainWindow):
         if not self.alignment_path:
             return
         path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
+        on_gpu, computer = self.use_gpu, self.gpu
         self.results_dir = None  # a new run: its results replace the last run's
         self.pages[5].show_results(None)
 
         def done(job_id, err):
             if isinstance(err, (Unreachable, NotReady)):
-                QMessageBox.warning(self, "Dr. Dila", str(err))
+                QMessageBox.warning(self, "DILAS", str(err))
                 if isinstance(err, Unreachable):
                     self.set_reachable(False)
                 return
             if err:
-                QMessageBox.critical(self, "Dr. Dila", f"The job couldn't be sent: {err}")
+                QMessageBox.critical(self, "DILAS", f"The job couldn't be sent: {err}")
                 return
-            self.job_id = job_id
+            self.job_id, self.job_on_gpu = job_id, on_gpu
             HOME.mkdir(parents=True, exist_ok=True)
-            CURRENT.write_text(json.dumps({"job_id": job_id, "settings": s.to_dict()}))
+            CURRENT.write_text(json.dumps({"job_id": job_id, "on_gpu": on_gpu, "settings": s.to_dict()}))
             self.on_status({"state": "queued"})
             self.show_step(4)
-        self.bg(lambda: self.gpu.submit(path, s, tree), done)
+        self.bg(lambda: computer.submit(path, s, tree), done)
 
     def _resume_job(self) -> None:
         try:
             d = json.loads(CURRENT.read_text())
             self.job_id = d["job_id"]
+            self.job_on_gpu = bool(d.get("on_gpu", True))  # runs before this switch existed were all on the GPU
             self._loading = True
             self.settings = AnalysisSettings.from_dict(d.get("settings", {}))
             for p in self.pages:
@@ -391,7 +565,7 @@ class MainWindow(QMainWindow):
 
     def cancel_run(self) -> None:
         if self.job_id:
-            self.bg(lambda: self.gpu.cancel(self.job_id), lambda r, e: self.poll())
+            self.bg(lambda: self.job_computer().cancel(self.job_id), lambda r, e: self.poll())
 
     def fetch_results(self) -> None:
         job = self.job_id
@@ -403,14 +577,49 @@ class MainWindow(QMainWindow):
             self.results_dir = str(dest)
             self.pages[5].show_results(self.results_dir)
             self.show_step(5)
-        self.bg(lambda: self.gpu.fetch_results(job, dest), done)
+        self.bg(lambda: self.job_computer().fetch_results(job, dest), done)
+
+    def run_citation(self, as_html: bool = False) -> str:
+        """Methods and references for the finished run, from the settings it really used."""
+        s = self.settings
+        used = Path(self.results_dir or "") / "settings.used.json"
+        if self.results_dir and used.exists():
+            s = AnalysisSettings.from_dict(json.loads(used.read_text()))
+            s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype  # as summarised on this screen
+        p = (self.job_status or {}).get("progress") or {}
+        make = citation.citation_html if as_html else citation.citation_text
+        return make(s, self.job_on_gpu, p.get("generation") or None, p.get("asdsf"))
+
+    def show_citation(self) -> None:
+        d = QDialog(self)
+        d.setWindowTitle("Citation")
+        d.resize(680, 520)
+        v = QVBoxLayout(d)
+        v.addWidget(label("For your paper: a methods paragraph and the references for this run. "
+                          "Check it against your own analysis before you use it.", "help"))
+        text, rich = self.run_citation(), self.run_citation(as_html=True)
+        t = QTextBrowser()
+        t.setOpenExternalLinks(True)
+        t.setHtml(rich)
+        v.addWidget(t)
+        h = QHBoxLayout()
+        cp = QPushButton("Copy")
+        cp.setToolTip("Copies with italics, for Word; plain text elsewhere")
+        cp.clicked.connect(lambda: (copy_rich(text, rich), cp.setText("Copied")))
+        close = QPushButton("Close")
+        close.clicked.connect(d.accept)
+        h.addWidget(cp)
+        h.addStretch()
+        h.addWidget(close)
+        v.addLayout(h)
+        d.exec_()
 
     def resummarise(self) -> None:
         if not self.job_id:
             return
         s, job = self.settings, self.job_id
         self.results_dir = None
-        self.bg(lambda: self.gpu.resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "Dr. Dila", str(e)) or self.fetch_results())
+        self.bg(lambda: self.job_computer().resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "DILAS", str(e)) or self.fetch_results())
 
     def open_result(self, what: str) -> None:
         if not self.results_dir:
@@ -419,18 +628,18 @@ class MainWindow(QMainWindow):
         if what == "tree":
             tre = next(iter(sorted(p.glob("*.con.tre"))), None)
             if tre is None:
-                QMessageBox.information(self, "Dr. Dila", "This run has no summary tree (model comparison runs don't make one).")
+                QMessageBox.information(self, "DILAS", "This run has no summary tree (model comparison runs don't make one).")
                 return
-            self.tree_window = open_tree_file(str(tre), self)  # Dr. Dila's own viewer
+            self.tree_window = open_tree_file(str(tre), self)  # DILAS's own viewer
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
     def report_text(self) -> str:
         """The laptop's report: run state, the GPU computer's error and log tail, the app's own log. No sequences."""
         parts = [reports.where()]
-        if self.job_id and self.reachable:
+        if self.job_id and (self.reachable or not self.job_on_gpu):
             try:
-                parts.append(self.gpu.error_report(self.job_id))
+                parts.append(self.job_computer().error_report(self.job_id))
             except Exception as e:  # still send what the laptop knows
                 parts.append(f"Couldn't read the run's report from the GPU computer: {e}")
         else:
@@ -443,7 +652,7 @@ class MainWindow(QMainWindow):
     def error_report(self) -> None:
         text = self.report_text()
         d = QDialog(self)
-        d.setWindowTitle("Send error report")
+        d.setWindowTitle("Error report")
         v = QVBoxLayout(d)
         v.addWidget(label("This is exactly what will be sent: the error, the last lines of the logs and the app "
                           "version. It never contains your sequences. Add a note below if you like.", "help"))
@@ -456,15 +665,17 @@ class MainWindow(QMainWindow):
         status = label("", "help")
         v.addWidget(status)
         h = QHBoxLayout()
-        send = QPushButton("Send report")
+        send = QPushButton("Send")
+        send.setToolTip("Send the report to your private reports repository")
         send.setProperty("role", "primary")
-        copy = QPushButton("Copy instead")
+        copy = QPushButton("Copy")
+        copy.setToolTip("Copy the report instead, to paste into an email or message")
         copy.clicked.connect(lambda: (QApplication.clipboard().setText(text), copy.setText("Copied")))
         cfg = reports.ReportConfig.load()
         if not cfg.ready:
             send.setEnabled(False)
-            status.setText("Sending isn't set up on this laptop yet. Use Connect… to link the GPU computer, "
-                           "which also sets up error reports, or copy the report instead.")
+            status.setText("Sending isn't set up on this computer. Copy the report instead, and paste it into an "
+                           "email or message.")
 
         def do_send():
             send.setEnabled(False)
@@ -478,8 +689,8 @@ class MainWindow(QMainWindow):
                 else:
                     status.setText("Sent. Thank you.")
                     send.setText("Sent")
-            self.bg(lambda: reports.file_issue(f"Laptop: error report ({self.job_status.get('state', 'no run')})",
-                                               body, ["laptop"], cfg), done)
+            self.bg(lambda: reports.file_issue(f"DILAS: error report ({self.job_status.get('state', 'no run')})",
+                                               body, ["dr-dila", "laptop"], cfg), done)
         send.clicked.connect(do_send)
         h.addWidget(copy)
         h.addStretch()
@@ -498,12 +709,44 @@ def _log_errors() -> None:
         text = "".join(traceback.format_exception(kind, value, tb))
         with open(HOME / "app.log", "a") as f:
             f.write(text + "\n")
-        QMessageBox.critical(None, "Dr. Dila", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
+        QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}\n\nUse Report on the Running screen to share the details.")
     sys.excepthook = hook
+
+
+TOPBAR_STYLE = f"""
+#topbar {{ background: {ACCENT}; border-radius: 8px; }}
+#topbar QLabel {{ color: white; }}
+#topbar QLabel#logo {{ background: white; border-radius: 8px; padding: 2px; }}
+#topbar QPushButton#topbutton {{ background: white; color: {ACCENT}; font-weight: 600; border: none;
+    border-radius: 6px; padding: 0 14px; min-height: 36px; max-height: 36px; min-width: 90px; }}
+#topbar QPushButton#topbutton:hover {{ background: #e6f1f5; }}
+"""
+
+
+def copy_rich(text: str, html: str) -> None:
+    """Put both plain text and HTML on the clipboard, so Word keeps the italics."""
+    m = QMimeData()
+    m.setText(text)
+    m.setHtml(html)
+    QApplication.clipboard().setMimeData(m)
+
+
+def brand(app: QApplication) -> None:
+    """DILAS's name and icon on every window, dialog and the taskbar."""
+    app.setApplicationName("DILAS")
+    app.setOrganizationName("DILAS")
+    app.setWindowIcon(QIcon(str(ICON / ("drdila.ico" if sys.platform == "win32" else "drdila.png"))))
+    if sys.platform == "win32":  # group the taskbar button under DILAS's own icon, not Python's
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Dilas.App")  # type: ignore[attr-defined]
+        except (AttributeError, OSError):
+            pass
 
 
 def main() -> None:
     app = QApplication(sys.argv)
+    brand(app)
     _log_errors()
     w = MainWindow()
     w.show()

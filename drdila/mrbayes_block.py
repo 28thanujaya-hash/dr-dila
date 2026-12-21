@@ -1,11 +1,11 @@
-"""Write the MrBayes commands for one Dr. Dila run.
+"""Write the MrBayes commands for one DILAS run.
 
 `build(settings)` returns the text of a NEXUS `begin mrbayes; ... end;` block.
 The run service appends it to the user's NEXUS alignment and runs `mb` on that
 file. Every command and option used here is documented in MrBayes 3.2.10's
 built-in help (`help <command>`).
 
-The GPU lines are always written: Dr. Dila runs only on the home GPU computer.
+The BEAGLE (GPU) lines are written only for runs on the GPU computer (use_gpu).
 """
 
 from __future__ import annotations
@@ -58,12 +58,16 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
     c = L.append
 
     c("set autoclose=yes nowarnings=yes;")
-    gpu = f"set usebeagle=yes beagledevice=gpu beagleprecision={s.beagle_precision} beaglescaling={s.beagle_scaling}"
+    # On the GPU computer: BEAGLE on the GPU. On this computer: MrBayes's own CPU code, so no BEAGLE settings
+    # (the Windows build of MrBayes has no BEAGLE).
+    gpu = (f"set usebeagle=yes beagledevice=gpu beagleprecision={s.beagle_precision} beaglescaling={s.beagle_scaling}"
+           if s.use_gpu else "set")
     if s.seed is not None:
         gpu += f" seed={s.seed}"
     if s.swapseed is not None:
         gpu += f" swapseed={s.swapseed}"
-    c(gpu + ";")
+    if gpu != "set":
+        c(gpu + ";")
     c(f"log start filename={run_name}.log {'append' if append else 'replace'};")
 
     if s.exclude_sites.strip():
