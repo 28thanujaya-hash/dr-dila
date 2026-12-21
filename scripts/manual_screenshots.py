@@ -152,6 +152,8 @@ def main() -> None:
         QTimer.singleShot(200, later)
         open_fn()
     grab_dialog(w.about, "about.png", 680, 560)
+    w.job_status = {}  # no made-up run figures: the paragraph uses the settings only
+    grab_dialog(w.show_citation, "citation.png", 680, 520)
     w.job_status = {"state": "failed"}
     w.job_id = "example"  # the report then holds the stand-in's text, not a real log
     grab_dialog(w.error_report, "error-report.png", 640, 480)

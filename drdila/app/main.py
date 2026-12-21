@@ -15,10 +15,10 @@ from PyQt5.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, QUr
 from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from .. import clockrate, credits, nexus, reports
+from .. import citation, clockrate, credits, nexus, reports
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from ..client.local import LocalComputer
@@ -224,7 +224,9 @@ class MainWindow(QMainWindow):
         top.addWidget(name)
         top.addStretch()
         v.addLayout(top)
-        t = QPlainTextEdit(credits.about_text(), readOnly=True)
+        t = QTextBrowser()
+        t.setOpenExternalLinks(True)
+        t.setHtml(credits.about_html())
         v.addWidget(t)
         h = QHBoxLayout()
         cp = QPushButton("Copy citations")
@@ -512,6 +514,37 @@ class MainWindow(QMainWindow):
             self.pages[5].show_results(self.results_dir)
             self.show_step(5)
         self.bg(lambda: self.job_computer().fetch_results(job, dest), done)
+
+    def run_citation(self) -> str:
+        """Methods and references for the finished run, from the settings it really used."""
+        s = self.settings
+        used = Path(self.results_dir or "") / "settings.used.json"
+        if self.results_dir and used.exists():
+            s = AnalysisSettings.from_dict(json.loads(used.read_text()))
+            s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype  # as summarised on this screen
+        p = (self.job_status or {}).get("progress") or {}
+        return citation.citation_text(s, self.job_on_gpu, p.get("generation") or None, p.get("asdsf"))
+
+    def show_citation(self) -> None:
+        d = QDialog(self)
+        d.setWindowTitle("Citation")
+        d.resize(680, 520)
+        v = QVBoxLayout(d)
+        v.addWidget(label("For your paper: a methods paragraph and the references for this run. "
+                          "Check it against your own analysis before you use it.", "help"))
+        text = self.run_citation()
+        t = QPlainTextEdit(text, readOnly=True)
+        v.addWidget(t)
+        h = QHBoxLayout()
+        cp = QPushButton("Copy")
+        cp.clicked.connect(lambda: (QApplication.clipboard().setText(text), cp.setText("Copied")))
+        close = QPushButton("Close")
+        close.clicked.connect(d.accept)
+        h.addWidget(cp)
+        h.addStretch()
+        h.addWidget(close)
+        v.addLayout(h)
+        d.exec_()
 
     def resummarise(self) -> None:
         if not self.job_id:

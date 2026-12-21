@@ -741,9 +741,13 @@ class ResultsPage(Page):
         h = QHBoxLayout()
         self.open_tree = QPushButton("Show tree")
         self.open_dir = QPushButton("Open results folder")
+        self.cite = QPushButton("Citation")
+        self.cite.setToolTip("A methods paragraph and the references for this run, ready to paste")
+        self.cite.clicked.connect(self.app.show_citation)
         self.open_tree.clicked.connect(lambda: self.app.open_result("tree"))
         self.open_dir.clicked.connect(lambda: self.app.open_result("folder"))
         h.addWidget(self.open_tree)
+        h.addWidget(self.cite)
         h.addWidget(self.open_dir)
         h.addStretch()
         self.lay.addLayout(h)
@@ -779,5 +783,5 @@ class ResultsPage(Page):
 
     def show_results(self, folder: str | None) -> None:
         self.where.setText(f"Results saved in {folder}" if folder else "Results appear here when a run finishes.")
-        for b in (self.open_tree, self.open_dir, self.resum):
+        for b in (self.open_tree, self.cite, self.open_dir, self.resum):
             b.setEnabled(bool(folder))

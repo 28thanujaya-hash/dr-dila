@@ -306,7 +306,7 @@ def test_about_dialog_opens(win, monkeypatch):
     """The About button must show DILAS's credits, not Python's built-in credits()."""
     w, _ = win
     shown = {}
-    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QPlainTextEdit).toPlainText()))
+    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QTextBrowser).toPlainText()))
     w.about()
     assert "Divergence Inference of Lineages And Species" in shown["text"]
     assert "Copyright © 2026 Dr. Dilakshini Dayananda" in shown["text"]
@@ -394,6 +394,30 @@ def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
     w = M.MainWindow(FakeGpu(), run_async=False)
     w.timer.stop()
     assert not w.tagline.pixmap().isNull() and M.credits.TAGLINE in w.tagline.toolTip()
+
+
+def test_citation_matches_the_run(win, tmp_path, monkeypatch):
+    """The Citation button: BEAGLE only for GPU runs, ModelFinder only when it chose the model."""
+    from drdila import citation
+    w, _ = win
+    s = w.settings
+    s.use_modelfinder, s.stoprule, s.stopval, s.ngen = True, True, 0.01, 1_000_000
+    s.model.dna_model, s.model.rates = "HKY", "invgamma"
+    local = citation.citation_text(s, False, 400_000, 0.0081)
+    assert "HKY+I+G" in local and "ModelFinder" in local and "Kalyaanamoorthy" in local
+    assert "BEAGLE" not in local, local
+    assert "stopped when the average standard deviation of split frequencies fell below 0.01 (final value 0.0081)" in local
+    assert "400,000 generations" in local and "Two independent runs of 4 chains" in local
+    gpu = citation.citation_text(s, True)
+    assert "BEAGLE library (Ayres et al. 2012, 2019)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    s.use_modelfinder = False
+    assert "IQ-TREE" not in citation.citation_text(s, False)
+    shown = {}
+    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("t", d.windowTitle()))
+    w.pages[5].show_results(str(tmp_path))
+    assert w.pages[5].cite.text() == "Citation" and w.pages[5].cite.isEnabled()
+    w.pages[5].cite.click()
+    assert shown["t"] == "Citation"
 
 
 def test_no_other_program_names_in_messages():

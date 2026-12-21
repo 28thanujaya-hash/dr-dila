@@ -58,18 +58,64 @@ THANKS = [
 ]
 
 
+HEADINGS = ("About DILAS", "Citations", "With thanks to", "Copyrights and licences")
+
+
+def _heading(title: str) -> list[str]:
+    return [title.upper(), "─" * len(title), ""]
+
+
 def about_text() -> str:
-    lines = [f"DILAS {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.",
-             "",
-             "Please cite the programs that did your analysis:", ""]
+    """The About window's text (also the installer's credits page), in four headed sections."""
+    lines = _heading("About DILAS") + [f"DILAS {__version__}", TAGLINE, "", f"Created by {CREATOR}.", ""]
+    lines += _heading("Citations") + [
+        "Please cite the programs that did your analysis. After a run, the Citation button on the "
+        "Results screen gives the methods paragraph and references for that run.", ""]
     for what, ref in CITATIONS:
         lines += [f"{what}:", ref, ""]
-    lines += ["Copyrights and licences (DILAS and the programs it includes). All are free software and come with no warranty; see each licence:"]
+    lines += _heading("With thanks to") + [f"• {t}" for t in THANKS] + [""]
+    lines += _heading("Copyrights and licences") + [
+        "DILAS and the programs it includes. All are free software and come with no warranty; see each licence.", ""]
     for name, notice, licence in NOTICES:
         lines += [f"• {name}: {notice} Licence: {licence}."]
-    lines += ["The full licence texts are in the licenses and tools folders where DILAS is installed (NOTICES.txt lists them)."]
-    lines += ["", "With thanks to:"] + [f"• {t}" for t in THANKS]
+    lines += ["", "The full licence texts are in the licenses and tools folders where DILAS is installed (NOTICES.txt lists them)."]
     return "\n".join(lines)
+
+
+def about_html() -> str:
+    """The About window: the same four sections as about_text, with real headings."""
+    import html
+    import re
+    out, para = [], []
+
+    def flush():
+        if para:
+            items = [p for p in para if p.startswith("• ")]
+            if items and len(items) == len(para):
+                out.append("<ul>" + "".join(f"<li>{link(p[2:])}</li>" for p in para) + "</ul>")
+            else:
+                out.append("<p>" + "<br>".join(link(p) for p in para) + "</p>")
+            para.clear()
+
+    def link(t: str) -> str:
+        return re.sub(r"(https://\S+)", r'<a href="\1">\1</a>', html.escape(t, quote=False))
+
+    lines = about_text().split("\n")
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if i + 1 < len(lines) and lines[i + 1].startswith("─"):
+            flush()
+            out.append(f"<h3>{html.escape(next(h for h in HEADINGS if h.upper() == ln))}</h3>")
+            i += 2
+            continue
+        if not ln.strip():
+            flush()
+        else:
+            para.append(ln)
+        i += 1
+    flush()
+    return "<style>h3{margin-top:14px; color:#1f6a8a;} ul{margin-left:-20px;}</style>" + "".join(out)
 
 
 def citations_text() -> str:

@@ -337,6 +337,13 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   folder per run.
 - **Show tree**: opens the summary (consensus) tree in DILAS's tree viewer
   ([section 11](#11-the-tree-viewer)).
+- **Citation**: a methods paragraph and the reference list for this run, ready to paste into a
+  paper, with a **Copy** button. It names only what the run used: BEAGLE only if the run used
+  Connect GPU, and ModelFinder and IQ-TREE only if they chose the model. Check it against
+  your analysis before you use it.
+
+  ![Citation](images/citation.png)
+
 - **Open results folder**: opens the folder in Windows Explorer. It holds the MrBayes output
   files: the consensus tree (`.con.tre`), the sampled trees (`.t`), the parameter files (`.p`),
   the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
@@ -411,8 +418,10 @@ Press **About** at the top right. The same credits are shown during installation
 
 ![About](images/about.png)
 
-It shows who created DILAS, its licence (GNU GPL version 3), the references to cite, and
-thanks to everyone whose work it uses. **Copy citations** copies the references, ready to paste
+It has four headed sections: **About DILAS** (who created it), **Citations** (the references
+to cite), **With thanks to** (everyone whose work it uses) and **Copyrights and licences** (one
+list for DILAS and every program it includes). After a run, the **Citation** button on the
+Results screen gives the references for that run alone. **Copy citations** copies the references, ready to paste
 into a manuscript. **Close** closes it.
 
 **What to cite in a paper.** Cite the programs that did the analysis:
