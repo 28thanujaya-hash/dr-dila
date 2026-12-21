@@ -52,7 +52,7 @@ always come first.
    **Connect GPU** at the top right of DILAS. If Tailscale isn't installed or signed in yet,
    DILAS opens its download page or its sign-in for you. After that it finds the GPU
    computer by itself, and the switch is all anyone touches. The reports key is copied from
-   the GPU computer at the same time, so the laptop's **Send error report** button works too.
+   the GPU computer at the same time, so the laptop's **Report…** button works too.
 
 Tailscale is a separate service with its own terms. Each person or organisation using
 Connect GPU uses their own Tailscale account; check its terms for your use.

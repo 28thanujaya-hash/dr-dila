@@ -131,7 +131,7 @@ already visited are light blue.
 **At the bottom**
 
 - **← Back**: the previous step (shown on steps 2 to 4).
-- **Continue to … →**: the next step (shown on steps 1 to 3).
+- **Next →**: the next step (shown on steps 1 to 3).
 
 **On every step**
 
@@ -151,7 +151,7 @@ sequences or results.
 
 **Sequence file (FASTA or NEXUS, already aligned)**
 
-- **Choose file…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`). DILAS does
+- **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`). DILAS does
   not align sequences; align them first (for example in MEGA, MAFFT or PhyloSuite).
 - After choosing, it shows for example **✓ 12 sequences · 898 sites · aligned**. If something is
   wrong with the file, a red message says what (for example, sequences of different lengths).
@@ -199,7 +199,7 @@ the name. It must be one of the sequences in your file.
   - **Sites**: which columns, in MrBayes's charset style. `1-660` is columns 1 to 660;
     `1-660\3` is every third column starting at 1 (first codon positions).
   - **Model** and **Rates**: the model for that part.
-  - **Add partition** adds a row; **Remove selected** deletes the row you clicked.
+  - **Add** adds a row; **Remove** deletes the row you clicked.
   - **Let each partition evolve at its own overall rate**: usually ticked for codon positions
     or different genes. MrBayes command `prset ratepr=variable`.
 - With partitions, ModelFinder isn't used: choose each partition's model in the table.
@@ -226,10 +226,10 @@ the name. It must be one of the sequences in your file.
   sequences and your oldest calibration, so the ages come out in your calibrations' units
   (usually millions of years). If you know the rate, choose Fixed, Normal, Lognormal,
   Exponential or Gamma and type the numbers in the box beside it, for example `0.2, 0.02`.
-- **Calibrations**: **Add calibration** adds a row. In **Group or tip** type the group name from
+- **Calibrations**: **Add** adds a row. In **Group or tip** type the group name from
   "Keep these sequences together" (it is called `group1`) or a sequence name. In **Age prior**
   type the age in MrBayes's style, for example `uniform(60,90)` (between 60 and 90 million
-  years) or `offsetexponential(55,60)`. **Remove selected** deletes the row you clicked.
+  years) or `offsetexponential(55,60)`. **Remove** deletes the row you clicked.
 
 **Advanced: compare models**
 
@@ -271,7 +271,7 @@ offered.
 
 - **Chain heating**: default 0.1. Lower it (for example to 0.05) if the runs struggle to agree.
 - **Starting tree**: **Random** (default) or **A tree I provide**. With your own tree,
-  **Choose tree…** picks a Newick file (`.nwk`, `.tre`, `.tree`, `.treefile`) with the same
+  **Browse…** picks a Newick file (`.nwk`, `.tre`, `.tree`, `.treefile`) with the same
   sequence names, for example a maximum-likelihood tree from IQ-TREE.
 - **Random changes to the start tree**: how many random changes are made to your start tree
   in each chain, so the chains don't all start identically (default 0).
@@ -288,7 +288,7 @@ offered.
 
 ![Step 4: Review](images/4-review.png)
 
-**Checks.** Problems found in your settings, each with a **Go to setting** button that takes you
+**Checks.** Problems found in your settings, each with a **Fix** button that takes you
 to the setting:
 
 - **Must fix**: MrBayes would reject this. The run can't start until it is fixed.
@@ -301,12 +301,12 @@ The checks catch mistakes. They don't tell you whether the model is the right on
 runs and chains, sampling, computer and seed. **Edit** next to a line takes you to that step.
 
 **Save these settings.** Type a name, for example `COI, 2 runs, strict`, and press
-**Save settings**. Next time, pick it in **Start from saved settings** on step 1.
+**Save**. Next time, pick it in **Start from saved settings** on step 1.
 
-**▸ Commands that will be sent.** Click to open the exact MrBayes commands. **Copy
-commands** copies them, for example for a methods section or a colleague.
+**▸ Commands that will be sent.** Click to open the exact MrBayes commands. **Copy**
+copies them, for example for a methods section or a colleague.
 
-**▶ Start run on this computer** (or **▶ Start run on the GPU computer** when Connect GPU is
+**▶ Start** (it runs on this computer, or on the GPU computer when Connect GPU is
 on). Starts the run. It is greyed out while there is a **Must fix** problem, or, with Connect
 GPU on, while the GPU computer can't be reached. A red message under it says which.
 
@@ -323,9 +323,9 @@ You can close DILAS now. The run carries on, and the app picks it up again when 
 - **The progress bar**, **Step … of …** and **Estimated time left**.
 - **Agreement between runs**: the current average standard deviation of split frequencies, and
   the target. The run stops by itself when it goes below the target.
-- **Cancel run**: stops the run for good, after asking you to confirm. A cancelled run can't be
+- **Cancel**: stops the run for good, after asking you to confirm. A cancelled run can't be
   continued. (Switching a computer off does not cancel a run; it continues later.)
-- **Send error report…**: see [section 12](#12-sending-an-error-report).
+- **Report…**: see [section 12](#12-sending-an-error-report).
 
 When the run finishes, the results are copied to your **DILAS results** folder and step 6 opens.
 
@@ -349,7 +349,7 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   ![Citation](images/citation.png)
 
 - **Burn-in**: the share of early samples to throw away, taken before the runs settled. Default
-  25%. Move the slider, then press **Summarise again with these settings**.
+  25%. Move the slider, then press **Update**.
 - **Tree file format**: **With support values (FigTree format)** (default; opens in FigTree and
   most tree programs) or **Simple Newick**.
 - **Advanced: consensus**
@@ -357,7 +357,7 @@ When the run finishes, the results are copied to your **DILAS results** folder a
     of the trees. **All compatible groups** also adds smaller groups that fit.
   - **List the most probable trees (credible set)**: also lists the individual trees that make
     up most of the probability.
-- **Summarise again with these settings**: re-makes the summary tree and tables on the GPU
+- **Update**: re-makes the summary tree and tables on the GPU
   computer with the new burn-in and options, without re-running MrBayes. It takes a minute.
 
 **Is the run good?** Before using a tree, check that the agreement between runs reached your
@@ -380,33 +380,33 @@ is not a MrBayes result, so it has no support values.*
 - **Text**: the size of names and numbers.
 - **Export…**: save the picture as **PDF**, **SVG** (for editing in Inkscape or Illustrator) or
   **PNG**.
-- **Save as Newick…**: save the tree as it is now (re-rooted, for example) as a Newick file.
+- **Newick…**: save the tree as it is now (re-rooted, for example) as a Newick file.
 
 **Choosing a group (clade).** Click a branch point (grey dot) or a name. The hint at the bottom
 says what you chose. Then:
 
-- **Root here**: re-roots the tree on that branch.
+- **Root**: re-roots the tree on that branch.
 - **Collapse**: folds the group into one triangle. Press again to unfold.
 - **Colour…**: colours the group's branches and names.
-- **Clear colours**: removes all colours.
+- **Clear**: removes all colours.
 - **Ladderize**: tidies the tree so larger groups are on one side. Works without choosing.
 
 **Zoom.** Hold **Ctrl** and turn the mouse wheel. Use the scroll bars or the wheel to move.
 
 ## 12. Sending an error report
 
-If something goes wrong, press **Send error report…** on the Running screen (step 5). If the app
+If something goes wrong, press **Report…** on the Running screen (step 5). If the app
 itself shows an error message, it also tells you to use this button.
 
-![Send error report](images/error-report.png)
+![Error report](images/error-report.png)
 
 - **The large box** shows exactly what will be sent: the error, the last lines of the logs and
   the app version. It **never** contains your sequences.
 - **The small box** is for an optional note: what were you doing when it went wrong?
-- **Send report**: sends it to your own private reports repository. It is greyed out until
+- **Send**: sends it to your own private reports repository. It is greyed out until
   error reports are set up, which happens when Connect GPU first connects to a GPU computer
   that has a reports key. DILAS refuses to send anything to a repository that isn't private.
-- **Copy instead**: copies the report so you can paste it into an email or message.
+- **Copy**: copies the report so you can paste it into an email or message.
 
 The GPU computer also sends its own reports to the same private repository by itself: straight
 away when a run fails, and a batch of logs every 6 hours if there is anything new.
@@ -421,7 +421,7 @@ Press **About** at the top right. The same credits are shown during installation
 It has four headed sections: **About DILAS** (who created it), **Citations** (the references
 to cite), **With thanks to** (everyone whose work it uses) and **Copyrights and licences** (one
 list for DILAS and every program it includes). After a run, the **Citation** button on the
-Results screen gives the references for that run alone. **Copy citations** copies the references, ready to paste
+Results screen gives the references for that run alone. **Copy** copies the references, ready to paste
 into a manuscript. **Close** closes it.
 
 **What to cite in a paper.** References follow APA 7th edition style:
@@ -441,14 +441,14 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | The banner says Tailscale isn't installed or is signed out on this computer | Turn **Connect GPU** off and on again. DILAS opens Tailscale's download page or sign-in. |
 | Connect GPU stopped working after months without use | Tailscale signs computers out after a while (180 days by default). Open Tailscale on each computer and sign in again. |
 | The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
-| **Start run** is greyed out | Read the red message under it. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
+| **Start** is greyed out | Read the red message under it. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
 | The file check says the sequences are not aligned | All sequences must have the same length. Align them first, then choose the file again. |
 | A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
 | The computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is on again (on this computer, when you open DILAS). |
 | The runs never reach the agreement target | Run longer (Custom length), or lower **Chain heating** (Advanced, step 3), or check the model. Large datasets can need tens of millions of steps. |
-| The run stopped with an error | Press **Send error report…**, add a note, and send it. Or **Copy instead** and email it. |
-| The app shows "Something went wrong" | Press **Send error report…** on the Running screen to share the details. |
+| The run stopped with an error | Press **Report…**, add a note, and send it. Or **Copy** and email it. |
+| The app shows "Something went wrong" | Press **Report…** on the Running screen to share the details. |
 
 ## 15. Words used in this manual
 

@@ -134,7 +134,7 @@ class MainWindow(QMainWindow):
         for p in self.pages:
             self.stack.addWidget(p)
         nav = QHBoxLayout()
-        self.back, self.next = QPushButton("← Back"), QPushButton("Continue →")
+        self.back, self.next = QPushButton("← Back"), QPushButton("Next →")
         self.next.setProperty("role", "primary")
         self.back.clicked.connect(lambda: self.show_step(self.stack.currentIndex() - 1))
         self.next.clicked.connect(lambda: self.show_step(self.stack.currentIndex() + 1))
@@ -229,7 +229,8 @@ class MainWindow(QMainWindow):
         t.setHtml(credits.about_html())
         v.addWidget(t)
         h = QHBoxLayout()
-        cp = QPushButton("Copy citations")
+        cp = QPushButton("Copy")
+        cp.setToolTip("Copy all the references")
         cp.clicked.connect(lambda: (copy_rich(credits.citations_text(), credits.citations_html()), cp.setText("Copied")))
         close = QPushButton("Close")
         close.clicked.connect(d.accept)
@@ -257,7 +258,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(i)
         self.back.setVisible(0 < i < 4)
         self.next.setVisible(i < 3)
-        self.next.setText(f"Continue to {STEPS[i + 1]} →" if i < 3 else "")
+        self.next.setText("Next →" if i < 3 else "")
         self.refresh()
 
     def go_to(self, step: int, field: str) -> None:
@@ -588,7 +589,7 @@ class MainWindow(QMainWindow):
     def error_report(self) -> None:
         text = self.report_text()
         d = QDialog(self)
-        d.setWindowTitle("Send error report")
+        d.setWindowTitle("Error report")
         v = QVBoxLayout(d)
         v.addWidget(label("This is exactly what will be sent: the error, the last lines of the logs and the app "
                           "version. It never contains your sequences. Add a note below if you like.", "help"))
@@ -601,9 +602,11 @@ class MainWindow(QMainWindow):
         status = label("", "help")
         v.addWidget(status)
         h = QHBoxLayout()
-        send = QPushButton("Send report")
+        send = QPushButton("Send")
+        send.setToolTip("Send the report to your private reports repository")
         send.setProperty("role", "primary")
-        copy = QPushButton("Copy instead")
+        copy = QPushButton("Copy")
+        copy.setToolTip("Copy the report instead, to paste into an email or message")
         copy.clicked.connect(lambda: (QApplication.clipboard().setText(text), copy.setText("Copied")))
         cfg = reports.ReportConfig.load()
         if not cfg.ready:
@@ -643,7 +646,7 @@ def _log_errors() -> None:
         text = "".join(traceback.format_exception(kind, value, tb))
         with open(HOME / "app.log", "a") as f:
             f.write(text + "\n")
-        QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
+        QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}\n\nUse Report on the Running screen to share the details.")
     sys.excepthook = hook
 
 

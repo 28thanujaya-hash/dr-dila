@@ -83,8 +83,9 @@ class TreeViewer(QMainWindow):
         self.font_size.valueChanged.connect(self.draw)
         bar.addWidget(self.font_size)
         bar.addSeparator()
-        for text, fn in (("Export…", self.export), ("Save as Newick…", self.save_newick)):
+        for text, fn in (("Export…", self.export), ("Newick…", self.save_newick)):
             b = QPushButton(text)
+            b.setToolTip("Export as a picture (PNG, PDF or SVG)" if fn == self.export else "Save the tree as it is now as a Newick file")
             b.clicked.connect(fn)
             bar.addWidget(b)
 
@@ -97,11 +98,13 @@ class TreeViewer(QMainWindow):
         h = QHBoxLayout()
         self.hint = QLabel("Click a branch point or a name to choose a clade.")
         h.addWidget(self.hint, 1)
-        self.btn_reroot = QPushButton("Root here")
+        self.btn_reroot = QPushButton("Root")
         self.btn_collapse = QPushButton("Collapse")
         self.btn_colour = QPushButton("Colour…")
-        self.btn_clear = QPushButton("Clear colours")
+        self.btn_clear = QPushButton("Clear")
         self.btn_ladder = QPushButton("Ladderize")
+        self.btn_reroot.setToolTip("Root the tree here")
+        self.btn_clear.setToolTip("Clear all colours")
         self.btn_reroot.clicked.connect(self.reroot_selected)
         self.btn_collapse.clicked.connect(self.toggle_collapse)
         self.btn_colour.clicked.connect(self.colour_selected)

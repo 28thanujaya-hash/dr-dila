@@ -27,7 +27,7 @@ that take days on a laptop finish much faster.
 - **Error reports are kept privately:** this repository holds code only. Error reports,
   logs and anything else collected from the people using DILAS go to a separate
   **private** repository of your own, as GitHub issues. Its name and key are entered when the GPU computer is set up and are kept only on your computers, never in this repository. The laptop sends a report
-  when its user presses *Send error report* (after a preview). The GPU computer sends by
+  when its user presses *Report…* (after a preview). The GPU computer sends by
   itself, because nobody watches it: a failed run at once, and other warnings every 6
   hours. Sequences are never sent, and DILAS refuses to send to a repository that
   isn't private.
@@ -101,7 +101,7 @@ Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues).
 
 If you publish results, cite those programs. The full references are in
 [CREDITS.md](CREDITS.md), in [CITATION.cff](CITATION.cff), and in the app under **About**
-(with a *Copy citations* button).
+(with a *Copy* button).
 
 ## Licence
 

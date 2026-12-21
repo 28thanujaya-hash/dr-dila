@@ -345,7 +345,7 @@ def test_runs_on_this_computer_by_default(here):
     gpu.up = False  # the GPU computer doesn't matter while the switch is off
     w.poll()
     assert not w.gpu_switch.isChecked() and not w.banner.isVisibleTo(w)
-    assert "this computer" in w.conn.text() and "this computer" in w.pages[3].start.text()
+    assert "this computer" in w.conn.text() and "this computer" in w.pages[3].start.toolTip()
     assert "processor" in w.pages[2].runs_on.text() and not w.pages[2].gpu_note.isVisibleTo(w)
     assert "beagle" not in w.commands().lower()
     w.start_run()
@@ -356,7 +356,7 @@ def test_runs_on_this_computer_by_default(here):
 def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
     w, gpu, local = here
     w.gpu_switch.setChecked(True)
-    assert w.use_gpu and "GPU computer" in w.pages[3].start.text()
+    assert w.use_gpu and "GPU computer" in w.pages[3].start.toolTip()
     assert "usebeagle=yes beagledevice=gpu" in w.commands()
     w.start_run()
     assert gpu.submitted and not local.submitted and w.job_on_gpu is True
