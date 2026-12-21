@@ -128,7 +128,7 @@ def test_unreachable_blocks_start(win):
     gpu.up = False
     w.poll()
     assert w.banner.isVisibleTo(w) and not w.pages[3].start.isEnabled()
-    assert "cannot be reached" in w.pages[3].start_msg.text()
+    assert "can't be reached" in w.pages[3].start_msg.text()
 
 
 def test_start_run_and_status(win):
@@ -146,7 +146,7 @@ def test_morphology_inline_error(win):
     w, _ = win
     d = w.pages[0].dtype
     d.setCurrentIndex(d.findData("standard"))
-    assert "can't use the GPU" in w.pages[0].msgs["data_type"].text()
+    assert "morphology" in w.pages[0].msgs["data_type"].text().lower()
 
 
 def test_bad_file_message(win, tmp_path):
@@ -154,5 +154,300 @@ def test_bad_file_message(win, tmp_path):
     f = tmp_path / "bad.fasta"
     f.write_text(">a\nAC\n>b\nACG\n>c\nAC\n>d\nAC\n")
     w.set_alignment(str(f))
-    assert "isn't aligned" in w.pages[0].info.text() and w.alignment is None
-    assert any(i.field == "alignment" for i in w.issues())
+    assert w.alignment is None and w.pages[0].info.text() == ""  # shown once, not twice
+    issue = [i for i in w.issues() if i.field == "alignment"]
+    assert len(issue) == 1 and "isn't aligned" in issue[0].message
+    assert "isn't aligned" in w.pages[0].msgs["alignment"].text()
+
+
+def test_report_text_has_no_sequences(win, tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "HOME", tmp_path)
+    (tmp_path / "app.log").write_text("Traceback: boom\nHomo ACGTACGTACGTACGTACGTACGTACGTACGTACGT\n")
+    t = win[0].report_text()
+    assert "boom" in t and "ACGTACGTACGT" not in t and "DILAS" in t
+
+
+# ---- faults found in the 20 December laptop dry run ----
+
+def test_start_tree_dropped_when_back_to_random(win, tmp_path):
+    w, gpu = win
+    t = tmp_path / "t.nwk"
+    t.write_text("((Homo_sapiens,Pan),(Gorilla,Mouse));")
+    sc = w.pages[2].start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    assert "starttree=current" in w.commands() and not [i for i in w.issues() if i.field == "start_tree"]
+    sc.setCurrentIndex(sc.findData("random"))
+    w.refresh()
+    assert "starttree=current" not in w.commands() and "begin trees" not in w.commands()
+    assert w.tree_for_run() is None
+
+
+def test_start_tree_for_other_sequences_is_refused(win, tmp_path):
+    w, _ = win
+    t = tmp_path / "t.nwk"
+    t.write_text("((a,b),(c,d));")
+    sc = w.pages[2].start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    msg = [i.message for i in w.issues() if i.field == "start_tree"]
+    assert msg and "aren't in the sequence file" in msg[0]
+    t.write_text("((Homo_sapiens,Pan),Gorilla);")
+    w.set_start_tree(str(t))
+    assert "missing 1" in [i.message for i in w.issues() if i.field == "start_tree"][0]
+
+
+def test_calibration_must_name_a_sequence_or_group(win):
+    from drdila.settings import Calibration
+    w, _ = win
+    w.settings.clock = True
+    w.settings.calibrations = [Calibration("root", "uniform(60,90)")]
+    assert any(i.field == "calibrations" and i.level == "error" for i in w.issues())
+    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
+    assert not any(i.field == "calibrations" and i.level == "error" for i in w.issues())
+
+
+def test_no_cancel_or_results_buttons_without_a_run(win):
+    w, _ = win
+    assert not w.pages[4].cancel.isEnabled()
+    assert not w.pages[5].open_tree.isEnabled() and not w.pages[5].resum.isEnabled()
+
+
+def test_stepping_stone_summary_has_no_early_stop(win):
+    w, _ = win
+    w.settings.stepping_stone = True
+    run = dict((k, v) for k, v, _ in w.summary())["Run length"]
+    assert "stop early" not in run and "full length" in run
+
+
+def test_banner_names_laptop_cause(win):
+    w, _ = win
+    w.set_reachable(False, "Tailscale isn't installed on this laptop.")
+    assert "Tailscale" in w.banner.text()
+    w.set_reachable(False)
+    assert w.banner.text() == M.UNREACHABLE
+
+
+# ---- faults found in the repeat dry run ----
+
+def test_typed_names_and_sites_are_checked(win):
+    from drdila.settings import Constraint
+    w, _ = win
+    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pann"])]
+    assert any(i.field == "constraints" and "Pann" in i.message for i in w.issues())
+    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pan"])]
+    w.settings.delete_taxa = ["Pan"]
+    assert any(i.field == "constraints" and "left out" in i.message for i in w.issues())
+    w.settings.delete_taxa = ["Gorila"]
+    assert any(i.field == "delete_taxa" for i in w.issues())
+    w.settings.delete_taxa = []
+    w.settings.exclude_sites = "1-3\\2 11"
+    assert any(i.field == "exclude_sites" and "past the end" in i.message for i in w.issues())
+    w.settings.exclude_sites = "1-3\\2 9"
+    assert not any(i.field == "exclude_sites" for i in w.issues())
+
+
+def test_unresolved_start_tree_is_refused(win, tmp_path):
+    w, _ = win
+    t = tmp_path / "t.nwk"
+    t.write_text("(Homo_sapiens,Pan,Gorilla,Mouse);")
+    sc = w.pages[2].start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    assert any("fully resolved" in i.message for i in w.issues())
+
+
+def test_second_run_shows_its_own_results(win, tmp_path):
+    w, gpu = win
+    w.results_dir = str(tmp_path / "first-run")
+    w.pages[5].show_results(w.results_dir)
+    w.reachable = True
+    w.start_run()
+    assert w.results_dir is None and not w.pages[5].open_tree.isEnabled()
+
+
+def test_clock_rate_is_automatic_and_can_be_changed(win):
+    from drdila.settings import Calibration
+    w, _ = win
+    m = w.pages[1]
+    w.settings.clock = True
+    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
+    w._loading = True  # as when settings are opened: no refresh half way through
+    m.load(w.settings)
+    w._loading = False
+    w.refresh()
+    note = [i for i in w.issues() if i.field == "clock_rate_prior"]
+    assert note and note[0].level == "note" and "automatically" in note[0].message
+    assert "clockratepr=lognormal(" in w.commands()
+    assert "rate lognormal(" in dict((k, v) for k, v, _ in w.summary())["Dated tree"]
+    rate_type = m.focus["clock_rate_prior"].findChildren(QtWidgets.QComboBox)[0]
+    assert rate_type.currentData() == "auto" and not m.rate_vals.isEnabled()
+    rate_type.setCurrentIndex(rate_type.findData("normal"))
+    assert m.rate_vals.isEnabled() and m.rate_vals.text() == "0.01, 0.005"
+    w.refresh()
+    assert w.settings.clock_rate_prior == "normal(0.01,0.005)"
+    m.rate_vals.setText("0.2, 0.02")
+    w.refresh()
+    assert w.settings.clock_rate_prior == "normal(0.2,0.02)" and "clockratepr=normal(0.2,0.02);" in w.commands()
+    rate_type.setCurrentIndex(rate_type.findData("auto"))
+    w.refresh()
+    assert w.settings.clock_rate_prior == "auto" and not m.rate_vals.isEnabled()
+
+
+def test_about_credits_everyone():
+    from drdila import credits
+    t = credits.about_text()
+    for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
+        assert who in t
+    assert credits.citations_text().count("https://doi.org/") == 5
+    assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
+    assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
+    assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()
+    assert "(if" not in credits.about_text()
+
+
+def test_about_dialog_opens(win, monkeypatch):
+    """The About button must show DILAS's credits, not Python's built-in credits()."""
+    w, _ = win
+    shown = {}
+    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QTextBrowser).toPlainText()))
+    w.about()
+    assert "Divergence Inference of Lineages And Species" in shown["text"]
+    assert "Copyright © 2026 Dr. Dilakshini Dayananda" in shown["text"]
+    for notice in ("Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist", "Copyright (c) 2021 Phylogenetic Likelihood Working Group",
+                   "Copyright (C) 2006 by BUI Quang Minh", "Riverbank Computing Limited", "The Qt Company Ltd", "Python Software Foundation"):
+        assert notice in shown["text"]
+    assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
+
+
+# ---- runs on this computer by default; Connect GPU switch ----
+
+class FakeLocal(FakeGpu):
+    pass
+
+
+@pytest.fixture
+def here(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "HOME", tmp_path / "home")
+    monkeypatch.setattr(M, "PRESETS", tmp_path / "home" / "presets")
+    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    gpu, local = FakeGpu(), FakeLocal()
+    w = M.MainWindow(gpu, run_async=False, local=local, use_gpu=False)
+    w.timer.stop()
+    f = tmp_path / "aln.fasta"
+    f.write_text(FASTA)
+    w.set_alignment(str(f))
+    return w, gpu, local
+
+
+def test_runs_on_this_computer_by_default(here):
+    w, gpu, local = here
+    gpu.up = False  # the GPU computer doesn't matter while the switch is off
+    w.poll()
+    assert not w.gpu_switch.isChecked() and not w.banner.isVisibleTo(w)
+    assert w.gpu_switch.state == "off" and w.gpu_switch.text() == "Connect GPU" and "this computer" in w.pages[3].start.toolTip()
+    assert not w.pages[2].runs_on_box.isVisibleTo(w) and not w.pages[2].gpu_note.isVisibleTo(w)
+    assert "beagle" not in w.commands().lower()
+    w.start_run()
+    assert local.submitted and not gpu.submitted and w.job_on_gpu is False
+    assert local.submitted[0][1].use_gpu is False
+
+
+def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
+    w, gpu, local = here
+    w.gpu_switch.setChecked(True)
+    assert w.use_gpu and "GPU computer" in w.pages[3].start.toolTip()
+    assert "usebeagle=yes beagledevice=gpu" in w.commands()
+    w.start_run()
+    assert gpu.submitted and not local.submitted and w.job_on_gpu is True
+    # Turning it off later doesn't move the running job: its progress still comes from the GPU computer.
+    w.gpu_switch.setChecked(False)
+    assert w.job_computer() is gpu and w.gpu is local
+
+
+def test_connect_gpu_when_unreachable_shows_banner(here):
+    w, gpu, _ = here
+    gpu.up = False
+    w.gpu_switch.setChecked(True)
+    w.poll()
+    assert w.banner.isVisibleTo(w) and w.gpu_switch.text() == "GPU offline" and not w.pages[3].start.isEnabled()
+
+
+def test_branding_icon_and_name(qapp):
+    """DILAS's own icon and name on every window (person's request, 21 December)."""
+    assert (M.ICON / "drdila.ico").stat().st_size > 1000 and (M.ICON / "drdila.png").exists()
+    M.brand(qapp)
+    assert not qapp.windowIcon().isNull() and qapp.applicationName() == "DILAS"
+
+
+def test_tagline_on_every_screen_but_not_the_brand(win):
+    """The tagline shows in the header above every screen, apart from the name (person, 21 December)."""
+    w, _ = win
+    assert M.credits.TAGLINE in (w.tagline.text() or w.tagline.toolTip())
+    assert M.credits.TAGLINE not in w.windowTitle()
+
+
+def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
+    """Once the artwork's header image (icon + DILAS + tagline) is in assets, the top bar shows it."""
+    import shutil
+    shutil.copy(M.ICON / "drdila.png", tmp_path / "drdila.png")
+    shutil.copy(M.ICON / "drdila.png", tmp_path / "header.png")
+    monkeypatch.setattr(M, "ICON", tmp_path)
+    monkeypatch.setattr(M, "HOME", tmp_path / "home")
+    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    w = M.MainWindow(FakeGpu(), run_async=False)
+    w.timer.stop()
+    assert not w.tagline.pixmap().isNull() and M.credits.TAGLINE in w.tagline.toolTip()
+
+
+def test_citation_matches_the_run(win, tmp_path, monkeypatch):
+    """The Citation button: BEAGLE only for GPU runs, ModelFinder only when it chose the model."""
+    from drdila import citation
+    w, _ = win
+    s = w.settings
+    s.use_modelfinder, s.stoprule, s.stopval, s.ngen = True, True, 0.01, 1_000_000
+    s.model.dna_model, s.model.rates = "HKY", "invgamma"
+    local = citation.citation_text(s, False, 400_000, 0.0081)
+    assert "HKY+I+G" in local and "ModelFinder" in local and "Kalyaanamoorthy" in local
+    assert "BEAGLE" not in local, local
+    assert "stopped when the average standard deviation of split frequencies fell below 0.01 (final value 0.0081)" in local
+    assert "400,000 generations" in local and "Two independent runs of 4 chains" in local
+    gpu = citation.citation_text(s, True)
+    assert "BEAGLE library (Ayres et al., 2012, 2019)" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    s.use_modelfinder = False
+    assert "IQ-TREE" not in citation.citation_text(s, False)
+    shown = {}
+    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("t", d.windowTitle()))
+    w.pages[5].show_results(str(tmp_path))
+    assert w.pages[5].cite.text() == "Citation" and w.pages[5].cite.isEnabled()
+    w.pages[5].cite.click()
+    assert shown["t"] == "Citation"
+
+
+def test_no_other_program_names_in_messages():
+    """Error and status messages carry only DILAS's name; credits stay on the About screen."""
+    from drdila.server.runner import mrbayes_reason
+    assert mrbayes_reason(["ERROR: x"], 1).startswith("The analysis stopped")
+    assert mrbayes_reason(["no clue"], 1).startswith("The analysis stopped")
+
+
+def test_update_check(win, monkeypatch):
+    """Update: says up to date, or offers the newer build (from the release's latest.json)."""
+    from drdila import updates
+    w, _ = win
+    assert updates.newer({"commit": "b"}, "a") and not updates.newer({"commit": "a"}, "a")
+    assert not updates.newer({"commit": "b"}, None)  # run from source: never offered
+    monkeypatch.setattr(updates, "fetch_latest", lambda timeout=10: {"version": "0.2.0", "commit": "new"})
+    monkeypatch.setattr(updates, "current_commit", lambda: "new")
+    said = []
+    monkeypatch.setattr(M.QMessageBox, "information", lambda *a: said.append(a[2]))
+    w.check_updates(quiet=False)
+    assert said == ["DILAS is up to date."]
+    monkeypatch.setattr(updates, "current_commit", lambda: "old")
+    asked = []
+    monkeypatch.setattr(M.QMessageBox, "question", lambda *a: asked.append(a[2]) or M.QMessageBox.No)
+    w.check_updates(quiet=True)
+    assert asked and "0.2.0" in asked[0] and "this computer" in asked[0]
+    w.job_status, w.job_on_gpu = {"state": "running"}, False  # never replace the app under a local run
+    w.do_update(True, False)
+    assert "A run is going on this computer" in said[-1]

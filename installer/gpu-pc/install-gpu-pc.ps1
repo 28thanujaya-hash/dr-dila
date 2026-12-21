@@ -1,0 +1,123 @@
+# DILAS: set up this Windows PC as the GPU computer.
+# Started by Install-GPU-Computer.cmd (as administrator). Safe to run again.
+#
+# What it does:
+#   1. Checks the NVIDIA GPU and driver.
+#   2. Turns on WSL2 and installs Ubuntu 24.04 (a restart may be needed once).
+#   3. Inside Ubuntu: CUDA toolkit, BEAGLE, MrBayes 3.2.10, IQ-TREE, the DILAS
+#      service and Tailscale (setup-gpu-pc.sh).
+#   4. Starts everything at boot, hidden: no windows, nothing to click.
+#   5. Starts a tiny hidden idle helper at logon, so DILAS uses the GPU fully
+#      only when nobody is using the PC, and half while someone is.
+$ErrorActionPreference = 'Stop'
+$Distro = 'Ubuntu-24.04'
+$Here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Data = Join-Path $env:ProgramData 'Dilas'
+New-Item -ItemType Directory -Force -Path $Data | Out-Null
+Start-Transcript -Path (Join-Path $Data 'install.log') -Append | Out-Null
+
+function Say($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
+function Stop-With($t) { Write-Host ""; Write-Host $t -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
+
+$Host.UI.RawUI.WindowTitle = "DILAS - GPU computer setup"
+Write-Host "DILAS - GPU computer setup" -ForegroundColor Green
+Write-Host "This takes 30-60 minutes, mostly downloading and building. Keep the PC on and plugged in."
+
+# ---- 1. GPU ----
+Say "1/6 Checking the NVIDIA GPU"
+$smi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
+if (-not $smi) { Stop-With "No NVIDIA driver found. Install the latest Game Ready or Studio driver from https://www.nvidia.com/Download/index.aspx, restart, then run this again." }
+& nvidia-smi.exe --query-gpu=name,driver_version,memory.total --format=csv,noheader
+
+# ---- 2. WSL and Ubuntu ----
+Say "2/6 WSL2 and Ubuntu 24.04"
+$wslOk = $true
+try { wsl.exe --status | Out-Null; if ($LASTEXITCODE -ne 0) { $wslOk = $false } } catch { $wslOk = $false }
+if (-not $wslOk) {
+    wsl.exe --install --no-distribution
+    # Continue automatically after the restart.
+    $cmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$($MyInvocation.MyCommand.Path)`""
+    New-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DilasSetup' -Value $cmd -Force | Out-Null
+    Write-Host "WSL was turned on. Windows must restart once; setup continues by itself after you log in again." -ForegroundColor Yellow
+    Read-Host "Press Enter to restart now"
+    Restart-Computer -Force
+    exit 0
+}
+wsl.exe --update | Out-Null
+$have = (wsl.exe -l -q) -replace "`0", '' | Where-Object { $_.Trim() -eq $Distro }
+if (-not $have) {
+    wsl.exe --install -d $Distro --no-launch
+    # Register it with root as the first user (no username/password questions).
+    $launcher = Get-Command ubuntu2404.exe -ErrorAction SilentlyContinue
+    if ($launcher) { & $launcher.Source install --root } else { wsl.exe -d $Distro -u root -- true }
+}
+wsl.exe -d $Distro -u root -- true
+if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Open 'Ubuntu 24.04' from the Start menu once, then run this again." }
+
+# ---- questions, asked once ----
+Say "3/6 A few questions (press Enter to skip any)"
+Write-Host "Error reports: DILAS sends problems from this PC to a PRIVATE GitHub repository by itself,"
+Write-Host "because nobody watches this PC. It never sends sequences."
+$reportsRepo = Read-Host "  Your PRIVATE reports repository, as owner/name (Enter to skip)"
+$reportsToken = ''
+if ($reportsRepo) { $reportsToken = Read-Host "  Reports key (a GitHub token that can only file issues there)" }
+Write-Host ""
+Write-Host "Tailscale links this PC to the laptop. Without a key, a sign-in link is shown in a moment;"
+Write-Host "sign in with your Tailscale account (the laptop signs in to the same one)."
+$tsKey = Read-Host "  Tailscale auth key (optional)"
+$awake = Read-Host "Keep this PC from sleeping while plugged in? Runs take days. [Y/n]"
+
+# ---- 3. Linux side ----
+Say "4/6 Installing the DILAS analysis engine with GPU support (the long part)"
+$script = (wsl.exe -d $Distro -u root -- wslpath -a ($Here -replace '\\', '/')).Trim() + '/setup-gpu-pc.sh'
+$env:WSLENV = 'TS_AUTHKEY/u:REPORTS_REPO/u:REPORTS_TOKEN/u'
+$env:TS_AUTHKEY = $tsKey; $env:REPORTS_REPO = $reportsRepo; $env:REPORTS_TOKEN = $reportsToken
+wsl.exe -d $Distro -u root -- bash "$script"
+if ($LASTEXITCODE -ne 0) { Stop-With "The Ubuntu part failed. The log is in Ubuntu at /var/log/drdila-setup.log and here: $Data\install.log" }
+# Restart WSL so systemd starts the service and Tailscale; then sign in to Tailscale if needed.
+wsl.exe --shutdown
+Start-Sleep -Seconds 3
+wsl.exe -d $Distro -u root -- bash "$script"
+$env:TS_AUTHKEY = ''; $env:REPORTS_TOKEN = ''
+
+# ---- 4. Start at boot, hidden ----
+Say "5/6 Starting DILAS at boot, in the background"
+Copy-Item (Join-Path $Here 'idle-helper.ps1') (Join-Path $Data 'idle-helper.ps1') -Force
+$keep = Join-Path $Data 'keep-wsl-running.vbs'
+"CreateObject(""WScript.Shell"").Run ""wsl.exe -d $Distro --exec sleep infinity"", 0, False" | Set-Content -Encoding ASCII $keep
+$idle = Join-Path $Data 'idle-helper.vbs'
+"CreateObject(""WScript.Shell"").Run ""powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """"$Data\idle-helper.ps1"""""", 0, False" | Set-Content -Encoding ASCII $idle
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
+$me = "$env:USERDOMAIN\$env:USERNAME"
+# WSL belongs to this Windows user; S4U runs it at boot even before anyone logs in, without storing a password.
+$boot = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Highest
+Register-ScheduledTask -TaskName 'DILAS GPU service' -Force -Principal $boot -Settings $settings `
+    -Trigger @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn -User $me)) `
+    -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$keep`"") | Out-Null
+# The idle helper must run in the logged-in desktop session of whoever uses the PC.
+$users = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+Register-ScheduledTask -TaskName 'DILAS idle helper' -Force -Principal $users -Settings $settings `
+    -Trigger (New-ScheduledTaskTrigger -AtLogOn) `
+    -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$idle`"") | Out-Null
+Start-ScheduledTask -TaskName 'DILAS GPU service'
+Start-ScheduledTask -TaskName 'DILAS idle helper'
+
+if ($awake -notmatch '^[nN]') {
+    powercfg /change standby-timeout-ac 0
+    powercfg /change hibernate-timeout-ac 0
+    Write-Host "Sleep is off while plugged in (the screen can still turn off)."
+}
+
+# ---- 5. Check ----
+Say "6/6 Checking"
+Start-Sleep -Seconds 10
+wsl.exe -d $Distro -u root -- systemctl is-active drdila-server tailscaled
+wsl.exe -d $Distro -u root -- tailscale status
+
+Write-Host ""
+Write-Host "Done. This PC is the DILAS GPU computer, called 'gpu-pc'." -ForegroundColor Green
+Write-Host "It starts by itself whenever the PC is switched on. Nothing needs to be opened."
+Write-Host "Next: install DILAS on the laptop, sign in to Tailscale there with the same account, and turn on Connect GPU."
+Write-Host "Log of this setup: $Data\install.log"
+Stop-Transcript | Out-Null
+Read-Host "Press Enter to close"

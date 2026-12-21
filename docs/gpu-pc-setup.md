@@ -1,12 +1,13 @@
-# Setting up the home GPU computer for Dr. Dila
+# Setting up the GPU computer for DILAS
 
-This guide turns the home PC (NVIDIA RTX 3060, 12 GB) into the machine that runs every
-Dr. Dila analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
+This guide turns a PC with an NVIDIA graphics card into the machine that runs every
+DILAS analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
 MrBayes 3.2.10 built with BEAGLE. Then it checks that MrBayes can see the GPU and measures
 the speed-up.
 
-Someone at the PC has to run these steps, because the PC isn't connected to Claude.
-Set aside about an hour. Copy each block into a terminal one at a time.
+**The easy way is the installer** (see [installing.md](installing.md)): it does steps 0–8
+by itself. This page is the manual way, for reference and for fixing problems.
+The speed test (step 6) is still done by hand.
 
 ## Versions used
 
@@ -14,7 +15,7 @@ Set aside about an hour. Copy each block into a terminal one at a time.
 | --- | --- | --- |
 | MrBayes | 3.2.10 (tag `v3.2.10`, 23 Nov 2026) | Latest release. Fixes BEAGLE bugs that 3.2.7 still has (see `third_party/mrbayes/NEWS`) |
 | BEAGLE | 4.0.1 (tag `v4.0.1`) | The release MrBayes 3.2.10's `INSTALL` says it is built against. Newer 4.x tags exist; try one only after 4.0.1 works |
-| CUDA toolkit | Current release from NVIDIA | Any recent toolkit supports the RTX 3060 (Ampere) |
+| CUDA toolkit | Current release from NVIDIA | Any recent toolkit supports current NVIDIA cards |
 | OS | Ubuntu 24.04, either installed directly or inside WSL2 on Windows | MrBayes and BEAGLE build most easily on Linux |
 
 ## Step 0. Pick Linux or WSL2
@@ -32,7 +33,7 @@ Check the GPU is visible from Ubuntu:
 nvidia-smi
 ```
 
-It should list "NVIDIA GeForce RTX 3060". If it doesn't, stop here and fix the driver.
+It should list your NVIDIA card. If it doesn't, stop here and fix the driver.
 
 ## Step 1. Build tools
 
@@ -91,7 +92,7 @@ make -j"$(nproc)"
 sudo make install
 ```
 
-MPI is left out, because Dr. Dila runs all chains in one process on the GPU.
+MPI is left out, because DILAS runs all chains in one process on the GPU.
 
 ## Step 5. Check that MrBayes sees the GPU
 
@@ -106,7 +107,7 @@ showbeagle
 quit
 ```
 
-`showbeagle` should list a resource whose name mentions the RTX 3060 and CUDA.
+`showbeagle` should list a resource whose name mentions your NVIDIA card and CUDA.
 
 ## Step 6. Speed test, CPU vs GPU
 
@@ -144,7 +145,7 @@ grep -i "beagle\|resource" gpu.log | head
 Send back the two `real` times and the `grep` lines. That tells us how big the speed-up is
 before we build the app around it.
 
-## Step 7. Install the Dr. Dila run service
+## Step 7. Install the DILAS run service
 
 The run service waits for jobs from the laptop, runs them on the GPU, and continues an
 interrupted run from its checkpoint after a power cut.
@@ -159,7 +160,7 @@ iqtree2 --version
 If `iqtree2` isn't found after that, download IQ-TREE 2 for Linux from
 https://github.com/iqtree/iqtree2/releases and put `iqtree2` in `/usr/local/bin`.
 
-Install Dr. Dila's Python code and try the service once:
+Install DILAS's Python code and try the service once:
 
 ```bash
 cd ~/dr-dila
@@ -203,8 +204,8 @@ After a restart, `systemctl status drdila-server@YOURNAME` inside Ubuntu should 
 
 ## Step 8. Connect the laptop with Tailscale
 
-Tailscale gives the GPU computer a private address that the laptop can reach from home
-or the office. With Tailscale SSH there are no passwords or keys to manage.
+Tailscale gives the GPU computer a private address that the laptop can reach from
+anywhere. With Tailscale SSH there are no passwords or keys to manage.
 
 **On the GPU computer, inside Ubuntu:**
 
@@ -227,14 +228,36 @@ laptop. Tailscale starts at boot on its own once systemd is on (step 7).
    ```
 
    The first time, accept the host key. It should finish with no error.
-3. Dr. Dila keeps the address in `~/.drdila/config.json`:
+3. DILAS keeps the address in `~/.drdila/config.json`:
 
    ```json
    {"host": "gpu-pc", "user": "YOURNAME", "jobs_dir": "drdila-jobs"}
    ```
 
-If the GPU computer is off, Dr. Dila shows "The GPU computer cannot be reached. Please ask
-someone at home to switch it on."
+In DILAS, turn on **Connect GPU** at the top right. If the GPU computer is off, DILAS
+says "The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU
+to run on this computer."
+
+### Tailscale SSH: allow the laptop without a browser check
+
+In the Tailscale admin console (https://login.tailscale.com/admin/acls), the default
+policy's `ssh` rule uses `"action": "check"`, which asks for a browser sign-in every few
+hours. DILAS connects in the background, so change it to `"accept"` and include the
+`drdila` user:
+
+```json
+"ssh": [
+  {"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self"],
+   "users": ["autogroup:nonroot", "root"]}
+]
+```
+
+## Updates
+
+Setup installs an updater, `/opt/drdila/update.sh`, which fetches the newest DILAS, reinstalls
+it and restarts the service. When DILAS on the laptop finds a newer version at start and you agree, it runs this too
+(with Connect GPU on); the service user may run that one script with `sudo` and nothing else. It refuses while a run
+is going. To run it by hand inside Ubuntu: `sudo /opt/drdila/update.sh`.
 
 ## If something fails
 

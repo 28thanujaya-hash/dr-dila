@@ -1,4 +1,4 @@
-"""The six Dr. Dila screens: Data, Model, Run settings, Review, Running, Results.
+"""The six DILAS screens: Data, Model, Run settings, Review, Running, Results.
 
 Each setting shows the MrBayes or BEAGLE command it controls, in small blue
 text, as in the mockup (mockup/index.html).
@@ -75,8 +75,10 @@ class Page(QWidget):
         self.cur = self.lay  # where row() adds; Advanced groups switch it
 
     # ---- layout helpers ----
-    def h3(self, text: str) -> None:
-        self.cur.addWidget(label(text, "h3"))
+    def h3(self, text: str) -> QLabel:
+        w = label(text, "h3")
+        self.cur.addWidget(w)
+        return w
 
     def row(self, title: str | None, w: QWidget, *, help: str = "", cmd: str = "", field: str | None = None,
             bind: Bound | None = None) -> QWidget:
@@ -188,7 +190,8 @@ class DataPage(Page):
         self.path = QLineEdit()
         self.path.setReadOnly(True)
         self.path.setPlaceholderText("No file chosen")
-        b = QPushButton("Choose file…")
+        b = QPushButton("Open…")
+        b.setToolTip("Choose your alignment file")
         b.clicked.connect(self.choose)
         h.addWidget(self.path)
         h.addWidget(b)
@@ -228,7 +231,7 @@ class DataPage(Page):
     def show_alignment(self, path: str, aln, error: str | None) -> None:
         self.path.setText(path)
         if error:
-            set_message(self.info, error, "error")
+            set_message(self.info, "")  # the reason is shown once, under the file box
             return
         n = len(aln.names)
         set_message(self.info, f"✓ {n:,} sequences · {aln.nchar:,} sites · aligned", "note")
@@ -252,7 +255,7 @@ class ModelPage(Page):
     def __init__(self, app):
         super().__init__(app)
         self.h3("Substitution model")
-        self.mf = QRadioButton("Choose the best model for me (ModelFinder runs first)")
+        self.mf = QRadioButton("Choose the best model for me")
         self.own = QRadioButton("Set it myself")
         rb = QWidget()
         v = QVBoxLayout(rb)
@@ -262,6 +265,7 @@ class ModelPage(Page):
         b = self.bind(self.mf, "use_modelfinder")
         self.row(None, rb, bind=b)
         self.mf.toggled.connect(lambda *_: self.app.refresh())
+        self.cur.addWidget(label("Choose the best model: IQ-TREE ModelFinder, -m MF -mset mrbayes", "cmd"))
         self.dna = combo(DNA_ITEMS)
         self.dna_box = self.row("Substitution model", self.dna, cmd="MrBayes: lset nst + prset statefreqpr", field="model",
                                 bind=self.bind(self.dna, "model", get=lambda s: s.model.dna_model if s.model.dna_model != "MIXED" else "GTR",
@@ -286,7 +290,9 @@ class ModelPage(Page):
         pv.setContentsMargins(0, 0, 0, 0)
         pv.addWidget(self.parts)
         bh = QHBoxLayout()
-        add, rem = QPushButton("Add partition"), QPushButton("Remove selected")
+        add, rem = QPushButton("Add"), QPushButton("Remove")
+        add.setToolTip("Add a partition")
+        rem.setToolTip("Remove the selected partition")
         add.clicked.connect(lambda: (self._add_part(Partition(f"part{self.parts.rowCount() + 1}", "")), self.app.refresh()))
         rem.clicked.connect(lambda: (self.parts.removeRow(self.parts.currentRow()), self.app.refresh()))
         bh.addWidget(add)
@@ -295,8 +301,8 @@ class ModelPage(Page):
         pv.addLayout(bh)
         self.rv = QCheckBox("Let each partition evolve at its own overall rate")
         pv.addWidget(self.rv)
-        pv.addWidget(label("Sites use MrBayes charset syntax, for example 1-1540\\3 for every third site. "
-                           "ModelFinder isn't used with partitions: choose each partition's model here.", "help"))
+        pv.addWidget(label("Sites use charset syntax, for example 1-1540\\3 for every third site. "
+                           "Choosing the best model automatically isn't available with partitions: choose each partition's model here.", "help"))
         pv.addWidget(label("MrBayes: lset applyto=(n), prset applyto=(n), unlink, prset ratepr=variable", "cmd"))
         self.parts_box = pb
         self.cur.addWidget(pb)
@@ -313,7 +319,7 @@ class ModelPage(Page):
         self.row("Gamma categories", self.ngam, cmd="MrBayes: lset ngammacat (default 4, allowed 2 to 19)",
                  bind=self.bind(self.ngam, "model", default=4, get=lambda s: s.model.ngammacat,
                                 put=lambda s, v: setattr(s.model, "ngammacat", v)))
-        self.brl = combo([("Exponential, mean 0.1 (MrBayes default)", "unconstrained:exp(10.0)"),
+        self.brl = combo([("Exponential, mean 0.1 (default)", "unconstrained:exp(10.0)"),
                           ("Gamma-Dirichlet", "unconstrained:gammadir(1,0.1,1,1)")])
         self.row("Branch-length prior", self.brl, cmd="MrBayes: prset brlenspr",
                  bind=self.bind(self.brl, "brlens_prior", default="unconstrained:exp(10.0)"))
@@ -334,8 +340,42 @@ class ModelPage(Page):
         self.tprior = combo([("Uniform", "uniform"), ("Birth-death", "birthdeath")])
         self.row("Tree prior", self.tprior, cmd="MrBayes: prset brlenspr=clock:…",
                  bind=self.bind(self.tprior, "clock_tree_prior", default="uniform"))
+        rate_type = combo([("Automatic, from your data and calibrations", "auto"), ("Fixed rate", "fixed"),
+                           ("Normal (mean, sd)", "normal"),
+                           ("Lognormal (mean, sd on log scale)", "lognormal"), ("Exponential (rate)", "exponential"),
+                           ("Gamma (shape, rate)", "gamma")])
+        rate_vals = QLineEdit(placeholderText="for example 0.2, 0.02")
+        rw = QWidget()
+        rh = QHBoxLayout(rw)
+        rh.setContentsMargins(0, 0, 0, 0)
+        rh.addWidget(rate_type, 2)
+        rh.addWidget(rate_vals, 1)
+        kind = lambda s: s.clock_rate_prior.split("(")[0]  # noqa: E731
+        args = lambda s: s.clock_rate_prior.partition("(")[2].rstrip(")")  # noqa: E731
+        example = lambda k: "1.0" if k in ("fixed", "exponential") else "0.01, 0.005"  # noqa: E731
+
+        def type_changed() -> None:
+            k = rate_type.currentData()
+            rate_vals.setEnabled(k != "auto")
+            if k != "auto" and not rate_vals.text().strip():
+                rate_vals.setText(example(k))
+        rate_type.currentIndexChanged.connect(lambda *_: type_changed())
+        type_bind = self.bind(rate_type, "clock_rate_prior", default="auto", get=kind,
+                              put=lambda s, v: setattr(s, "clock_rate_prior", "auto" if v == "auto" else
+                                                       f"{v}({args(s) or example(v).replace(' ', '')})"))
+        self.row("Clock rate", rw, help="Substitutions per site per million years (or whatever unit your calibrations use). "
+                 "Automatic centres a broad lognormal prior on a rough rate from your sequences and oldest calibration, so "
+                 "ages come out in your calibrations' units. Choose another option if you know your rate, for example "
+                 "Normal 0.2, 0.02.", cmd="MrBayes: prset clockratepr (MrBayes's own default is fixed(1.0))",
+                 bind=type_bind, field="clock_rate_prior")
+        # After the type, so a typed value is stored into the chosen kind.
+        self.binds.append(self.bind(rate_vals, "clock_rate_prior", get=args,
+                                    put=lambda s, v: kind(s) != "auto" and v.strip() != "" and
+                                    setattr(s, "clock_rate_prior", f"{kind(s)}({v.replace(' ', '')})")))
+        rate_vals.setEnabled(False)
+        self.rate_vals = rate_vals
         self.cals = QTableWidget(0, 2)
-        self.cals.setHorizontalHeaderLabels(["Group or tip", "Age prior (MrBayes syntax)"])
+        self.cals.setHorizontalHeaderLabels(["Group or tip", "Age prior"])
         self.cals.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.cals.setMinimumHeight(110)
         self.cals.itemChanged.connect(lambda *_: self.app.refresh())
@@ -344,8 +384,11 @@ class ModelPage(Page):
         cv.setContentsMargins(0, 0, 0, 0)
         cv.addWidget(self.cals)
         ch = QHBoxLayout()
-        ca, cr = QPushButton("Add calibration"), QPushButton("Remove selected")
-        ca.clicked.connect(lambda: (self._add_cal(Calibration("root", "uniform(60,90)")), self.app.refresh()))
+        ca, cr = QPushButton("Add"), QPushButton("Remove")
+        ca.setToolTip("Add a calibration")
+        cr.setToolTip("Remove the selected calibration")
+        ca.clicked.connect(lambda: (self._add_cal(Calibration("group1" if self.app.settings.constraints else "",
+                                                                "uniform(60,90)")), self.app.refresh()))
         cr.clicked.connect(lambda: (self.cals.removeRow(self.cals.currentRow()), self.app.refresh()))
         ch.addWidget(ca)
         ch.addWidget(cr)
@@ -430,7 +473,7 @@ class ModelPage(Page):
 
 # ---------------------------------------------------------------- 3. Run settings
 class RunPage(Page):
-    title, lead, step = "Run settings", "How long MrBayes samples, and when it stops.", 3
+    title, lead, step = "Run settings", "How long the analysis samples, and when it stops.", 3
 
     def __init__(self, app):
         super().__init__(app)
@@ -443,12 +486,14 @@ class RunPage(Page):
         h.addWidget(self.len)
         h.addWidget(self.ngen)
         self.len.currentIndexChanged.connect(self._len)
+        self.len.setAccessibleName("Run length")
+        self.ngen.setAccessibleName("Run length in steps")
         self.row("Run length", w, cmd="MrBayes: mcmc ngen", field="ngen")
         self.focus["ngen"] = self.ngen
         self.binds.append(Bound(self.ngen, "ngen"))
         self.sr = QCheckBox("Stop early when the runs agree")
         self.row(None, self.sr, bind=Bound(self.sr, "stoprule"))
-        self.sv = combo([("0.01 (strict)", 0.01), ("0.05 (MrBayes default)", 0.05)])
+        self.sv = combo([("0.01 (strict)", 0.01), ("0.05 (looser)", 0.05)])
         self.row("Agreement target", self.sv, help="Measured as the average standard deviation of split frequencies between "
                  "the independent runs. Lower means the runs found more similar trees.",
                  cmd="MrBayes: mcmc stoprule=yes stopval", bind=Bound(self.sv, "stopval"))
@@ -457,13 +502,18 @@ class RunPage(Page):
         self.row("Independent runs", self.nr, cmd="MrBayes: nruns (default 2)", bind=Bound(self.nr, "nruns"))
         self.row("Chains per run", self.nc, help="One chain per run samples normally. The others are heated to help it move "
                  "between very different trees.", cmd="MrBayes: nchains (default 4)", bind=Bound(self.nc, "nchains"))
-        self.sf = combo([("1,000 steps", 1000), ("500 steps (MrBayes default)", 500), ("5,000 steps", 5000)])
+        self.sf = combo([("1,000 steps", 1000), ("500 steps", 500), ("5,000 steps", 5000)])
         self.row("Save a tree every", self.sf, cmd="MrBayes: samplefreq", bind=Bound(self.sf, "samplefreq"))
-        self.h3("Computer")
-        self.row("Runs on", label("Home GPU computer"), cmd="BEAGLE: set usebeagle=yes beagledevice=gpu, always on")
-        n = label("Options that make MrBayes stop using the GPU are not offered: morphology data, per-site reports "
-                  "(ancestral states, site rates, positive selection), the covarion model and Gibbs sampling of gamma rates.", "note")
-        self.cur.addWidget(n)
+        # Shown only while Connect GPU is on: running on this computer is simply the default.
+        self.gpu_head = self.h3("GPU computer")
+        self.runs_on = label("")
+        self.runs_on_cmd = label("", "cmd")
+        self.runs_on_box = self.row("Runs on", self.runs_on, help="Turn off Connect GPU at the top right to run on this computer.")
+        self.runs_on_box.layout().addWidget(self.runs_on_cmd)
+        self.gpu_note = label("Options that would stop the GPU being used are not offered: morphology data, per-site "
+                              "reports (ancestral states, site rates, positive selection), the covarion model and Gibbs "
+                              "sampling of gamma rates.", "note")
+        self.cur.addWidget(self.gpu_note)
 
         self.advanced("Advanced: sampler and GPU")
         tp = QDoubleSpinBox()
@@ -472,14 +522,16 @@ class RunPage(Page):
         tp.setDecimals(3)
         self.row("Chain heating", tp, help="Lower it if the swap rate on the Running screen is very low.",
                  cmd="MrBayes: mcmc temp (default 0.1)", bind=self.bind(tp, "temp", default=0.1))
-        st = combo([("Random (MrBayes default)", "random"), ("A tree I provide", "user")])
+        st = combo([("Random (default)", "random"), ("A tree I provide", "user")])
         self.row("Starting tree", st, cmd="MrBayes: startvals tau= V=, then mcmc starttree=current nperts",
                  bind=self.bind(st, "start_tree", default="random"))
+        self.start_combo = st
         tw = QWidget()
         th = QHBoxLayout(tw)
         th.setContentsMargins(0, 0, 0, 0)
         self.tree_path = QLineEdit(readOnly=True, placeholderText="No tree file chosen (Newick)")
-        tb = QPushButton("Choose tree…")
+        tb = QPushButton("Browse…")
+        tb.setToolTip("Choose a start tree file (Newick)")
         tb.clicked.connect(self._tree)
         th.addWidget(self.tree_path)
         th.addWidget(tb)
@@ -495,10 +547,13 @@ class RunPage(Page):
                  "MrBayes records it in the results.", cmd="MrBayes: set seed",
                  bind=self.bind(seed, "seed", default="", get=lambda s: "" if s.seed is None else str(s.seed),
                                 put=lambda s, v: setattr(s, "seed", int(v) if v.strip().isdigit() else None)))
-        pr = combo([("Single (faster, MrBayes default)", "single"), ("Double", "double")])
-        self.row("GPU precision", pr, cmd="BEAGLE: set beagleprecision", bind=self.bind(pr, "beagle_precision", default="single"))
+        pr = combo([("Single (faster, default)", "single"), ("Double", "double")])
+        self.row("GPU precision", pr, help="Used only when Connect GPU is on.", cmd="BEAGLE: set beagleprecision",
+                 bind=self.bind(pr, "beagle_precision", default="single"))
         sc = combo([("Dynamic (faster)", "dynamic"), ("Always", "always")])
-        self.row("Rescaling", sc, cmd="BEAGLE: set beaglescaling", bind=self.bind(sc, "beagle_scaling", default="dynamic"))
+        self.row("Rescaling", sc, help="Used only when Connect GPU is on.", cmd="BEAGLE: set beaglescaling",
+                 bind=self.bind(sc, "beagle_scaling", default="dynamic"))
+        self.gpu_only = [pr, sc]
         self.end_advanced()
         self.finish()
 
@@ -525,6 +580,15 @@ class RunPage(Page):
     def refresh(self):
         super().refresh()
         self.sv.setEnabled(self.sr.isChecked())
+        gpu = self.app.use_gpu
+        self.runs_on.setText("The GPU computer, using its graphics card" if gpu else
+                             "This computer, using its processor")
+        self.runs_on_cmd.setText("BEAGLE: set usebeagle=yes beagledevice=gpu" if gpu else
+                                 "MrBayes's own calculations, without BEAGLE")
+        for w in (self.gpu_head, self.runs_on_box, self.gpu_note):
+            w.setVisible(gpu)
+        for w in self.gpu_only:
+            w.setEnabled(gpu)
 
 
 # ---------------------------------------------------------------- 4. Review
@@ -536,7 +600,7 @@ class ReviewPage(Page):
         self.h3("Checks")
         self.iss = QVBoxLayout()
         self.lay.addLayout(self.iss)
-        self.lay.addWidget(label("These checks catch settings MrBayes would reject or that look unintended. "
+        self.lay.addWidget(label("These checks catch settings that would be rejected or that look unintended. "
                                  "Passing them doesn't mean the model is the right one for your data.", "help"))
         self.h3("Summary")
         self.sum = QFormLayout()
@@ -544,30 +608,34 @@ class ReviewPage(Page):
         self.h3("Save these settings")
         h = QHBoxLayout()
         self.pname = QLineEdit(placeholderText="for example COI, 2 runs, strict")
-        b = QPushButton("Save settings")
+        b = QPushButton("Save")
+        b.setToolTip("Save these settings to use again")
         b.clicked.connect(lambda: self.app.save_preset(self.pname.text()))
         h.addWidget(self.pname)
         h.addWidget(b)
         self.lay.addLayout(h)
         self.saved = label("Saved settings can be loaded on step 1. They hold the choices, not the data or results.", "help")
         self.lay.addWidget(self.saved)
-        c = Collapsible("MrBayes commands that will be sent")
+        c = Collapsible("Commands that will be sent")
         self.cmds = QPlainTextEdit(readOnly=True)
         self.cmds.setMinimumHeight(220)
         c.inner.addWidget(self.cmds)
-        cp = QPushButton("Copy commands")
+        cp = QPushButton("Copy")
+        cp.setToolTip("Copy the commands that will be sent")
         cp.clicked.connect(lambda: QApplication.clipboard().setText(self.cmds.toPlainText()))
         c.inner.addWidget(cp)
         self.lay.addWidget(c)
         self.start_msg = message("error")
         self.lay.addWidget(self.start_msg)
-        self.start = QPushButton("▶  Start run on the GPU computer")
+        self.start = QPushButton("▶  Start")
         self.start.setProperty("role", "primary")
         self.start.clicked.connect(self.app.start_run)
         self.lay.addWidget(self.start)
         self.finish()
 
-    def show_review(self, issues, summary: list[tuple[str, str, int]], commands: str, reachable: bool) -> None:
+    def show_review(self, issues, summary: list[tuple[str, str, int]], commands: str, reachable: bool,
+                    on_gpu: bool = True) -> None:
+        self.start.setToolTip("Start the run on the GPU computer" if on_gpu else "Start the run on this computer")
         while self.iss.count():
             w = self.iss.takeAt(0).widget()
             if w:
@@ -581,7 +649,8 @@ class ReviewPage(Page):
             h.setContentsMargins(0, 2, 0, 2)
             m = label(f"{names[i.level]}: {i.message}", i.level)
             h.addWidget(m, 1)
-            g = QPushButton("Go to setting")
+            g = QPushButton("Fix")
+            g.setToolTip("Go to this setting")
             g.clicked.connect(lambda _, x=i: self.app.go_to(x.step, x.field))
             h.addWidget(g)
             self.iss.addWidget(row)
@@ -601,13 +670,13 @@ class ReviewPage(Page):
         self.cmds.setPlainText(commands)
         errors = any(i.level == "error" for i in issues)
         self.start.setEnabled(not errors and reachable)
-        set_message(self.start_msg, "The GPU computer cannot be reached, so the run can't start." if not reachable else
+        set_message(self.start_msg, "The GPU computer can't be reached, so the run can't start. Turn off Connect GPU to run on this computer." if not reachable else
                     "Fix the problems marked \"Must fix\" to start the run." if errors else "", "error")
 
 
 # ---------------------------------------------------------------- 5. Running
 class RunningPage(Page):
-    title, lead, step = "Running", "The run is on the home GPU computer. You can close this app; the run carries on.", 5
+    title, lead, step = "Running", "You can close this app; the run carries on.", 5
 
     def __init__(self, app):
         super().__init__(app)
@@ -626,31 +695,43 @@ class RunningPage(Page):
         self.err = message("error")
         self.lay.addWidget(self.err)
         h = QHBoxLayout()
-        self.cancel = QPushButton("Cancel run")
+        self.cancel = QPushButton("Cancel")
+        self.cancel.setToolTip("Cancel the run")
         self.cancel.clicked.connect(self._cancel)
+        self.cancel.setEnabled(False)  # nothing to cancel until a run starts
         h.addWidget(self.cancel)
         h.addStretch()
         self.lay.addLayout(h)
-        self.lay.addWidget(label("MrBayes saves a checkpoint (checkpoint=yes). If the GPU computer is switched off, "
-                                 "the run continues from it (mcmc append=yes) when it is switched on again.", "cmd"))
+        self.lay.addWidget(label("MrBayes saves a checkpoint (checkpoint=yes). If the computer running it is switched off, "
+                                 "the run continues from it (mcmc append=yes) when it is on again and DILAS is opened.", "cmd"))
         self.h3("Something went wrong?")
-        rep = QPushButton("Send error report…")
+        rep = QPushButton("Report…")
+        rep.setToolTip("Send an error report")
         rep.clicked.connect(self.app.error_report)
         self.lay.addWidget(rep, 0, Qt.AlignLeft)
         self.finish()
 
     def _cancel(self) -> None:
-        if QMessageBox.question(self, "Cancel run", "Stop this run on the GPU computer? It can't be continued afterwards.") == QMessageBox.Yes:
+        if QMessageBox.question(self, "Cancel run", "Stop this run? It can't be continued afterwards.") == QMessageBox.Yes:
             self.app.cancel_run()
 
     def show_status(self, st: dict) -> None:
         state = st.get("state", "queued")
-        words = {"queued": "Waiting to start on the GPU computer", "modelfinder": "ModelFinder is choosing the model",
+        where = "the GPU computer" if self.app.job_on_gpu else "this computer"
+        words = {"queued": f"Waiting to start on {where}", "modelfinder": "Choosing the best model",
                  "running": "Running", "done": "Finished", "stopped_early": "Finished: the runs agreed, so it stopped early",
                  "cancelled": "Cancelled", "failed": "The run stopped with an error"}
         txt = words.get(state, state)
         if st.get("modelfinder_model"):
             txt += f" · model chosen: {st['modelfinder_model']}"
+        if state == "running" and not self.app.job_on_gpu:
+            txt += " on this computer"
+        if state == "running" and self.app.job_on_gpu:
+            share = {"full": "full speed (nobody is using the GPU computer)",
+                     "half": "half speed, because someone is using the GPU computer",
+                     "shared": "slower, because someone is using the GPU computer"}.get(st.get("gpu_share") or "")
+            if share:
+                txt += f" · {share}"
         self.state.setText(txt)
         p = st.get("progress") or {}
         g, t = p.get("generation", 0), p.get("total")
@@ -661,7 +742,7 @@ class RunningPage(Page):
         a = p.get("asdsf")
         self.agree.setText(f"{a:.4f} (target below {self.app.settings.stopval})" if a is not None else "Not measured yet")
         set_message(self.err, st.get("error", "") if state == "failed" else "", "error")
-        self.cancel.setEnabled(state in ("queued", "modelfinder", "running"))
+        self.cancel.setEnabled(bool(self.app.job_id) and state in ("queued", "modelfinder", "running"))
 
 
 # ---------------------------------------------------------------- 6. Results
@@ -673,12 +754,18 @@ class ResultsPage(Page):
         self.where = label("Results appear here when a run finishes.")
         self.lay.addWidget(self.where)
         h = QHBoxLayout()
-        self.open_tree = QPushButton("Open tree (FigTree or default viewer)")
-        self.open_dir = QPushButton("Open results folder")
+        self.open_tree = QPushButton("Tree")
+        self.open_dir = QPushButton("Results")
+        self.open_tree.setToolTip("Show the summary tree in DILAS's tree viewer")
+        self.open_dir.setToolTip("Open the results folder")
+        self.cite = QPushButton("Citation")
+        self.cite.setToolTip("A methods paragraph and the references for this run, ready to paste")
+        self.cite.clicked.connect(self.app.show_citation)
         self.open_tree.clicked.connect(lambda: self.app.open_result("tree"))
         self.open_dir.clicked.connect(lambda: self.app.open_result("folder"))
         h.addWidget(self.open_tree)
         h.addWidget(self.open_dir)
+        h.addWidget(self.cite)
         h.addStretch()
         self.lay.addLayout(h)
         self.burn = QSlider(Qt.Horizontal)
@@ -695,7 +782,7 @@ class ResultsPage(Page):
         self.binds[-1].set = lambda v: self.burn.setValue(int(v))  # type: ignore[method-assign]
         self.msgs["burninfrac"] = message("error")
         self.lay.addWidget(self.msgs["burninfrac"])
-        cf = combo([("FigTree (with support values)", "figtree"), ("Simple Newick", "simple")])
+        cf = combo([("With support values (FigTree format)", "figtree"), ("Simple Newick", "simple")])
         self.row("Tree file format", cf, cmd="MrBayes: sumt conformat", bind=Bound(cf, "conformat"))
         self.advanced("Advanced: consensus")
         ct = combo([("Majority rule (50%)", "halfcompat"), ("All compatible groups", "allcompat")])
@@ -703,14 +790,16 @@ class ResultsPage(Page):
         tp = QCheckBox("List the most probable trees (credible set)")
         self.row(None, tp, cmd="MrBayes: sumt calctreeprobs=yes", bind=self.bind(tp, "calctreeprobs", default=False))
         self.end_advanced()
-        self.resum = QPushButton("Summarise again with these settings")
+        self.resum = QPushButton("Re-summarise")
+        self.resum.setToolTip("Summarise again with these settings")
         self.resum.clicked.connect(self.app.resummarise)
         self.lay.addWidget(self.resum, 0, Qt.AlignLeft)
-        self.lay.addWidget(label("Saved with the results: the settings, the exact MrBayes commands and the random seeds, "
+        self.lay.addWidget(label("Saved with the results: the settings, the exact commands and the random seeds, "
                                  "so the run can be repeated.", "note"))
         self.finish()
+        self.show_results(None)
 
     def show_results(self, folder: str | None) -> None:
         self.where.setText(f"Results saved in {folder}" if folder else "Results appear here when a run finishes.")
-        for b in (self.open_tree, self.open_dir, self.resum):
+        for b in (self.open_tree, self.cite, self.open_dir, self.resum):
             b.setEnabled(bool(folder))

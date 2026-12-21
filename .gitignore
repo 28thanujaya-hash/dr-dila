@@ -2,3 +2,6 @@ build/
 *.o
 *.log
 .DS_Store
+__pycache__/
+*.pyc
+drdila/_build.py

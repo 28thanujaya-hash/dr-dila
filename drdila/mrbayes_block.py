@@ -1,15 +1,17 @@
-"""Write the MrBayes commands for one Dr. Dila run.
+"""Write the MrBayes commands for one DILAS run.
 
 `build(settings)` returns the text of a NEXUS `begin mrbayes; ... end;` block.
 The run service appends it to the user's NEXUS alignment and runs `mb` on that
 file. Every command and option used here is documented in MrBayes 3.2.10's
 built-in help (`help <command>`).
 
-The GPU lines are always written: Dr. Dila runs only on the home GPU computer.
+The BEAGLE (GPU) lines are written only for runs on the GPU computer (use_gpu).
 """
 
 from __future__ import annotations
 
+from . import clockrate
+from .nexus import Alignment
 from .settings import DNA_MODELS, AnalysisSettings, SiteModel
 from .validate import blocking, check
 
@@ -36,11 +38,12 @@ def _site_model_cmds(m: SiteModel, data_type: str, applyto: str) -> list[str]:
 
 
 def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str | None = None,
-          append: bool = False) -> str:
+          append: bool = False, alignment: Alignment | None = None) -> str:
     """Return the MrBayes block. Raises InvalidSettings if a check blocks the run.
 
     With use_modelfinder, the caller first sets s.model from modelfinder.parse().
     append=True continues an interrupted run from its checkpoint (mcmc append=yes).
+    alignment is needed for the automatic clock rate (clockrate.py).
     """
     issues = check(s)
     if blocking(issues):
@@ -55,12 +58,16 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
     c = L.append
 
     c("set autoclose=yes nowarnings=yes;")
-    gpu = f"set usebeagle=yes beagledevice=gpu beagleprecision={s.beagle_precision} beaglescaling={s.beagle_scaling}"
+    # On the GPU computer: BEAGLE on the GPU. On this computer: MrBayes's own CPU code, so no BEAGLE settings
+    # (the Windows build of MrBayes has no BEAGLE).
+    gpu = (f"set usebeagle=yes beagledevice=gpu beagleprecision={s.beagle_precision} beaglescaling={s.beagle_scaling}"
+           if s.use_gpu else "set")
     if s.seed is not None:
         gpu += f" seed={s.seed}"
     if s.swapseed is not None:
         gpu += f" swapseed={s.swapseed}"
-    c(gpu + ";")
+    if gpu != "set":
+        c(gpu + ";")
     c(f"log start filename={run_name}.log {'append' if append else 'replace'};")
 
     if s.exclude_sites.strip():
@@ -91,7 +98,8 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
         c(f"prset topologypr=constraints({', '.join(k.name for k in s.constraints)});")
 
     if s.clock:
-        c(f"prset brlenspr=clock:{s.clock_tree_prior} clockvarpr={s.clock_model};")
+        c(f"prset brlenspr=clock:{s.clock_tree_prior} clockvarpr={s.clock_model} "
+          f"clockratepr={clockrate.resolve(s.clock_rate_prior, alignment, s.data_type, s.calibrations)};")
         if s.calibrations:
             for cal in s.calibrations:
                 c(f"calibrate {cal.target} = {cal.prior};")
@@ -109,7 +117,7 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
         run += f" starttree=current nperts={s.nperts}"
     if s.stepping_stone:
         c(f"ss {run};")
-        c(f"sumss filename={run_name};")
+        c(f"sumss filename={run_name} askmore=no;")  # askmore=yes waits for keyboard input forever
     else:
         if s.stoprule:
             run += f" stoprule=yes stopval={s.stopval}"

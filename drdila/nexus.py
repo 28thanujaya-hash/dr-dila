@@ -100,6 +100,33 @@ def _finish(names: list[str], seqs: list[str]) -> Alignment:
     return a
 
 
+def newick_taxa(text: str) -> list[str]:
+    """Leaf names in a Newick tree (quoted names allowed). Branch lengths and support are ignored."""
+    tree = text.strip().rstrip(";")
+    names = []
+    for m in re.finditer(r"[(,]\s*('(?:[^']|'')*'|[^(),:;\s\[]+)", tree):
+        n = m.group(1)
+        names.append(n[1:-1].replace("''", "'") if n.startswith("'") else n)
+    return names
+
+
+def newick_fully_resolved(text: str) -> bool:
+    """True if every internal node has two children (a basal three-way split, as in unrooted trees, is allowed)."""
+    tree = re.sub(r"'(?:[^']|'')*'", "x", text.strip().rstrip(";"))
+    tree = re.sub(r"\[[^\]]*\]", "", tree)
+    stack: list[int] = []
+    for i, ch in enumerate(tree):
+        if ch == "(":
+            stack.append(1)
+        elif ch == "," and stack:
+            stack[-1] += 1
+        elif ch == ")" and stack:
+            kids = stack.pop()
+            if kids != 2 and not (kids == 3 and not stack):
+                return False
+    return True
+
+
 def to_nexus(a: Alignment, data_type: str) -> str:
     """NEXUS text with a data block. data_type is 'dna' or 'protein'."""
     w = max(len(n) for n in a.names) + 2

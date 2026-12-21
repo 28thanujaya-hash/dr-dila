@@ -83,3 +83,50 @@ def test_config_save_load(tmp_path):
     Config(host="home-gpu", user="dila").save(p)
     c = Config.load(p)
     assert c.target == "dila@home-gpu"
+
+
+def test_resummarise_sends_the_data(gpu, tmp_path):
+    """Dry run 2: sumt needs the matrix. The summary file must hold the data block, not just sump/sumt."""
+    g, home = gpu
+    j = home / "drdila-jobs" / "job1"
+    j.mkdir(parents=True)
+    (j / "job.nex").write_text("#NEXUS\nbegin data;\n  matrix\n  A ACGT\n  ;\nend;\n\nbegin mrbayes;\n"
+                               "  set autoclose=yes;\n  outgroup Mouse;\n  mcmc ngen=1000;\nend;\n")
+    g.cfg.mb = str(FAKES / "mb_summary")
+    s = AnalysisSettings(burninfrac=0.3)
+    g.resummarise("job1", s)
+    nex = (j / "resummarise.nex").read_text()
+    assert "begin data;" in nex and "outgroup Mouse;" in nex and "sumt filename=drdila burninfrac=0.3" in nex
+    assert "mcmc" not in nex
+    g.cfg.mb = "false"
+    with pytest.raises(RuntimeError, match="Summarising again failed"):
+        g.resummarise("job1", s)
+
+
+# ---- runs on this computer ----
+
+def test_local_computer_runs_and_restarts(tmp_path, monkeypatch):
+    import json as _json
+    from drdila.client import local as L
+    launched = []
+    lc = L.LocalComputer(runs=tmp_path / "runs", launch=lambda job: launched.append(job) or 999999)
+    aln = tmp_path / "a.fasta"
+    aln.write_text(">A\nACGT\n>B\nACGA\n>C\nACTT\n>D\nAGGT\n")
+    from drdila.settings import AnalysisSettings
+    job = lc.submit(aln, AnalysisSettings(outgroup="D"), None)
+    d = tmp_path / "runs" / job
+    assert (d / "READY").exists() and (d / "alignment.fasta").exists() and launched == [d]
+    assert (d / "runner.pid").read_text() == "999999"
+    # A run that was going when the computer was shut down is started again (it resumes from its checkpoint).
+    (d / "status.json").write_text(_json.dumps({"state": "running"}))
+    monkeypatch.setattr(L, "_alive", lambda pid: False)
+    assert lc.status(job)["state"] == "running" and len(launched) == 2
+    monkeypatch.setattr(L, "_alive", lambda pid: True)
+    lc.status(job)
+    assert len(launched) == 2
+    lc.cancel(job)
+    assert (d / "CANCEL").exists()
+    (d / "drdila.con.tre").write_text("tree")
+    got = lc.fetch_results(job, tmp_path / "out")
+    assert (tmp_path / "out" / "drdila.con.tre").exists() and any(p.name == "settings.json" for p in got)
+    assert "this computer" in lc.error_report(job)

@@ -113,3 +113,45 @@ def test_queue_order_and_serve_once(tmp_path):
     assert read_status(a)["state"] == "done" and read_status(b)["state"] == "done"
     assert next_job(tmp_path) is None
     assert (tmp_path / "server.json").exists()
+
+
+def test_failed_run_gives_mrbayes_reason():
+    from drdila.server.runner import mrbayes_reason
+    tail = ["   Setting calibration", "   Could not find taxon or constraint 'root'", "   Error when setting parameter \"Calibrate\" (2)",
+            "   Error in command \"Calibrate\"", "   The error occurred when reading char. 20-24"]
+    assert mrbayes_reason(tail, 1) == ("The analysis stopped: Could not find taxon or constraint 'root' "
+                                       '(Error when setting parameter "Calibrate" (2))')
+    assert "exit code 1" in mrbayes_reason(["no clue"], 1)
+
+
+def test_run_on_this_computer_has_no_beagle(tmp_path):
+    from drdila.server.runner import run_here
+    j = make_job(tmp_path, use_modelfinder=False, use_gpu=True)  # the settings file can't turn the GPU on here
+    assert run_here(j, MB, IQ) == "done"
+    nex = (j / "seen_job.nex").read_text()
+    assert "beagle" not in nex.lower()
+
+
+def test_gpu_service_always_uses_beagle(tmp_path):
+    j = make_job(tmp_path, use_modelfinder=False)  # use_gpu False in the file: the GPU computer still uses it
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "set usebeagle=yes beagledevice=gpu" in (j / "seen_job.nex").read_text()
+
+
+def test_resummarise_on_this_computer(tmp_path):
+    from drdila.server.runner import resummarise
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ, gpu=False).run(poll=0) == "done"
+    s = AnalysisSettings(burninfrac=0.3, outgroup="Mouse")
+    resummarise(j, s, MB)
+    t = (j / "resummarise.nex").read_text()
+    assert "mcmc " not in t and "outgroup Mouse;" in t and "sumt filename=drdila burninfrac=0.3" in t
+    assert t.index("#NEXUS") < t.index("begin mrbayes;")
+
+
+def test_modelfinder_gets_a_clean_fasta(tmp_path):
+    """IQ-TREE rejects some NEXUS files MrBayes reads (found with primates.nex on Windows CI)."""
+    j = make_job(tmp_path, delete_taxa=["Gorilla"])
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    fa = (j / "modelfinder_input.fasta").read_text()
+    assert fa.startswith(">Homo_sapiens\nACGTACGTAC\n") and "Gorilla" not in fa and ">Mouse" in fa

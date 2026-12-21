@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for MrBayes running only sump/sumt: fails like MrBayes if there is no data block.
+grep -q "begin data;" "$1" || { echo "A matrix must be specified before sumt can be used"; exit 1; }
+echo "Summary done"
