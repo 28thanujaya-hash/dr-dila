@@ -1,7 +1,7 @@
 [project]
 name = "drdila"
 version = "0.1.0"
-description = "Dr. Dila: a simple, GPU-only front end for MrBayes"
+description = "Dilas: a simple desktop app for Bayesian phylogenetics with MrBayes, on this computer or a GPU computer"
 requires-python = ">=3.10"
 license = {text = "GPL-3.0-or-later"}
 authors = [{name = "Dilakshini Dayananda"}]

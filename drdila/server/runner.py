@@ -1,4 +1,4 @@
-"""Runs Dr. Dila jobs: the service on the GPU computer, and single runs on this computer.
+"""Runs Dilas jobs: the service on the GPU computer, and single runs on this computer.
 
 Jobs are folders under one jobs directory. The laptop copies a job in over SSH:
 
@@ -118,7 +118,7 @@ class Job:
 
     def _modelfinder(self, a: nexus.Alignment, s: AnalysisSettings) -> None:
         self.save(state="modelfinder")
-        # IQ-TREE gets a plain FASTA copy written by Dr. Dila, not the user's file: its NEXUS reader
+        # IQ-TREE gets a plain FASTA copy written by Dilas, not the user's file: its NEXUS reader
         # rejects some files MrBayes reads (for example MrBayes's own primates.nex, "gap=-;").
         # Safe names, and without the sequences left out on the Data step.
         left_out = set(s.delete_taxa)
@@ -260,7 +260,7 @@ def serve(jobs: Path, mb: str = "mb", iqtree: str = "iqtree2", idle: float = 5.0
             except Exception:
                 log.exception("job %s crashed the runner", j.name)
                 _write_json(j / "status.json", {**read_status(j), "state": "failed",
-                                                "error": "Dr. Dila's service hit an internal error."})
+                                                "error": "Dilas's service hit an internal error."})
                 state, job = "failed", None
             log.log(logging.ERROR if state == "failed" else logging.INFO, "job %s finished: %s", j.name, state)
             if state == "failed" and reporter:

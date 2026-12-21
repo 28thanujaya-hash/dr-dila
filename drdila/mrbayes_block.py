@@ -1,4 +1,4 @@
-"""Write the MrBayes commands for one Dr. Dila run.
+"""Write the MrBayes commands for one Dilas run.
 
 `build(settings)` returns the text of a NEXUS `begin mrbayes; ... end;` block.
 The run service appends it to the user's NEXUS alignment and runs `mb` on that

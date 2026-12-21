@@ -1,6 +1,6 @@
 """Entry point for the Windows laptop app built by PyInstaller.
 
-"Dr Dila.exe --run-job <folder>" carries out one run on this computer in the
+"Dilas.exe --run-job <folder>" carries out one run on this computer in the
 background (started by the app itself; see drdila/client/local.py).
 """
 import sys

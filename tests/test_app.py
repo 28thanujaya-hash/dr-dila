@@ -164,7 +164,7 @@ def test_report_text_has_no_sequences(win, tmp_path, monkeypatch):
     monkeypatch.setattr(M, "HOME", tmp_path)
     (tmp_path / "app.log").write_text("Traceback: boom\nHomo ACGTACGTACGTACGTACGTACGTACGTACGTACGT\n")
     t = win[0].report_text()
-    assert "boom" in t and "ACGTACGTACGT" not in t and "Dr. Dila" in t
+    assert "boom" in t and "ACGTACGTACGT" not in t and "Dilas" in t
 
 
 # ---- faults found in the 20 December laptop dry run ----
@@ -303,7 +303,7 @@ def test_about_credits_everyone():
 
 
 def test_about_dialog_opens(win, monkeypatch):
-    """The About button must show Dr. Dila's credits, not Python's built-in credits()."""
+    """The About button must show Dilas's credits, not Python's built-in credits()."""
     w, _ = win
     shown = {}
     monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QPlainTextEdit).toPlainText()))
@@ -365,14 +365,14 @@ def test_connect_gpu_when_unreachable_shows_banner(here):
 
 
 def test_branding_icon_and_name(qapp):
-    """Dr. Dila's own icon and name on every window (person's request, 21 December)."""
+    """Dilas's own icon and name on every window (person's request, 21 December)."""
     assert (M.ICON / "drdila.ico").stat().st_size > 1000 and (M.ICON / "drdila.png").exists()
     M.brand(qapp)
-    assert not qapp.windowIcon().isNull() and qapp.applicationName() == "Dr. Dila"
+    assert not qapp.windowIcon().isNull() and qapp.applicationName() == "Dilas"
 
 
 def test_no_other_program_names_in_messages():
-    """Error and status messages carry only Dr. Dila's name; credits stay on the About screen."""
+    """Error and status messages carry only Dilas's name; credits stay on the About screen."""
     from drdila.server.runner import mrbayes_reason
     assert mrbayes_reason(["ERROR: x"], 1).startswith("The analysis stopped")
     assert mrbayes_reason(["no clue"], 1).startswith("The analysis stopped")

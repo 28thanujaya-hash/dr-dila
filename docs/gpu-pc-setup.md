@@ -1,7 +1,7 @@
-# Setting up the GPU computer for Dr. Dila
+# Setting up the GPU computer for Dilas
 
 This guide turns a PC with an NVIDIA graphics card into the machine that runs every
-Dr. Dila analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
+Dilas analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
 MrBayes 3.2.10 built with BEAGLE. Then it checks that MrBayes can see the GPU and measures
 the speed-up.
 
@@ -92,7 +92,7 @@ make -j"$(nproc)"
 sudo make install
 ```
 
-MPI is left out, because Dr. Dila runs all chains in one process on the GPU.
+MPI is left out, because Dilas runs all chains in one process on the GPU.
 
 ## Step 5. Check that MrBayes sees the GPU
 
@@ -145,7 +145,7 @@ grep -i "beagle\|resource" gpu.log | head
 Send back the two `real` times and the `grep` lines. That tells us how big the speed-up is
 before we build the app around it.
 
-## Step 7. Install the Dr. Dila run service
+## Step 7. Install the Dilas run service
 
 The run service waits for jobs from the laptop, runs them on the GPU, and continues an
 interrupted run from its checkpoint after a power cut.
@@ -160,7 +160,7 @@ iqtree2 --version
 If `iqtree2` isn't found after that, download IQ-TREE 2 for Linux from
 https://github.com/iqtree/iqtree2/releases and put `iqtree2` in `/usr/local/bin`.
 
-Install Dr. Dila's Python code and try the service once:
+Install Dilas's Python code and try the service once:
 
 ```bash
 cd ~/dr-dila
@@ -228,13 +228,13 @@ laptop. Tailscale starts at boot on its own once systemd is on (step 7).
    ```
 
    The first time, accept the host key. It should finish with no error.
-3. Dr. Dila keeps the address in `~/.drdila/config.json`:
+3. Dilas keeps the address in `~/.drdila/config.json`:
 
    ```json
    {"host": "gpu-pc", "user": "YOURNAME", "jobs_dir": "drdila-jobs"}
    ```
 
-In Dr. Dila, turn on **Connect GPU** at the top right. If the GPU computer is off, Dr. Dila
+In Dilas, turn on **Connect GPU** at the top right. If the GPU computer is off, Dilas
 says "The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU
 to run on this computer."
 
@@ -242,7 +242,7 @@ to run on this computer."
 
 In the Tailscale admin console (https://login.tailscale.com/admin/acls), the default
 policy's `ssh` rule uses `"action": "check"`, which asks for a browser sign-in every few
-hours. Dr. Dila connects in the background, so change it to `"accept"` and include the
+hours. Dilas connects in the background, so change it to `"accept"` and include the
 `drdila` user:
 
 ```json

@@ -1,9 +1,9 @@
-# systemd unit for the Dr. Dila run service on the home GPU computer.
+# systemd unit for the Dilas run service on the home GPU computer.
 # Installed by installer/gpu-pc/setup-gpu-pc.sh. Runs as user "drdila", at the
 # lowest CPU priority, and gives way on the GPU while someone uses the PC
 # (full speed after 5 idle minutes, half speed otherwise; change below).
 [Unit]
-Description=Dr. Dila run service (MrBayes on the GPU)
+Description=Dilas run service (MrBayes on the GPU)
 After=network-online.target
 Wants=network-online.target
 

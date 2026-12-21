@@ -9,8 +9,8 @@ that one private repository, nothing else. It is never stored in this (public)
 code repository: the GPU computer's installer asks for it once, and the laptop
 copies it from the GPU computer when it connects.
 
-What is sent: Dr. Dila's own messages, settings and the last lines of logs.
-Reports only ever go to a PRIVATE repository: before sending, Dr. Dila asks
+What is sent: Dilas's own messages, settings and the last lines of logs.
+Reports only ever go to a PRIVATE repository: before sending, Dilas asks
 GitHub whether the reports repository is private and refuses if it isn't, so
 nothing collected can land in the public code repository.
 What is never sent: the sequences. `scrub` also removes any line that looks like
@@ -75,7 +75,7 @@ class ReportError(RuntimeError):
 
 
 def where() -> str:
-    return f"Dr. Dila {__version__} on {socket.gethostname()} ({platform.system()} {platform.release()})"
+    return f"Dilas {__version__} on {socket.gethostname()} ({platform.system()} {platform.release()})"
 
 
 def _headers(cfg: ReportConfig) -> dict:
@@ -159,7 +159,7 @@ class AutoReporter:
     def job_failed(self, job_id: str, status: dict) -> None:
         body = "\n".join([where(), f"Job {job_id} failed.", "", f"Error: {status.get('error', 'none recorded')}",
                           "", "Last log lines:", "```", *status.get("log_tail", []), "```"])
-        self.queue(f"Dr. Dila (GPU computer): run {job_id} failed", body, ["dr-dila", "gpu-computer", "run-failed"])
+        self.queue(f"Dilas (GPU computer): run {job_id} failed", body, ["dr-dila", "gpu-computer", "run-failed"])
         self.flush()
 
     def tick(self, log: Path) -> None:
@@ -169,7 +169,7 @@ class AutoReporter:
             if new:
                 body = "\n".join([where(), f"Warnings and errors since the last report ({len(new)} lines):",
                                   "", "```", *new[-400:], "```"])
-                self.queue("Dr. Dila (GPU computer): problems in the last hours", body, ["dr-dila", "gpu-computer", "log"])
+                self.queue("Dilas (GPU computer): problems in the last hours", body, ["dr-dila", "gpu-computer", "log"])
             self.last_batch = time.time()
             self._save_state()
         self.flush()

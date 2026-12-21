@@ -1,5 +1,5 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dr. Dila mockup</title>
-<meta name="claude:search" content="A clickable six-step mockup of Dr. Dila, a simple desktop app for building Bayesian phylogenetic trees with MrBayes on a home GPU computer. A step bar leads through data, model, run settings, a review-and-check step, live progress and results. Each option notes the real MrBayes or BEAGLE setting it controls, errors appear beside their controls, advanced settings show when they differ from defaults, and settings can be saved and reused.">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dilas mockup</title>
+<meta name="claude:search" content="A clickable six-step mockup of Dilas, a simple desktop app for building Bayesian phylogenetic trees with MrBayes on a home GPU computer. A step bar leads through data, model, run settings, a review-and-check step, live progress and results. Each option notes the real MrBayes or BEAGLE setting it controls, errors appear beside their controls, advanced settings show when they differ from defaults, and settings can be saved and reused.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f8f9,#10191e);--card:light-dark(#fff,#16232a);--ink:light-dark(#121212,#e8eef1);--mut:light-dark(#5b6770,#9fb0ba);--ln:light-dark(#d3dde2,#2e4350);--ac:light-dark(#1f6a8a,#6fb3d3);--acs:light-dark(#e2eff5,#1b3440);--ok:light-dark(#1d7a3a,#5fd38a);--err:light-dark(#b3261e,#ff8a80);--errs:light-dark(#fdecea,#3d1715);--wrn:light-dark(#8a5a00,#f0c060);--wrns:light-dark(#fff4dc,#3a2f12);--inf:light-dark(#3b5563,#a9c3d0);--infs:light-dark(#eef3f6,#1b2a32)}
@@ -44,7 +44,7 @@ ul.issues{list-style:none;padding:0;margin:6px 0}ul.issues li{display:flex;flex-
 .hide{display:none!important}.ft{color:var(--mut);font-size:13px;margin-top:12px}
 @media(max-width:600px){ol.steps button span{display:none}h1{font-size:30px}}
 </style></head><body><main>
-<header><h1>Dr. Dila</h1><span class="sub">Bayesian trees with MrBayes, run on the home GPU computer</span></header>
+<header><h1>Dilas</h1><span class="sub">Bayesian trees with MrBayes, run on the home GPU computer</span></header>
 <div class="status" id="st"><span><span class="dot"></span><span id="stx">GPU computer connected: NVIDIA GPU</span></span><button id="sim">Preview: GPU computer switched off</button></div>
 <div class="banner" role="alert">The GPU computer cannot be reached. Please ask someone at home to switch it on.</div>
 <ol class="steps" id="steps"></ol>
@@ -160,7 +160,7 @@ $('cal').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i!=null){ca
 const val=e=>e.type=='checkbox'?String(e.checked):e.type=='radio'?(e.checked?e.value:null):e.value;
 const ngen=()=>$('rl').value=='c'?$('ngc').value:$('rl').value;
 const issues=()=>{const I=[],a=(l,s,id,m)=>I.push({l,s,id,m});
-if($('dt').value=='morph')a('err',0,'dt','Morphology data can\'t use the GPU in MrBayes, so Dr. Dila can\'t run it. Choose DNA or protein data.');
+if($('dt').value=='morph')a('err',0,'dt','Morphology data can\'t use the GPU in MrBayes, so Dilas can\'t run it. Choose DNA or protein data.');
 const g=$('ng').value;if(!/^\d+$/.test(g)||+g<2||+g>19)a('err',1,'ng','Gamma categories must be a whole number from 2 to 19.');
 if($('clk').checked&&!cals.length)a('wrn',1,'cal','No calibrations: the tree will be dated in relative units, not millions of years. Add a calibration for ages in time.');
 const n=ngen();if(!/^\d+$/.test(n)||+n<1)a('err',2,'ngc','Run length must be a whole number of steps.');else if(+n<+$('sf').value)a('err',2,'ngc','Run length is shorter than the gap between saved trees, so no trees would be saved. Use more steps.');

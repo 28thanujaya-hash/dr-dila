@@ -1,49 +1,49 @@
-; Inno Setup script for the Dr. Dila laptop app (Windows).
-; Built by .github/workflows/laptop-installer.yml from the PyInstaller folder dist\Dr Dila.
+; Inno Setup script for the Dilas laptop app (Windows).
+; Built by .github/workflows/laptop-installer.yml from the PyInstaller folder dist\Dilas.
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
 
 [Setup]
 AppId={{7B0E3C9A-4C1E-4F6B-9D55-D7D1A0C0D111}
-AppName=Dr. Dila
+AppName=Dilas
 AppVersion={#AppVersion}
-AppPublisher=Dr. Dila
-DefaultDirName={autopf}\Dr Dila
-DefaultGroupName=Dr. Dila
+AppPublisher=Dilas
+DefaultDirName={autopf}\Dilas
+DefaultGroupName=Dilas
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\..\dist
-OutputBaseFilename=Dr-Dila-Setup
+OutputBaseFilename=Dilas-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
-; Shown before installing: who made Dr. Dila and the programs it is built on (made by the build from drdila/credits.py).
+; Shown before installing: who made Dilas and the programs it is built on (made by the build from drdila/credits.py).
 InfoBeforeFile=..\..\dist\credits.txt
-UninstallDisplayName=Dr. Dila
-UninstallDisplayIcon={app}\Dr Dila.exe
+UninstallDisplayName=Dilas
+UninstallDisplayIcon={app}\Dilas.exe
 SetupIconFile=..\..\drdila\app\assets\drdila.ico
 WizardSmallImageFile=..\..\drdila\app\assets\installer-small.bmp
 
 [Tasks]
-Name: "desktopicon"; Description: "Put a Dr. Dila icon on the desktop"; Flags: checkedonce
+Name: "desktopicon"; Description: "Put a Dilas icon on the desktop"; Flags: checkedonce
 Name: "tailscale"; Description: "Open the Tailscale download page (only needed for Connect GPU)"; Flags: unchecked; Check: not TailscaleInstalled
 
 [Files]
-Source: "..\..\dist\Dr Dila\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\..\dist\Dilas\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "..\..\CREDITS.md"; DestDir: "{app}"; DestName: "CREDITS.txt"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Dr. Dila"; Filename: "{app}\Dr Dila.exe"; IconFilename: "{app}\Dr Dila.exe"; AppUserModelID: "DrDila.App"
-Name: "{group}\Dr. Dila credits and licences"; Filename: "{app}\CREDITS.txt"
-Name: "{userdesktop}\Dr. Dila"; Filename: "{app}\Dr Dila.exe"; IconFilename: "{app}\Dr Dila.exe"; Tasks: desktopicon
+Name: "{group}\Dilas"; Filename: "{app}\Dilas.exe"; IconFilename: "{app}\Dilas.exe"; AppUserModelID: "Dilas.App"
+Name: "{group}\Dilas credits and licences"; Filename: "{app}\CREDITS.txt"
+Name: "{userdesktop}\Dilas"; Filename: "{app}\Dilas.exe"; IconFilename: "{app}\Dilas.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "https://tailscale.com/download/windows"; Flags: shellexec postinstall nowait; Tasks: tailscale
-Filename: "{app}\Dr Dila.exe"; Description: "Start Dr. Dila now"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Dilas.exe"; Description: "Start Dilas now"; Flags: postinstall nowait skipifsilent
 
 [Code]
 function TailscaleInstalled: Boolean;
@@ -59,6 +59,6 @@ begin
   if not WizardSilent and
      not FileExists(ExpandConstant('{sysnative}\OpenSSH\ssh.exe')) and
      not FileExists(ExpandConstant('{sys}\OpenSSH\ssh.exe')) then
-    MsgBox('Windows'' built-in SSH client was not found. Dr. Dila needs it only for Connect GPU, to reach the GPU computer.' + #13#10 +
+    MsgBox('Windows'' built-in SSH client was not found. Dilas needs it only for Connect GPU, to reach the GPU computer.' + #13#10 +
            'Turn it on in Settings > Apps > Optional features > OpenSSH Client.', mbInformation, MB_OK);
 end;

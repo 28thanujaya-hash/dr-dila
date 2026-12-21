@@ -105,7 +105,7 @@ def main() -> None:
     M.brand(app)
     home = Path(tempfile.mkdtemp())
     M.HOME, M.PRESETS, M.CURRENT = home, home / "presets", home / "current.json"
-    reports.where = lambda: "Dr. Dila (example) on LAPTOP (Windows 11)"
+    reports.where = lambda: "Dilas (example) on LAPTOP (Windows 11)"
 
     # Connect GPU off (the default): runs on this computer. The stand-ins play both computers.
     w = M.MainWindow(StandIn(), run_async=False, local=StandIn(), use_gpu=False)
@@ -129,7 +129,7 @@ def main() -> None:
     w.poll()
     w.show_step(4)
     shot(w, "5-running.png", height=820)
-    w.pages[5].show_results("C:\\Users\\Example\\Dr Dila results\\primates 1")
+    w.pages[5].show_results("C:\\Users\\Example\\Dilas results\\primates 1")
     w.show_step(5)
     shot(w, "6-results.png", height=900)
 

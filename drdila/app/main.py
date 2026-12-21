@@ -1,4 +1,4 @@
-"""Dr. Dila main window: a step bar, the six screens, and the GPU computer status.
+"""Dilas main window: a step bar, the six screens, and the GPU computer status.
 
 Start it with:  python -m drdila.app
 """
@@ -32,7 +32,7 @@ from .widgets import STYLE, StepButton, Switch, label
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
 CURRENT = HOME / "current_job.json"
-RESULTS = Path.home() / "Dr Dila results"
+RESULTS = Path.home() / "Dilas results"
 STEPS = ["Data", "Model", "Settings", "Review", "Running", "Results"]
 ICON = Path(__file__).parent / "assets"  # drdila.png and drdila.ico (scripts/make_icon.py)
 
@@ -80,7 +80,7 @@ class MainWindow(QMainWindow):
         self.seen = {0}
         self._loading = False
 
-        self.setWindowTitle("Dr. Dila")
+        self.setWindowTitle("Dilas")
         self.resize(900, 820)
         root = QWidget()
         self.setCentralWidget(root)
@@ -89,7 +89,7 @@ class MainWindow(QMainWindow):
         logo = QLabel()
         logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
         head.addWidget(logo)
-        t = QLabel("Dr. Dila")
+        t = QLabel("Dilas")
         t.setStyleSheet("font-size:28px; font-weight:600;")
         head.addWidget(t)
         self.conn = label("Checking the GPU computer…", "help", wrap=False)
@@ -192,19 +192,19 @@ class MainWindow(QMainWindow):
             elif fix == "signin":
                 pairing.sign_in()  # Tailscale opens its sign-in page in the browser
                 QMessageBox.information(self, "Connect GPU", "Sign in to Tailscale in the browser window that "
-                                        "opened, with the same account as the GPU computer. Dr. Dila connects by "
+                                        "opened, with the same account as the GPU computer. Dilas connects by "
                                         "itself once you are signed in.")
             self.set_reachable(False, pairing.summary(res))
         self.bg(lambda: pairing.check(cfg), done)
 
     def about(self) -> None:
         d = QDialog(self)
-        d.setWindowTitle("About Dr. Dila")
+        d.setWindowTitle("About Dilas")
         v = QVBoxLayout(d)
         top = QHBoxLayout()
         logo = QLabel()
         logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(64, 64))
-        name = QLabel("Dr. Dila")
+        name = QLabel("Dilas")
         name.setStyleSheet("font-size:26px; font-weight:600;")
         top.addWidget(logo)
         top.addWidget(name)
@@ -450,12 +450,12 @@ class MainWindow(QMainWindow):
 
         def done(job_id, err):
             if isinstance(err, (Unreachable, NotReady)):
-                QMessageBox.warning(self, "Dr. Dila", str(err))
+                QMessageBox.warning(self, "Dilas", str(err))
                 if isinstance(err, Unreachable):
                     self.set_reachable(False)
                 return
             if err:
-                QMessageBox.critical(self, "Dr. Dila", f"The job couldn't be sent: {err}")
+                QMessageBox.critical(self, "Dilas", f"The job couldn't be sent: {err}")
                 return
             self.job_id, self.job_on_gpu = job_id, on_gpu
             HOME.mkdir(parents=True, exist_ok=True)
@@ -504,7 +504,7 @@ class MainWindow(QMainWindow):
             return
         s, job = self.settings, self.job_id
         self.results_dir = None
-        self.bg(lambda: self.job_computer().resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "Dr. Dila", str(e)) or self.fetch_results())
+        self.bg(lambda: self.job_computer().resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "Dilas", str(e)) or self.fetch_results())
 
     def open_result(self, what: str) -> None:
         if not self.results_dir:
@@ -513,9 +513,9 @@ class MainWindow(QMainWindow):
         if what == "tree":
             tre = next(iter(sorted(p.glob("*.con.tre"))), None)
             if tre is None:
-                QMessageBox.information(self, "Dr. Dila", "This run has no summary tree (model comparison runs don't make one).")
+                QMessageBox.information(self, "Dilas", "This run has no summary tree (model comparison runs don't make one).")
                 return
-            self.tree_window = open_tree_file(str(tre), self)  # Dr. Dila's own viewer
+            self.tree_window = open_tree_file(str(tre), self)  # Dilas's own viewer
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
@@ -572,7 +572,7 @@ class MainWindow(QMainWindow):
                 else:
                     status.setText("Sent. Thank you.")
                     send.setText("Sent")
-            self.bg(lambda: reports.file_issue(f"Dr. Dila: error report ({self.job_status.get('state', 'no run')})",
+            self.bg(lambda: reports.file_issue(f"Dilas: error report ({self.job_status.get('state', 'no run')})",
                                                body, ["dr-dila", "laptop"], cfg), done)
         send.clicked.connect(do_send)
         h.addWidget(copy)
@@ -592,19 +592,19 @@ def _log_errors() -> None:
         text = "".join(traceback.format_exception(kind, value, tb))
         with open(HOME / "app.log", "a") as f:
             f.write(text + "\n")
-        QMessageBox.critical(None, "Dr. Dila", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
+        QMessageBox.critical(None, "Dilas", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
     sys.excepthook = hook
 
 
 def brand(app: QApplication) -> None:
-    """Dr. Dila's name and icon on every window, dialog and the taskbar."""
-    app.setApplicationName("Dr. Dila")
-    app.setOrganizationName("Dr. Dila")
+    """Dilas's name and icon on every window, dialog and the taskbar."""
+    app.setApplicationName("Dilas")
+    app.setOrganizationName("Dilas")
     app.setWindowIcon(QIcon(str(ICON / ("drdila.ico" if sys.platform == "win32" else "drdila.png"))))
-    if sys.platform == "win32":  # group the taskbar button under Dr. Dila's own icon, not Python's
+    if sys.platform == "win32":  # group the taskbar button under Dilas's own icon, not Python's
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DrDila.App")  # type: ignore[attr-defined]
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Dilas.App")  # type: ignore[attr-defined]
         except (AttributeError, OSError):
             pass
 
