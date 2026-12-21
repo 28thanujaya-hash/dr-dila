@@ -28,10 +28,16 @@ Both installers are on the [Releases page](../../../releases/tag/laptop-latest).
    Use the Windows account that will own DILAS, and make sure it is an administrator.
 3. If Windows needs to restart to turn on WSL, it says so. Setup continues by itself after
    you log in again.
-4. Answer the questions: your private reports repository and its key (or press Enter to skip both), the Tailscale key (or press Enter
+4. Choose the drive for DILAS. It lists your drives and their free space and suggests
+   the drive other than C: with the most space. Ubuntu, the programs (about 8 GB) and the run
+   folders go there, in `X:\Dilas\WSL`. It needs at least 15 GB free; 30 GB or more is
+   better. Only WSL itself and its Linux kernel (about 1–2 GB) and the small
+   `C:\ProgramData\Dilas` folder stay on C:. If Ubuntu is already on another drive from an
+   earlier attempt, setup moves it.
+5. Answer the questions: your private reports repository and its key (or press Enter to skip both), the Tailscale key (or press Enter
    and sign in with your Tailscale account in the browser), and whether to keep the PC awake
    when plugged in (**yes** is recommended, because runs take days).
-5. When it says **Done**, nothing else is needed. From then on, DILAS starts by itself
+6. When it says **Done**, nothing else is needed. From then on, DILAS starts by itself
    whenever the PC is switched on, even before anyone logs in, with no windows.
 
 What it changes: it turns on WSL2 and installs Ubuntu 24.04, CUDA, BEAGLE, MrBayes 3.2.10,

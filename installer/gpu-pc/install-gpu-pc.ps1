@@ -3,7 +3,8 @@
 #
 # What it does:
 #   1. Checks the NVIDIA GPU and driver.
-#   2. Turns on WSL2 and installs Ubuntu 24.04 (a restart may be needed once).
+#   2. Turns on WSL2 and installs Ubuntu 24.04 on the drive you choose
+#      (a restart may be needed once).
 #   3. Inside Ubuntu: CUDA toolkit, BEAGLE, MrBayes 3.2.10, IQ-TREE, the DILAS
 #      service and Tailscale (setup-gpu-pc.sh).
 #   4. Starts everything at boot, hidden: no windows, nothing to click.
@@ -44,12 +45,36 @@ if (-not $wslOk) {
     exit 0
 }
 wsl.exe --update | Out-Null
+
+# Which drive holds Ubuntu (programs ~8 GB + run folders, a few hundred MB per run).
+$drives = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Sort-Object DeviceID
+Write-Host "Ubuntu, the analysis programs (about 8 GB) and the run folders can go on any drive. Free space:"
+foreach ($d in $drives) { Write-Host ("  {0}  {1,6:N0} GB free" -f $d.DeviceID, ($d.FreeSpace / 1GB)) }
+$best = $drives | Where-Object { $_.DeviceID -ne $env:SystemDrive } | Sort-Object FreeSpace -Descending | Select-Object -First 1
+if (-not $best -or $best.FreeSpace -lt 20GB) { $best = $drives | Sort-Object FreeSpace -Descending | Select-Object -First 1 }
+$pick = Read-Host ("Drive letter for DILAS [{0}]" -f $best.DeviceID.TrimEnd(':'))
+if (-not $pick) { $pick = $best.DeviceID }
+$pick = $pick.Trim().TrimEnd(':', '\').ToUpper() + ':'
+$disk = $drives | Where-Object { $_.DeviceID -eq $pick }
+if (-not $disk) { Stop-With "There is no fixed drive $pick on this PC. Run this again and choose one of the drives listed." }
+if ($disk.FreeSpace -lt 15GB) { Stop-With ("$pick has only {0:N0} GB free. DILAS needs at least 15 GB. Run this again and choose another drive." -f ($disk.FreeSpace / 1GB)) }
+$Where = "$pick\Dilas\WSL"
+New-Item -ItemType Directory -Force -Path $Where | Out-Null
+
 $have = (wsl.exe -l -q) -replace "`0", '' | Where-Object { $_.Trim() -eq $Distro }
 if (-not $have) {
-    wsl.exe --install -d $Distro --no-launch
+    wsl.exe --install -d $Distro --no-launch --location $Where
     # Register it with root as the first user (no username/password questions).
     $launcher = Get-Command ubuntu2404.exe -ErrorAction SilentlyContinue
     if ($launcher) { & $launcher.Source install --root } else { wsl.exe -d $Distro -u root -- true }
+}
+# Make sure Ubuntu is on the chosen drive (moves an earlier install, or one an old WSL put on C:).
+$key = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DistributionName -eq $Distro }
+if ($key -and -not $key.BasePath.Replace('\\?\', '').StartsWith($pick, 'OrdinalIgnoreCase')) {
+    Write-Host "Moving Ubuntu to $Where ..."
+    wsl.exe --shutdown
+    wsl.exe --manage $Distro --move $Where
+    if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not be moved to $Where. Run 'wsl --update', then run this again." }
 }
 wsl.exe -d $Distro -u root -- true
 if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Open 'Ubuntu 24.04' from the Start menu once, then run this again." }
