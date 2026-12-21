@@ -1,4 +1,4 @@
-"""Analysis settings for one Dr. Dila run.
+"""Analysis settings for one DILAS run.
 
 Every field maps to a MrBayes 3.2.10 or BEAGLE setting. Defaults follow MrBayes
 (src/bayes.c) unless the field says otherwise. The six-step screens read and
@@ -93,11 +93,11 @@ class AnalysisSettings:
 
     # Step 3: run
     ngen: int = 1_000_000
-    stoprule: bool = True  # Dr. Dila default; MrBayes default is no
-    stopval: float = 0.01  # Dr. Dila default; MrBayes default is 0.05
+    stoprule: bool = True  # DILAS default; MrBayes default is no
+    stopval: float = 0.01  # DILAS default; MrBayes default is 0.05
     nruns: int = 2
     nchains: int = 4
-    samplefreq: int = 1000  # Dr. Dila default; MrBayes default is 500
+    samplefreq: int = 1000  # DILAS default; MrBayes default is 500
     printfreq: int = 1000
     diagnfreq: int = 5000
     checkfreq: int = 1000
@@ -107,7 +107,10 @@ class AnalysisSettings:
     seed: int | None = None
     swapseed: int | None = None
 
-    # GPU (BEAGLE). usebeagle and beagledevice are fixed: Dr. Dila is GPU-only.
+    # Where the run happens. Set by the app from the "Connect your GPU computer" switch, not by the user here.
+    # False: this computer, MrBayes's own CPU code. True: the GPU computer, BEAGLE on the GPU.
+    use_gpu: bool = False
+    # GPU (BEAGLE), used only when use_gpu. usebeagle and beagledevice are then fixed to yes and gpu.
     beagle_precision: str = "single"
     beagle_scaling: str = "dynamic"
 

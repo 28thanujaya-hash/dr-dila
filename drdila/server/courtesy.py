@@ -15,7 +15,7 @@ MrBayes also runs at the lowest CPU priority (see runner.low_priority).
 How "idle" is read:
 * On the Windows PC (WSL): a small hidden helper that the installer starts when
   someone logs in to Windows writes the seconds since the last keyboard or mouse
-  input to C:\\ProgramData\\DrDila\\idle.txt every 20 seconds. If that file
+  input to C:\\ProgramData\\Dilas\\idle.txt every 20 seconds. If that file
   stops being updated (nobody is logged in), the PC counts as idle.
 * On a Linux desktop: `xprintidle`, if installed.
 If neither is available, the PC is treated as in use (half speed), to be safe.
@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-IDLE_FILE = Path("/mnt/c/ProgramData/DrDila/idle.txt")
+IDLE_FILE = Path("/mnt/c/ProgramData/Dilas/idle.txt")
 STALE = 120  # seconds without an update = nobody is logged in to Windows
 
 

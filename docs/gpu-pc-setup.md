@@ -1,7 +1,7 @@
-# Setting up the home GPU computer for Dr. Dila
+# Setting up the GPU computer for DILAS
 
 This guide turns a PC with an NVIDIA graphics card into the machine that runs every
-Dr. Dila analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
+DILAS analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
 MrBayes 3.2.10 built with BEAGLE. Then it checks that MrBayes can see the GPU and measures
 the speed-up.
 
@@ -92,7 +92,7 @@ make -j"$(nproc)"
 sudo make install
 ```
 
-MPI is left out, because Dr. Dila runs all chains in one process on the GPU.
+MPI is left out, because DILAS runs all chains in one process on the GPU.
 
 ## Step 5. Check that MrBayes sees the GPU
 
@@ -145,7 +145,7 @@ grep -i "beagle\|resource" gpu.log | head
 Send back the two `real` times and the `grep` lines. That tells us how big the speed-up is
 before we build the app around it.
 
-## Step 7. Install the Dr. Dila run service
+## Step 7. Install the DILAS run service
 
 The run service waits for jobs from the laptop, runs them on the GPU, and continues an
 interrupted run from its checkpoint after a power cut.
@@ -160,7 +160,7 @@ iqtree2 --version
 If `iqtree2` isn't found after that, download IQ-TREE 2 for Linux from
 https://github.com/iqtree/iqtree2/releases and put `iqtree2` in `/usr/local/bin`.
 
-Install Dr. Dila's Python code and try the service once:
+Install DILAS's Python code and try the service once:
 
 ```bash
 cd ~/dr-dila
@@ -204,8 +204,8 @@ After a restart, `systemctl status drdila-server@YOURNAME` inside Ubuntu should 
 
 ## Step 8. Connect the laptop with Tailscale
 
-Tailscale gives the GPU computer a private address that the laptop can reach from home
-or the office. With Tailscale SSH there are no passwords or keys to manage.
+Tailscale gives the GPU computer a private address that the laptop can reach from
+anywhere. With Tailscale SSH there are no passwords or keys to manage.
 
 **On the GPU computer, inside Ubuntu:**
 
@@ -228,20 +228,21 @@ laptop. Tailscale starts at boot on its own once systemd is on (step 7).
    ```
 
    The first time, accept the host key. It should finish with no error.
-3. Dr. Dila keeps the address in `~/.drdila/config.json`:
+3. DILAS keeps the address in `~/.drdila/config.json`:
 
    ```json
    {"host": "gpu-pc", "user": "YOURNAME", "jobs_dir": "drdila-jobs"}
    ```
 
-If the GPU computer is off, Dr. Dila shows "The GPU computer cannot be reached. Please ask
-someone at home to switch it on."
+In DILAS, turn on **Connect GPU** at the top right. If the GPU computer is off, DILAS
+says "The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU
+to run on this computer."
 
 ### Tailscale SSH: allow the laptop without a browser check
 
 In the Tailscale admin console (https://login.tailscale.com/admin/acls), the default
 policy's `ssh` rule uses `"action": "check"`, which asks for a browser sign-in every few
-hours. Dr. Dila connects in the background, so change it to `"accept"` and include the
+hours. DILAS connects in the background, so change it to `"accept"` and include the
 `drdila` user:
 
 ```json
@@ -250,6 +251,13 @@ hours. Dr. Dila connects in the background, so change it to `"accept"` and inclu
    "users": ["autogroup:nonroot", "root"]}
 ]
 ```
+
+## Updates
+
+Setup installs an updater, `/opt/drdila/update.sh`, which fetches the newest DILAS, reinstalls
+it and restarts the service. When DILAS on the laptop finds a newer version at start and you agree, it runs this too
+(with Connect GPU on); the service user may run that one script with `sudo` and nothing else. It refuses while a run
+is going. To run it by hand inside Ubuntu: `sudo /opt/drdila/update.sh`.
 
 ## If something fails
 

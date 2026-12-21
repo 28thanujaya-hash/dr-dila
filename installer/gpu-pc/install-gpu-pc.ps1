@@ -1,25 +1,26 @@
-# Dr. Dila: set up this Windows PC as the home GPU computer.
+# DILAS: set up this Windows PC as the GPU computer.
 # Started by Install-GPU-Computer.cmd (as administrator). Safe to run again.
 #
 # What it does:
 #   1. Checks the NVIDIA GPU and driver.
 #   2. Turns on WSL2 and installs Ubuntu 24.04 (a restart may be needed once).
-#   3. Inside Ubuntu: CUDA toolkit, BEAGLE, MrBayes 3.2.10, IQ-TREE, the Dr. Dila
+#   3. Inside Ubuntu: CUDA toolkit, BEAGLE, MrBayes 3.2.10, IQ-TREE, the DILAS
 #      service and Tailscale (setup-gpu-pc.sh).
 #   4. Starts everything at boot, hidden: no windows, nothing to click.
-#   5. Starts a tiny hidden idle helper at logon, so Dr. Dila uses the GPU fully
+#   5. Starts a tiny hidden idle helper at logon, so DILAS uses the GPU fully
 #      only when nobody is using the PC, and half while someone is.
 $ErrorActionPreference = 'Stop'
 $Distro = 'Ubuntu-24.04'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Data = Join-Path $env:ProgramData 'DrDila'
+$Data = Join-Path $env:ProgramData 'Dilas'
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 Start-Transcript -Path (Join-Path $Data 'install.log') -Append | Out-Null
 
 function Say($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 function Stop-With($t) { Write-Host ""; Write-Host $t -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
 
-Write-Host "Dr. Dila - GPU computer setup" -ForegroundColor Green
+$Host.UI.RawUI.WindowTitle = "DILAS - GPU computer setup"
+Write-Host "DILAS - GPU computer setup" -ForegroundColor Green
 Write-Host "This takes 30-60 minutes, mostly downloading and building. Keep the PC on and plugged in."
 
 # ---- 1. GPU ----
@@ -36,7 +37,7 @@ if (-not $wslOk) {
     wsl.exe --install --no-distribution
     # Continue automatically after the restart.
     $cmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$($MyInvocation.MyCommand.Path)`""
-    New-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DrDilaSetup' -Value $cmd -Force | Out-Null
+    New-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DilasSetup' -Value $cmd -Force | Out-Null
     Write-Host "WSL was turned on. Windows must restart once; setup continues by itself after you log in again." -ForegroundColor Yellow
     Read-Host "Press Enter to restart now"
     Restart-Computer -Force
@@ -55,7 +56,7 @@ if ($LASTEXITCODE -ne 0) { Stop-With "Ubuntu could not start. Open 'Ubuntu 24.04
 
 # ---- questions, asked once ----
 Say "3/6 A few questions (press Enter to skip any)"
-Write-Host "Error reports: Dr. Dila sends problems from this PC to a PRIVATE GitHub repository by itself,"
+Write-Host "Error reports: DILAS sends problems from this PC to a PRIVATE GitHub repository by itself,"
 Write-Host "because nobody watches this PC. It never sends sequences."
 $reportsRepo = Read-Host "  Your PRIVATE reports repository, as owner/name (Enter to skip)"
 $reportsToken = ''
@@ -67,7 +68,7 @@ $tsKey = Read-Host "  Tailscale auth key (optional)"
 $awake = Read-Host "Keep this PC from sleeping while plugged in? Runs take days. [Y/n]"
 
 # ---- 3. Linux side ----
-Say "4/6 Installing MrBayes with GPU support inside Ubuntu (the long part)"
+Say "4/6 Installing the DILAS analysis engine with GPU support (the long part)"
 $script = (wsl.exe -d $Distro -u root -- wslpath -a ($Here -replace '\\', '/')).Trim() + '/setup-gpu-pc.sh'
 $env:WSLENV = 'TS_AUTHKEY/u:REPORTS_REPO/u:REPORTS_TOKEN/u'
 $env:TS_AUTHKEY = $tsKey; $env:REPORTS_REPO = $reportsRepo; $env:REPORTS_TOKEN = $reportsToken
@@ -80,7 +81,7 @@ wsl.exe -d $Distro -u root -- bash "$script"
 $env:TS_AUTHKEY = ''; $env:REPORTS_TOKEN = ''
 
 # ---- 4. Start at boot, hidden ----
-Say "5/6 Starting Dr. Dila at boot, in the background"
+Say "5/6 Starting DILAS at boot, in the background"
 Copy-Item (Join-Path $Here 'idle-helper.ps1') (Join-Path $Data 'idle-helper.ps1') -Force
 $keep = Join-Path $Data 'keep-wsl-running.vbs'
 "CreateObject(""WScript.Shell"").Run ""wsl.exe -d $Distro --exec sleep infinity"", 0, False" | Set-Content -Encoding ASCII $keep
@@ -90,16 +91,16 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBa
 $me = "$env:USERDOMAIN\$env:USERNAME"
 # WSL belongs to this Windows user; S4U runs it at boot even before anyone logs in, without storing a password.
 $boot = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Highest
-Register-ScheduledTask -TaskName 'Dr Dila GPU service' -Force -Principal $boot -Settings $settings `
+Register-ScheduledTask -TaskName 'DILAS GPU service' -Force -Principal $boot -Settings $settings `
     -Trigger @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn -User $me)) `
     -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$keep`"") | Out-Null
 # The idle helper must run in the logged-in desktop session of whoever uses the PC.
 $users = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
-Register-ScheduledTask -TaskName 'Dr Dila idle helper' -Force -Principal $users -Settings $settings `
+Register-ScheduledTask -TaskName 'DILAS idle helper' -Force -Principal $users -Settings $settings `
     -Trigger (New-ScheduledTaskTrigger -AtLogOn) `
     -Action (New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$idle`"") | Out-Null
-Start-ScheduledTask -TaskName 'Dr Dila GPU service'
-Start-ScheduledTask -TaskName 'Dr Dila idle helper'
+Start-ScheduledTask -TaskName 'DILAS GPU service'
+Start-ScheduledTask -TaskName 'DILAS idle helper'
 
 if ($awake -notmatch '^[nN]') {
     powercfg /change standby-timeout-ac 0
@@ -114,9 +115,9 @@ wsl.exe -d $Distro -u root -- systemctl is-active drdila-server tailscaled
 wsl.exe -d $Distro -u root -- tailscale status
 
 Write-Host ""
-Write-Host "Done. This PC is the Dr. Dila GPU computer, called 'gpu-pc'." -ForegroundColor Green
+Write-Host "Done. This PC is the DILAS GPU computer, called 'gpu-pc'." -ForegroundColor Green
 Write-Host "It starts by itself whenever the PC is switched on. Nothing needs to be opened."
-Write-Host "Next: install Dr. Dila on the laptop, sign in to Tailscale there with the same account, and press Connect."
+Write-Host "Next: install DILAS on the laptop, sign in to Tailscale there with the same account, and turn on Connect GPU."
 Write-Host "Log of this setup: $Data\install.log"
 Stop-Transcript | Out-Null
 Read-Host "Press Enter to close"

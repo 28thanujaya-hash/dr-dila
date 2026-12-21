@@ -1,4 +1,4 @@
-"""Dr. Dila's own tree viewer, so no other program (FigTree) is needed.
+"""DILAS's own tree viewer, so no other program (FigTree) is needed.
 
 Shows MrBayes's summary tree with posterior probabilities, and lets the user
 reroot, collapse and colour clades, switch layouts, and export PNG, SVG or PDF.
@@ -50,7 +50,7 @@ class TreeViewer(QMainWindow):
         super().__init__(parent)
         self.root = root
         self.selected: T.Node | None = None
-        self.setWindowTitle(f"Dr. Dila tree viewer: {title}")
+        self.setWindowTitle(f"DILAS tree viewer: {title}")
         self.setStyleSheet(STYLE)
         self.resize(980, 760)
 
@@ -83,8 +83,9 @@ class TreeViewer(QMainWindow):
         self.font_size.valueChanged.connect(self.draw)
         bar.addWidget(self.font_size)
         bar.addSeparator()
-        for text, fn in (("Export…", self.export), ("Save as Newick…", self.save_newick)):
+        for text, fn in (("Export…", self.export), ("Newick…", self.save_newick)):
             b = QPushButton(text)
+            b.setToolTip("Export as a picture (PNG, PDF or SVG)" if fn == self.export else "Save the tree as it is now as a Newick file")
             b.clicked.connect(fn)
             bar.addWidget(b)
 
@@ -97,11 +98,13 @@ class TreeViewer(QMainWindow):
         h = QHBoxLayout()
         self.hint = QLabel("Click a branch point or a name to choose a clade.")
         h.addWidget(self.hint, 1)
-        self.btn_reroot = QPushButton("Root here")
+        self.btn_reroot = QPushButton("Root")
         self.btn_collapse = QPushButton("Collapse")
         self.btn_colour = QPushButton("Colour…")
-        self.btn_clear = QPushButton("Clear colours")
+        self.btn_clear = QPushButton("Clear")
         self.btn_ladder = QPushButton("Ladderize")
+        self.btn_reroot.setToolTip("Root the tree here")
+        self.btn_clear.setToolTip("Clear all colours")
         self.btn_reroot.clicked.connect(self.reroot_selected)
         self.btn_collapse.clicked.connect(self.toggle_collapse)
         self.btn_colour.clicked.connect(self.colour_selected)
@@ -345,7 +348,7 @@ class TreeViewer(QMainWindow):
                 gen.setFileName(path)
                 gen.setSize(rect.size().toSize())
                 gen.setViewBox(QRectF(0, 0, rect.width(), rect.height()))
-                gen.setTitle("Dr. Dila tree")
+                gen.setTitle("DILAS tree")
                 p = QPainter(gen)
                 self.scene.render(p, QRectF(0, 0, rect.width(), rect.height()), rect)
                 p.end()
@@ -385,7 +388,7 @@ def open_tree_file(path: str, parent=None) -> TreeViewer | None:
     try:
         root = T.read_nexus_tree(Path(path).read_text(errors="replace"))
     except (OSError, T.TreeError) as e:
-        QMessageBox.warning(parent, "Dr. Dila", f"The tree could not be opened: {e}")
+        QMessageBox.warning(parent, "DILAS", f"The tree could not be opened: {e}")
         return None
     w = TreeViewer(root, Path(path).name, parent)
     w.draw()
