@@ -40,6 +40,10 @@ if ! [ -x /usr/local/cuda/bin/nvcc ]; then
   apt-get install -y -q "$CUDA_PKG"
 fi
 export PATH=/usr/local/cuda/bin:$PATH
+# BEAGLE links against libcuda. In WSL the real one is in /usr/lib/wsl/lib (from the Windows
+# driver), which the linker doesn't search; the toolkit's stub is enough to link, and the real
+# libcuda.so.1 is loaded when MrBayes runs.
+export LIBRARY_PATH=/usr/local/cuda/lib64/stubs:/usr/lib/wsl/lib${LIBRARY_PATH:+:$LIBRARY_PATH}
 nvcc --version | tail -1
 
 step "3/9 Check the GPU is visible"
@@ -52,7 +56,9 @@ if ! [ -e /usr/local/lib/libhmsbeagle.so ]; then
   rm -rf $PREFIX/build/beagle-lib
   git clone --branch=$BEAGLE_TAG --depth=1 https://github.com/beagle-dev/beagle-lib.git $PREFIX/build/beagle-lib
   cmake -S $PREFIX/build/beagle-lib -B $PREFIX/build/beagle-lib/build -DCMAKE_INSTALL_PREFIX:PATH=/usr/local \
-        -DBUILD_CUDA=ON -DBUILD_OPENCL=OFF -DBUILD_JNI=OFF
+        -DBUILD_CUDA=ON -DBUILD_OPENCL=OFF -DBUILD_JNI=OFF \
+        -DCMAKE_SHARED_LINKER_FLAGS="-L/usr/local/cuda/lib64/stubs -L/usr/lib/wsl/lib" \
+        -DCMAKE_EXE_LINKER_FLAGS="-L/usr/local/cuda/lib64/stubs -L/usr/lib/wsl/lib"
   make -C $PREFIX/build/beagle-lib/build -j"$(nproc)"
   make -C $PREFIX/build/beagle-lib/build install
   ldconfig
