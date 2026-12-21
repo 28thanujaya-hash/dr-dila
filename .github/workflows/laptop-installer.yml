@@ -43,16 +43,14 @@ jobs:
           Invoke-WebRequest "https://github.com/iqtree/iqtree2/releases/download/v2.4.0/iqtree-2.4.0-Windows.zip" -OutFile iqtree.zip
           Expand-Archive iqtree.zip -DestinationPath iqtree -Force
           $iq = Get-ChildItem iqtree -Recurse -Filter iqtree2.exe | Select-Object -First 1
-          Get-ChildItem iqtree -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
-          # The program and the libraries beside it (it doesn't start without them).
-          Get-ChildItem $iq.Directory.FullName -File | ForEach-Object { Copy-Item $_.FullName $tools }
-          $lic = Get-ChildItem iqtree -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING)' } | Select-Object -First 1
-          if ($lic) { Copy-Item $lic.FullName "$tools/IQ-TREE-LICENSE.txt" } else { Write-Warning "No IQ-TREE licence file found" }
+          # The program and the library beside it (it doesn't start without libiomp5md.dll).
+          Copy-Item $iq.FullName "$tools/iqtree2.exe"
+          Get-ChildItem $iq.Directory.FullName -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $tools }
+          # The IQ-TREE zip has no licence file; IQ-TREE 2 is GPL-2.0 (LICENSE in its source repository).
+          Invoke-WebRequest "https://raw.githubusercontent.com/iqtree/iqtree2/v2.4.0/LICENSE" -OutFile "$tools/IQ-TREE-LICENSE.txt"
           Get-ChildItem $tools
           & "$tools/iqtree2.exe" --version
-          Write-Host "iqtree2 exit code: $LASTEXITCODE"
-          & "$tools/mb.exe" -v
-          Write-Host "mb exit code: $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: A real run on this computer (MrBayes's primates example, ModelFinder, short)
         shell: pwsh
         env:
