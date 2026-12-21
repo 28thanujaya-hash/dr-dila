@@ -51,6 +51,30 @@ jobs:
           Get-ChildItem $tools
           & "$tools/iqtree2.exe" --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Licences and notices of everything bundled
+        shell: pwsh
+        run: |
+          $lic = "dist/Dilas/licenses"
+          New-Item -ItemType Directory -Force $lic | Out-Null
+          $site = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
+          # Python, with the notices of the libraries in its Windows build (OpenSSL, libffi, zlib, ...).
+          $py = python -c "import sys; print(sys.base_prefix)"
+          Copy-Item (Join-Path $py "LICENSE.txt") "$lic/Python-LICENSE.txt"
+          # Qt 5 (LGPL-3.0), from the PyQt5-Qt5 wheel; LGPL-3.0 builds on GPL-3.0, which is also included.
+          Copy-Item (Get-ChildItem $site -Directory -Filter "pyqt5_qt5-*.dist-info" | Select-Object -First 1 | ForEach-Object { Join-Path $_.FullName "LICENSE" }) "$lic/Qt5-LGPL-3.0.txt"
+          Copy-Item LICENSE "$lic/GPL-3.0.txt"
+          # PyQt5's sip module (BSD-2-Clause).
+          $sip = Get-ChildItem $site -Directory -Filter "pyqt5_sip-*.dist-info" | Select-Object -First 1
+          Copy-Item (Get-ChildItem $sip.FullName -Recurse -File -Filter "LICENSE*" | Select-Object -First 1).FullName "$lic/PyQt5-sip-LICENSE.txt"
+          Copy-Item installer/laptop/NOTICES.txt "$lic/NOTICES.txt"
+          Get-ChildItem $lic
+      - name: Source code of the bundled GPL programs (attached to the release, as the GPL asks)
+        shell: pwsh
+        run: |
+          git clone --quiet --depth 1 --branch v2.4.0 --recurse-submodules --shallow-submodules https://github.com/iqtree/iqtree2 src/iqtree2-2.4.0
+          Copy-Item -Recurse third_party/mrbayes src/mrbayes-3.2.10
+          Compress-Archive -Path src/* -DestinationPath dist/Dilas-third-party-source.zip -Force
+          Get-Item dist/Dilas-third-party-source.zip
       - name: A real run on this computer (MrBayes's primates example, ModelFinder, short)
         shell: pwsh
         env:
@@ -78,6 +102,7 @@ jobs:
           path: |
             dist/Dilas-Setup.exe
             dist/Dilas-GPU-Computer-Setup.zip
+            dist/Dilas-third-party-source.zip
       - name: Publish the newest installer
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -88,7 +113,9 @@ jobs:
           files: |
             dist/Dilas-Setup.exe
             dist/Dilas-GPU-Computer-Setup.zip
+            dist/Dilas-third-party-source.zip
           body: |
             Built from ${{ github.sha }}. See docs/installing.md.
             - GPU computer: unzip Dilas-GPU-Computer-Setup.zip and double-click Install-GPU-Computer.cmd.
             - Laptop: double-click Dilas-Setup.exe. Runs happen on the laptop; turn on Connect GPU to use the GPU computer.
+            - Dilas-third-party-source.zip: the source code of MrBayes 3.2.10 and IQ-TREE 2.4.0, which the laptop installer includes (GPL).

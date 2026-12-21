@@ -65,7 +65,13 @@ Copyright notices of the programs DILAS includes or installs, word for word from
 - **BEAGLE 4.0.1** (GPU computer only): "Copyright (c) 2021 Phylogenetic Likelihood Working Group". MIT License.
 - **PyQt5:** "PyQt5 is copyright (c) Riverbank Computing Limited." GNU GPL version 3.
 - **Qt 5:** "Copyright (C) The Qt Company Ltd and other contributors." GNU LGPL version 3.
-- **Python:** "Copyright (c) 2001-2024 Python Software Foundation." (the bundled Python's own notice). PSF License.
+- **Intel OpenMP runtime** (libiomp5md.dll, shipped unmodified with IQ-TREE's Windows build): "Copyright (C) 1997-2014, Intel Corporation. All rights reserved."
+- **PyQt5 sip module:** BSD 2-Clause, with its copyright notice in the installed `licenses/PyQt5-sip-LICENSE.txt`.
+- **Python:** the Python Software Foundation's notice, as shown in About (read from the bundled Python itself). PSF License, installed as `licenses/Python-LICENSE.txt`.
+
+The laptop installer puts every licence text in its `licenses` and `tools` folders, listed in
+`licenses/NOTICES.txt` (from `installer/laptop/NOTICES.txt`). The source code of the bundled
+MrBayes and IQ-TREE is attached to each release as `Dilas-third-party-source.zip`.
 
 - DILAS: GPL-3.0, `LICENSE`.
 - MrBayes: GPL-3.0, `third_party/mrbayes/COPYING`. An unmodified copy of tag `v3.2.10` from

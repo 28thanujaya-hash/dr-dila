@@ -38,6 +38,8 @@ NOTICES = [
      "GNU GPL version 3"),
     ("IQ-TREE 2.4.0 and ModelFinder", "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler.",
      "GNU GPL version 2"),
+    ("Intel OpenMP runtime (shipped with IQ-TREE)", "Copyright (C) 1997-2014, Intel Corporation. All rights reserved.",
+     "redistributed unmodified, as in IQ-TREE's Windows release"),
     ("BEAGLE 4.0.1 (on the GPU computer)", "Copyright (c) 2021 Phylogenetic Likelihood Working Group.", "MIT License"),
     ("PyQt5", "PyQt5 is copyright (c) Riverbank Computing Limited.", "GNU GPL version 3"),
     ("Qt 5", "Copyright (C) The Qt Company Ltd and other contributors.", "GNU LGPL version 3"),
@@ -64,6 +66,7 @@ def about_text() -> str:
     lines += ["Programs included, with their copyright notices:"]
     for name, notice, licence in NOTICES:
         lines += [f"• {name}: {notice} Licence: {licence}."]
+    lines += ["The full licence texts are in the licenses and tools folders where DILAS is installed (NOTICES.txt lists them)."]
     lines += ["", "With thanks to:"] + [f"• {t}" for t in THANKS]
     return "\n".join(lines)
 
