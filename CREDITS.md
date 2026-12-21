@@ -58,6 +58,15 @@ https://doi.org/10.1093/oxfordjournals.molbev.a040524
 
 ## Licence notices
 
+Copyright notices of the programs DILAS includes or installs, word for word from each project's own files:
+
+- **MrBayes 3.2.10:** "Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist" (MrBayes's disclaimer); source files "(c) 2002-2023". GNU GPL version 3.
+- **IQ-TREE 2.4.0 and ModelFinder:** "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler". GNU GPL version 2.
+- **BEAGLE 4.0.1** (GPU computer only): "Copyright (c) 2021 Phylogenetic Likelihood Working Group". MIT License.
+- **PyQt5:** "PyQt5 is copyright (c) Riverbank Computing Limited." GNU GPL version 3.
+- **Qt 5:** "Copyright (C) The Qt Company Ltd and other contributors." GNU LGPL version 3.
+- **Python:** "Copyright (c) 2001-2024 Python Software Foundation." (the bundled Python's own notice). PSF License.
+
 - DILAS: GPL-3.0, `LICENSE`.
 - MrBayes: GPL-3.0, `third_party/mrbayes/COPYING`. An unmodified copy of tag `v3.2.10` from
   https://github.com/NBISweden/MrBayes.

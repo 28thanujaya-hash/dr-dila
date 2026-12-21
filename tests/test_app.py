@@ -310,6 +310,9 @@ def test_about_dialog_opens(win, monkeypatch):
     w.about()
     assert "Divergence Inference of Lineages And Species" in shown["text"]
     assert "Copyright © 2026 Dr. Dilakshini Dayananda" in shown["text"]
+    for notice in ("Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist", "Copyright (c) 2021 Phylogenetic Likelihood Working Group",
+                   "Copyright (C) 2006 by BUI Quang Minh", "Riverbank Computing Limited", "The Qt Company Ltd", "Python Software Foundation"):
+        assert notice in shown["text"]
     assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
 
 
