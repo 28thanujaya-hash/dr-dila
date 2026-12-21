@@ -47,17 +47,34 @@ if (-not $wslOk) {
 wsl.exe --update | Out-Null
 
 # Which drive holds Ubuntu (programs ~8 GB + run folders, a few hundred MB per run).
-$drives = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Sort-Object DeviceID
-Write-Host "Ubuntu, the analysis programs (about 8 GB) and the run folders can go on any drive. Free space:"
-foreach ($d in $drives) { Write-Host ("  {0}  {1,6:N0} GB free" -f $d.DeviceID, ($d.FreeSpace / 1GB)) }
-$best = $drives | Where-Object { $_.DeviceID -ne $env:SystemDrive } | Sort-Object FreeSpace -Descending | Select-Object -First 1
-if (-not $best -or $best.FreeSpace -lt 20GB) { $best = $drives | Sort-Object FreeSpace -Descending | Select-Object -First 1 }
-$pick = Read-Host ("Drive letter for DILAS [{0}]" -f $best.DeviceID.TrimEnd(':'))
-if (-not $pick) { $pick = $best.DeviceID }
-$pick = $pick.Trim().TrimEnd(':', '\').ToUpper() + ':'
-$disk = $drives | Where-Object { $_.DeviceID -eq $pick }
-if (-not $disk) { Stop-With "There is no fixed drive $pick on this PC. Run this again and choose one of the drives listed." }
-if ($disk.FreeSpace -lt 15GB) { Stop-With ("$pick has only {0:N0} GB free. DILAS needs at least 15 GB. Run this again and choose another drive." -f ($disk.FreeSpace / 1GB)) }
+# A numbered list of the real drives; asks again until the answer is one of them.
+$drives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Sort-Object DeviceID)
+$best = $drives | Where-Object { $_.DeviceID -ne $env:SystemDrive -and $_.FileSystem -in @('NTFS', 'ReFS') } | Sort-Object FreeSpace -Descending | Select-Object -First 1
+if (-not $best -or $best.FreeSpace -lt 15GB) { $best = $drives | Sort-Object FreeSpace -Descending | Select-Object -First 1 }
+Write-Host "Choose the drive for DILAS. Ubuntu, the analysis programs (about 8 GB)"
+Write-Host "and the run folders go there. It needs at least 15 GB free."
+$disk = $null
+while (-not $disk) {
+    Write-Host ""
+    for ($i = 0; $i -lt $drives.Count; $i++) {
+        $d = $drives[$i]
+        $name = if ($d.VolumeName) { "  ($($d.VolumeName))" } else { '' }
+        $mark = if ($d.DeviceID -eq $best.DeviceID) { '   <- suggested' } else { '' }
+        Write-Host ("  {0})  {1}  {2,6:N0} GB free{3}{4}" -f ($i + 1), $d.DeviceID, ($d.FreeSpace / 1GB), $name, $mark)
+    }
+    $ans = (Read-Host ("Type the number or the drive letter, or press Enter for {0}" -f $best.DeviceID)).Trim().TrimEnd(':', '\')
+    if (-not $ans) { $c = $best }
+    elseif ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $drives.Count) { $c = $drives[[int]$ans - 1] }
+    elseif ($ans -match '^[A-Za-z]$') { $c = $drives | Where-Object { $_.DeviceID -eq ($ans.ToUpper() + ':') } }
+    else { $c = $null }
+    if (-not $c) { Write-Host "'$ans' is not one of the drives above. Please type one of the numbers or letters shown." -ForegroundColor Yellow; continue }
+    if ($c.FileSystem -notin @('NTFS', 'ReFS')) { Write-Host ("{0} is formatted as {1}. Ubuntu needs an NTFS drive. Please choose another." -f $c.DeviceID, $c.FileSystem) -ForegroundColor Yellow; continue }
+    if ($c.FreeSpace -lt 15GB) { Write-Host ("{0} has only {1:N0} GB free. Please choose a drive with at least 15 GB." -f $c.DeviceID, ($c.FreeSpace / 1GB)) -ForegroundColor Yellow; continue }
+    $ok = Read-Host ("DILAS will go on {0}. Is that right? [Y/n]" -f $c.DeviceID)
+    if ($ok -match '^[nN]') { continue }
+    $disk = $c
+}
+$pick = $disk.DeviceID
 $Where = "$pick\Dilas\WSL"
 New-Item -ItemType Directory -Force -Path $Where | Out-Null
 

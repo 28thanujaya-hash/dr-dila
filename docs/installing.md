@@ -28,8 +28,10 @@ Both installers are on the [Releases page](../../../releases/tag/laptop-latest).
    Use the Windows account that will own DILAS, and make sure it is an administrator.
 3. If Windows needs to restart to turn on WSL, it says so. Setup continues by itself after
    you log in again.
-4. Choose the drive for DILAS. It lists your drives and their free space and suggests
-   the drive other than C: with the most space. Ubuntu, the programs (about 8 GB) and the run
+4. Choose the drive for DILAS. It shows a numbered list of your drives with their free
+   space and suggests the drive other than C: with the most space. Type the number or the
+   letter, or press Enter for the suggestion. A drive that doesn't exist, isn't NTFS or has
+   too little room is refused and it asks again, and it checks with you before going on. Ubuntu, the programs (about 8 GB) and the run
    folders go there, in `X:\Dilas\WSL`. It needs at least 15 GB free; 30 GB or more is
    better. Only WSL itself and its Linux kernel (about 1–2 GB) and the small
    `C:\ProgramData\Dilas` folder stay on C:. If Ubuntu is already on another drive from an
