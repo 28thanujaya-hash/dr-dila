@@ -9,7 +9,6 @@ AppId={{7B0E3C9A-4C1E-4F6B-9D55-D7D1A0C0D111}
 AppName=DILAS
 AppVersion={#AppVersion}
 AppPublisher=DILAS
-AppCopyright=Copyright (c) 2026 Dr. Dilakshini Dayananda
 DefaultDirName={autopf}\Dilas
 DefaultGroupName=DILAS
 DisableProgramGroupPage=yes

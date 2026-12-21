@@ -1,7 +1,5 @@
 # Credits
 
-DILAS: Copyright © 2026 Dr. Dilakshini Dayananda. The programs DILAS uses keep their own copyright notices, listed below.
-
 DILAS is free software under the GNU General Public License, version 3 (see `LICENSE`).
 It stands on the work of many people. If DILAS helps your research, please cite the
 programs that did the analysis (below), not only DILAS.
@@ -56,10 +54,11 @@ which comes from: Hayasaka K, Gojobori T, Horai S. 1988. Molecular phylogeny and
 primate mitochondrial DNA. *Molecular Biology and Evolution* 5(6): 626–644.
 https://doi.org/10.1093/oxfordjournals.molbev.a040524
 
-## Licence notices
+## Copyrights and licences
 
-Copyright notices of the programs DILAS includes or installs, word for word from each project's own files:
+Copyrights and licences of DILAS and of the programs it includes or installs, together in one list (each word for word from the project's own files):
 
+- **DILAS:** "Copyright © 2026 Dr. Dilakshini Dayananda". GNU GPL version 3, `LICENSE`.
 - **MrBayes 3.2.10:** "Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist" (MrBayes's disclaimer); source files "(c) 2002-2023". GNU GPL version 3.
 - **IQ-TREE 2.4.0 and ModelFinder:** "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler". GNU GPL version 2.
 - **BEAGLE 4.0.1** (GPU computer only): "Copyright (c) 2021 Phylogenetic Likelihood Working Group". MIT License.

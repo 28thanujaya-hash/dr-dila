@@ -34,6 +34,7 @@ CITATIONS = [
 # main/main.cpp, BEAGLE 4.0.1's LICENSE, PyQt5's dist-info and Qt's About text. Python's is its own
 # sys.copyright, so it always matches the Python inside the installed app.
 NOTICES = [
+    ("DILAS", COPYRIGHT + ".", "GNU GPL version 3"),
     ("MrBayes 3.2.10", "Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist; source files (c) 2002-2023.",
      "GNU GPL version 3"),
     ("IQ-TREE 2.4.0 and ModelFinder", "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler.",
@@ -58,12 +59,12 @@ THANKS = [
 
 
 def about_text() -> str:
-    lines = [f"DILAS {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.", COPYRIGHT + ".",
-             "Free software under the GNU General Public License, version 3.", "",
+    lines = [f"DILAS {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.",
+             "",
              "Please cite the programs that did your analysis:", ""]
     for what, ref in CITATIONS:
         lines += [f"{what}:", ref, ""]
-    lines += ["Programs included, with their copyright notices:"]
+    lines += ["Copyrights and licences (DILAS and the programs it includes). All are free software and come with no warranty; see each licence:"]
     for name, notice, licence in NOTICES:
         lines += [f"• {name}: {notice} Licence: {licence}."]
     lines += ["The full licence texts are in the licenses and tools folders where DILAS is installed (NOTICES.txt lists them)."]
