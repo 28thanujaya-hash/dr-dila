@@ -16,6 +16,16 @@ $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Data = Join-Path $env:ProgramData 'Dilas'
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 Start-Transcript -Path (Join-Path $Data 'install.log') -Append | Out-Null
+# Any unexpected error: show it and keep the window open, instead of the window just closing.
+trap {
+    Write-Host ""
+    Write-Host "Setup stopped with an error:" -ForegroundColor Red
+    Write-Host ($_ | Out-String) -ForegroundColor Red
+    Write-Host "Please take a photo of this window. The full log is in $Data\install.log" -ForegroundColor Yellow
+    try { Stop-Transcript | Out-Null } catch {}
+    Read-Host "Press Enter to close"
+    exit 1
+}
 
 function Say($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 function Stop-With($t) { Write-Host ""; Write-Host $t -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
@@ -62,7 +72,7 @@ while (-not $disk) {
         $mark = if ($d.DeviceID -eq $best.DeviceID) { '   <- suggested' } else { '' }
         Write-Host ("  {0})  {1}  {2,6:N0} GB free{3}{4}" -f ($i + 1), $d.DeviceID, ($d.FreeSpace / 1GB), $name, $mark)
     }
-    $ans = (Read-Host ("Type the number or the drive letter, or press Enter for {0}" -f $best.DeviceID)).Trim().TrimEnd(':', '\')
+    $ans = (Read-Host ("Type the number or the drive letter, or press Enter for {0}" -f $best.DeviceID.TrimEnd(':'))).Trim().TrimEnd(':', '\')
     if (-not $ans) { $c = $best }
     elseif ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $drives.Count) { $c = $drives[[int]$ans - 1] }
     elseif ($ans -match '^[A-Za-z]$') { $c = $drives | Where-Object { $_.DeviceID -eq ($ans.ToUpper() + ':') } }
