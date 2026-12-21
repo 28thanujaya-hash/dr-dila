@@ -238,14 +238,6 @@ In Dilas, turn on **Connect GPU** at the top right. If the GPU computer is off, 
 says "The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU
 to run on this computer."
 
-### Keep both computers signed in
-
-In the Tailscale admin console (https://login.tailscale.com/admin/machines), open the
-**…** menu next to each of the two computers and choose **Disable key expiry**. Otherwise
-Tailscale asks each computer to sign in again after 180 days, and Connect GPU stops working
-until someone does. With it disabled, both computers stay signed in, like a saved Wi-Fi
-network.
-
 ### Tailscale SSH: allow the laptop without a browser check
 
 In the Tailscale admin console (https://login.tailscale.com/admin/acls), the default
