@@ -349,7 +349,7 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   ![Citation](images/citation.png)
 
 - **Burn-in**: the share of early samples to throw away, taken before the runs settled. Default
-  25%. Move the slider, then press **Resummarise**.
+  25%. Move the slider, then press **Re-summarise**.
 - **Tree file format**: **With support values (FigTree format)** (default; opens in FigTree and
   most tree programs) or **Simple Newick**.
 - **Advanced: consensus**
@@ -357,7 +357,7 @@ When the run finishes, the results are copied to your **DILAS results** folder a
     of the trees. **All compatible groups** also adds smaller groups that fit.
   - **List the most probable trees (credible set)**: also lists the individual trees that make
     up most of the probability.
-- **Resummarise**: re-makes the summary tree and tables on the GPU
+- **Re-summarise**: re-makes the summary tree and tables on the GPU
   computer with the new burn-in and options, without re-running MrBayes. It takes a minute.
 
 **Is the run good?** Before using a tree, check that the agreement between runs reached your
@@ -424,8 +424,8 @@ list for DILAS and every program it includes). After a run, the **Citation** but
 Results screen gives the references for that run alone. **Copy** copies the references, ready to paste
 into a manuscript. **Close** closes it.
 
-**Updating DILAS.** DILAS looks for a newer version each time it starts, and **Update** in the
-About window looks now. When there is one, it asks before doing anything. It updates this
+**Updating DILAS.** There is no update button: DILAS looks for a newer version each time it
+starts. When there is one, it asks before doing anything. It updates this
 computer (it downloads the new installer, closes and installs) and, with Connect GPU on, the GPU
 computer too (in the background). Your settings, saved settings and results are kept. An update
 never interrupts a run: if one is going, DILAS asks you to update after it finishes. Only the

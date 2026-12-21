@@ -790,7 +790,7 @@ class ResultsPage(Page):
         tp = QCheckBox("List the most probable trees (credible set)")
         self.row(None, tp, cmd="MrBayes: sumt calctreeprobs=yes", bind=self.bind(tp, "calctreeprobs", default=False))
         self.end_advanced()
-        self.resum = QPushButton("Resummarise")
+        self.resum = QPushButton("Re-summarise")
         self.resum.setToolTip("Summarise again with these settings")
         self.resum.clicked.connect(self.app.resummarise)
         self.lay.addWidget(self.resum, 0, Qt.AlignLeft)
