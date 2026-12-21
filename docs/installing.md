@@ -53,6 +53,9 @@ always come first.
    Dilas opens its download page or its sign-in for you. After that it finds the GPU
    computer by itself, and the switch is all anyone touches. The reports key is copied from
    the GPU computer at the same time, so the laptop's **Send error report** button works too.
+3. **Keep both computers signed in:** in the Tailscale admin console
+   (https://login.tailscale.com/admin/machines), choose **Disable key expiry** from the **…**
+   menu next to each computer. Otherwise each one must sign in again after 180 days.
 
 Tailscale is a separate service with its own terms. Each person or organisation using
 Connect GPU uses their own Tailscale account; check its terms for your use.

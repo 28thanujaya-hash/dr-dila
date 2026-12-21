@@ -81,6 +81,10 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
    computer awake, **yes** recommended). When it says **Done**, you are finished with it.
 5. **On your computer:** install Tailscale from https://tailscale.com/download and sign in
    with the **same** account. Then turn on **Connect GPU** ([section 3](#3-connect-gpu-using-a-gpu-computer-optional)).
+6. **Keep both computers signed in:** in Tailscale's admin console
+   (https://login.tailscale.com/admin/machines), open the **…** menu next to each computer and
+   choose **Disable key expiry**. Without this, Tailscale asks each computer to sign in again
+   after 180 days. With it, they stay signed in, like a saved Wi-Fi network.
 
 Tailscale is a separate service. Check its terms for your use. Each person or organisation
 uses their own Tailscale account; Dilas does not include one.
@@ -433,6 +437,7 @@ Add the settings from the Review step's commands (model, run length, runs and ch
 | --- | --- |
 | Red **GPU computer not reachable** and a banner saying it can't be reached | Check that the GPU computer is switched on; Dilas starts there by itself, nobody needs to log in. Wait a minute. Or turn off **Connect GPU** to run on this computer instead. |
 | The banner says Tailscale isn't installed or is signed out on this computer | Turn **Connect GPU** off and on again. Dilas opens Tailscale's download page or sign-in. |
+| Connect GPU stopped working after months of use | A computer's Tailscale sign-in expired. Sign in to Tailscale again on it, then disable key expiry ([section 2](#2-installing)). |
 | The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
 | **Start run** is greyed out | Read the red message under it. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
 | The file check says the sequences are not aligned | All sequences must have the same length. Align them first, then choose the file again. |
