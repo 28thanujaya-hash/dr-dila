@@ -1,8 +1,9 @@
 cff-version: 1.2.0
 message: >-
-  If you use Dr. Dila, please cite the programs that did the analysis
+  If you use DILAS, please cite the programs that did the analysis
   (MrBayes, BEAGLE, and IQ-TREE/ModelFinder if used). See CREDITS.md.
-title: "Dr. Dila: a simple desktop app for MrBayes on a GPU computer"
+title: "DILAS"
+abstract: "Divergence Inference of Lineages And Species. A simple desktop app for Bayesian phylogenetics with MrBayes."
 type: software
 license: GPL-3.0-or-later
 authors:

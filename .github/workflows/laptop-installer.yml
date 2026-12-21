@@ -1,6 +1,6 @@
 name: installers
 
-# Builds Dr-Dila-Setup.exe (laptop) and Dr-Dila-GPU-Computer-Setup.zip. On main, the newest
+# Builds Dilas-Setup.exe (laptop) and Dilas-GPU-Computer-Setup.zip. On main, the newest
 # build is published as the "laptop-latest" pre-release, so there is one stable download link.
 on:
   push:
@@ -24,42 +24,106 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
+          # The commit this build is made from, so the app can tell when a newer one is published.
+          python -c "open('drdila/_build.py', 'w').write('COMMIT = %r\n' % '${{ github.sha }}')"
           pip install ".[app]" pyinstaller
       - name: Quick check that the app starts
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -c "import drdila.app.main, drdila.app.connect, drdila.client.pairing, drdila.reports; print('ok')"
+        run: python -c "import drdila.app.main, drdila.client.local, drdila.server.runjob, drdila.client.pairing, drdila.reports; print('ok')"
       - name: Build the app folder
-        run: pyinstaller --noconfirm --windowed --name "Dr Dila" --collect-submodules drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
+        run: pyinstaller --noconfirm --windowed --name "Dilas" --icon drdila/app/assets/drdila.ico --collect-submodules drdila --collect-data drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
+      - name: Add MrBayes and IQ-TREE, for runs on this computer
+        shell: pwsh
+        run: |
+          $tools = "dist/Dilas/tools"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          # MrBayes 3.2.10's own Windows build (processor only, no BEAGLE), from the MrBayes release page.
+          Invoke-WebRequest "https://github.com/NBISweden/MrBayes/releases/download/v3.2.10/mb_3.2.10_win_x64.exe" -OutFile "$tools/mb.exe"
+          Copy-Item third_party/mrbayes/COPYING "$tools/MrBayes-COPYING.txt"
+          # IQ-TREE 2 for "Choose the best model for me" (ModelFinder).
+          Invoke-WebRequest "https://github.com/iqtree/iqtree2/releases/download/v2.4.0/iqtree-2.4.0-Windows.zip" -OutFile iqtree.zip
+          Expand-Archive iqtree.zip -DestinationPath iqtree -Force
+          $iq = Get-ChildItem iqtree -Recurse -Filter iqtree2.exe | Select-Object -First 1
+          # The program and the library beside it (it doesn't start without libiomp5md.dll).
+          Copy-Item $iq.FullName "$tools/iqtree2.exe"
+          Get-ChildItem $iq.Directory.FullName -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $tools }
+          # The IQ-TREE zip has no licence file; IQ-TREE 2 is GPL-2.0 (LICENSE in its source repository).
+          Invoke-WebRequest "https://raw.githubusercontent.com/iqtree/iqtree2/v2.4.0/LICENSE" -OutFile "$tools/IQ-TREE-LICENSE.txt"
+          Get-ChildItem $tools
+          & "$tools/iqtree2.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Licences and notices of everything bundled
+        shell: pwsh
+        run: |
+          $lic = "dist/Dilas/licenses"
+          New-Item -ItemType Directory -Force $lic | Out-Null
+          $site = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
+          # Python, with the notices of the libraries in its Windows build (OpenSSL, libffi, zlib, ...).
+          $py = python -c "import sys; print(sys.base_prefix)"
+          Copy-Item (Join-Path $py "LICENSE.txt") "$lic/Python-LICENSE.txt"
+          # Qt 5 (LGPL-3.0), from the PyQt5-Qt5 wheel; LGPL-3.0 builds on GPL-3.0, which is also included.
+          Copy-Item (Get-ChildItem $site -Directory -Filter "pyqt5_qt5-*.dist-info" | Select-Object -First 1 | ForEach-Object { Join-Path $_.FullName "LICENSE" }) "$lic/Qt5-LGPL-3.0.txt"
+          Copy-Item LICENSE "$lic/GPL-3.0.txt"
+          # PyQt5's sip module (BSD-2-Clause).
+          $sip = Get-ChildItem $site -Directory -Filter "pyqt5_sip-*.dist-info" | Select-Object -First 1
+          Copy-Item (Get-ChildItem $sip.FullName -Recurse -File -Filter "LICENSE*" | Select-Object -First 1).FullName "$lic/PyQt5-sip-LICENSE.txt"
+          Copy-Item installer/laptop/NOTICES.txt "$lic/NOTICES.txt"
+          Get-ChildItem $lic
+      - name: Source code of the bundled GPL programs (attached to the release, as the GPL asks)
+        shell: pwsh
+        run: |
+          git clone --quiet --depth 1 --branch v2.4.0 --recurse-submodules --shallow-submodules https://github.com/iqtree/iqtree2 src/iqtree2-2.4.0
+          Copy-Item -Recurse third_party/mrbayes src/mrbayes-3.2.10
+          Compress-Archive -Path src/* -DestinationPath dist/Dilas-third-party-source.zip -Force
+          Get-Item dist/Dilas-third-party-source.zip
+      - name: A real run on this computer (MrBayes's primates example, ModelFinder, short)
+        shell: pwsh
+        env:
+          DRDILA_MB: ${{ github.workspace }}/dist/Dilas/tools/mb.exe
+          DRDILA_IQTREE: ${{ github.workspace }}/dist/Dilas/tools/iqtree2.exe
+        run: |
+          python installer/laptop/smoke_run.py third_party/mrbayes/examples/primates.nex
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Build the installer
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           $ver = python -c "import drdila; print(drdila.__version__)"
+          python -c "from drdila import credits; open('dist/credits.txt', 'w', encoding='utf-8-sig').write(credits.about_text().replace(chr(10), chr(13) + chr(10)))"
           & $iscc "/DAppVersion=$ver" installer/laptop/drdila.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-Item dist/Dr-Dila-Setup.exe
+          Get-Item dist/Dilas-Setup.exe
+      - name: Version file for the app's Update check
+        shell: pwsh
+        run: |
+          python -c "import json, drdila; json.dump({'version': drdila.__version__, 'commit': '${{ github.sha }}'}, open('dist/latest.json', 'w'))"
       - name: Zip the GPU computer installer
         shell: pwsh
-        run: Compress-Archive -Path installer/gpu-pc/* -DestinationPath dist/Dr-Dila-GPU-Computer-Setup.zip -Force
+        run: Compress-Archive -Path installer/gpu-pc/* -DestinationPath dist/Dilas-GPU-Computer-Setup.zip -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: Dr-Dila-installers
+          name: Dilas-installers
           path: |
-            dist/Dr-Dila-Setup.exe
-            dist/Dr-Dila-GPU-Computer-Setup.zip
+            dist/Dilas-Setup.exe
+            dist/Dilas-GPU-Computer-Setup.zip
+            dist/Dilas-third-party-source.zip
+            dist/latest.json
       - name: Publish the newest installer
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: laptop-latest
-          name: Dr. Dila installers (newest)
+          name: Dilas installers (newest)
           prerelease: true
           files: |
-            dist/Dr-Dila-Setup.exe
-            dist/Dr-Dila-GPU-Computer-Setup.zip
+            dist/Dilas-Setup.exe
+            dist/Dilas-GPU-Computer-Setup.zip
+            dist/Dilas-third-party-source.zip
+            dist/latest.json
           body: |
             Built from ${{ github.sha }}. See docs/installing.md.
-            - GPU computer: unzip Dr-Dila-GPU-Computer-Setup.zip and double-click Install-GPU-Computer.cmd.
-            - Laptop: double-click Dr-Dila-Setup.exe, then open Dr. Dila and press Connect.
+            - GPU computer: unzip Dilas-GPU-Computer-Setup.zip and double-click Install-GPU-Computer.cmd.
+            - Laptop: double-click Dilas-Setup.exe. Runs happen on the laptop; turn on Connect GPU to use the GPU computer.
+            - Dilas-third-party-source.zip: the source code of MrBayes 3.2.10 and IQ-TREE 2.4.0, which the laptop installer includes (GPL).

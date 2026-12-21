@@ -1,0 +1,99 @@
+"""The Citation button on the Results screen: a methods paragraph and the references for one run.
+
+Only what the run really used is cited: BEAGLE only if the run used the GPU computer, and
+IQ-TREE/ModelFinder only if ModelFinder chose the model.
+"""
+
+from __future__ import annotations
+
+from . import __version__
+from .credits import (BEAGLE3_REF, BEAGLE_REF, DILAS_REF, IQTREE_REF, MODELFINDER_REF, MRBAYES_REF,
+                      apa_sorted, html_ref, plain)
+from .settings import AnalysisSettings, SiteModel
+
+
+RATE_SUFFIX = {"equal": "", "gamma": "+G", "propinv": "+I", "invgamma": "+I+G"}
+CLOCKS = {
+    "strict": "a strict clock",
+    "cpp": "the compound Poisson relaxed clock",
+    "tk02": "the autocorrelated lognormal (TK02) relaxed clock",
+    "wn": "the white noise relaxed clock",
+    "igr": "the independent gamma rates relaxed clock",
+    "iln": "the independent lognormal rates relaxed clock",
+    "mixed": "a mixture of relaxed clock models",
+}
+NUMBERS = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight"}
+
+
+def model_name(m: SiteModel, data_type: str) -> str:
+    rates = RATE_SUFFIX.get(m.rates, f" with {m.rates} rates")
+    if data_type == "protein":
+        if m.protein_model == "mixed":
+            return "a mixed amino acid model prior" + (f" ({rates[1:]})" if rates else "")
+        return m.protein_model.upper() + ("+F" if m.protein_empirical_freqs else "") + rates
+    if m.dna_model == "MIXED":
+        return "reversible-jump averaging over all time-reversible models (nst=mixed)" + (f" with {rates[1:]}" if rates else "")
+    return m.dna_model + rates
+
+
+def _count(n: int) -> str:
+    return NUMBERS.get(n, str(n))
+
+
+def methods(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
+    """A methods paragraph for this run, in plain words, matching its real settings."""
+    used_mf = s.use_modelfinder and not s.partitions
+    out = [f"Bayesian phylogenetic analysis was carried out in MrBayes 3.2.10 (Ronquist et al., 2012), run with DILAS {__version__} (Dayananda, 2026)."]
+    if s.partitions:
+        out.append(f"The alignment was divided into {len(s.partitions)} partitions, each with its own model: "
+                   + "; ".join(f"{p.name}, {model_name(p.model, s.data_type)}" for p in s.partitions) + ".")
+    elif used_mf:
+        out.append(f"The substitution model, {model_name(s.model, s.data_type)}, was chosen with ModelFinder "
+                   "(Kalyaanamoorthy et al., 2017) in IQ-TREE 2 (Minh et al., 2020) from the models available in MrBayes.")
+    else:
+        out.append(f"The substitution model was {model_name(s.model, s.data_type)}.")
+    if s.clock:
+        out.append(f"Branch lengths followed {CLOCKS.get(s.clock_model, s.clock_model + ' clock')} with "
+                   f"{len(s.calibrations)} calibration(s).")
+    heated = s.nchains - 1
+    chains = (f"{s.nchains} chains each (one cold and {heated} heated, temperature {s.temp:g})" if heated
+              else "a single chain each")
+    gens = generations or s.ngen
+    out.append(f"{_count(s.nruns)} independent runs of {chains} were run for {gens:,} generations, "
+               f"sampling every {s.samplefreq:,} generations.")
+    if s.stoprule and generations and generations < s.ngen:
+        out.append(f"The analysis stopped when the average standard deviation of split frequencies fell below {s.stopval:g}"
+                   + (f" (final value {asdsf:.4f})." if asdsf is not None else "."))
+    elif asdsf is not None:
+        out.append(f"The final average standard deviation of split frequencies was {asdsf:.4f}.")
+    if s.stepping_stone:
+        out.append("The marginal likelihood was estimated by stepping-stone sampling.")
+    else:
+        kind = "50% majority-rule" if s.contype == "halfcompat" else "all-compatible"
+        out.append(f"The first {round(s.burninfrac * 100)}% of samples were discarded as burn-in, and a {kind} "
+                   "consensus tree with posterior probabilities was made from the remaining trees.")
+    if on_gpu:
+        out.append("Likelihood calculations used GPU acceleration with the BEAGLE library (Ayres et al., 2012, 2019).")
+    return " ".join(out)
+
+
+def references(s: AnalysisSettings, on_gpu: bool) -> list[str]:
+    """The run's reference list, APA 7th edition, alphabetical; *...* marks italics."""
+    refs = [DILAS_REF, MRBAYES_REF]
+    if s.use_modelfinder and not s.partitions:
+        refs += [MODELFINDER_REF, IQTREE_REF]
+    if on_gpu:
+        refs += [BEAGLE3_REF, BEAGLE_REF]
+    return apa_sorted(refs)
+
+
+def citation_text(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
+    return ("Methods\n\n" + methods(s, on_gpu, generations, asdsf) + "\n\nReferences\n\n"
+            + "\n\n".join(plain(r) for r in references(s, on_gpu)))
+
+
+def citation_html(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
+    """The same, with italics, for pasting into Word."""
+    import html
+    return (f"<h3>Methods</h3><p>{html.escape(methods(s, on_gpu, generations, asdsf), quote=False)}</p><h3>References</h3>"
+            + "".join(f"<p>{html_ref(r)}</p>" for r in references(s, on_gpu)))

@@ -1,7 +1,7 @@
 [project]
 name = "drdila"
 version = "0.1.0"
-description = "Dr. Dila: a simple, GPU-only front end for MrBayes"
+description = "DILAS: a simple desktop app for Bayesian phylogenetics with MrBayes, on this computer or a GPU computer"
 requires-python = ">=3.10"
 license = {text = "GPL-3.0-or-later"}
 authors = [{name = "Dilakshini Dayananda"}]
@@ -18,6 +18,9 @@ drdila = "drdila.app.main:main"
 
 [tool.setuptools]
 packages = ["drdila", "drdila.server", "drdila.client", "drdila.app"]
+
+[tool.setuptools.package-data]
+"drdila.app" = ["assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

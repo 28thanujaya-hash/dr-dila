@@ -125,7 +125,7 @@ def lines(text):
 
 
 def test_block_basic():
-    b = lines(build(own(), run_name="job1"))
+    b = lines(build(own(use_gpu=True), run_name="job1"))
     assert b[0] == "begin mrbayes;" and b[-1] == "end;"
     assert "set usebeagle=yes beagledevice=gpu beagleprecision=single beaglescaling=dynamic;" in b
     assert "outgroup Mouse;" in b
@@ -282,3 +282,11 @@ def test_calibration_ages_are_read():
     assert cal_age("offsetexponential(55,60)") == 60 and cal_age("truncatednormal(10,20,2)") == 20
     assert cal_age("lognormal(30,5)") == 30 and cal_age("offsetgamma(1,40,3)") == 40
     assert cal_age("nonsense") is None and cal_age("uniform(1)") is None
+
+
+def test_block_on_this_computer_has_no_beagle():
+    """Runs on this computer use MrBayes's own CPU code: the Windows build has no BEAGLE."""
+    b = lines(build(own(), run_name="job1"))
+    assert not any("beagle" in x for x in b)
+    b = lines(build(own(seed=7), run_name="job1"))
+    assert "set seed=7;" in b and not any("beagle" in x for x in b)

@@ -1,10 +1,11 @@
-"""Small building blocks shared by the Dr. Dila screens."""
+"""Small building blocks shared by the DILAS screens."""
 
 from __future__ import annotations
 
 from typing import Any, Callable
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtWidgets import (
     QAbstractButton, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
@@ -22,10 +23,10 @@ QLabel[role="error"] {{ background: #fdecea; color: #b3261e; border: 1px solid #
 QLabel[role="warning"] {{ background: #fff4dc; color: #8a5a00; border: 1px solid #8a5a00; border-radius: 6px; padding: 6px; }}
 QLabel[role="note"] {{ background: #eef3f6; color: #3b5563; border: 1px solid #d3dde2; border-radius: 6px; padding: 6px; }}
 QLabel[role="banner"] {{ background: #fdecea; color: #b3261e; border: 1px solid #b3261e; border-radius: 8px; padding: 10px; font-weight: 600; }}
-QPushButton {{ min-height: 34px; padding: 0 14px; }}
+QPushButton {{ min-height: 36px; max-height: 36px; min-width: 112px; padding: 0 14px; }}
 QPushButton[role="primary"] {{ background: {ACCENT}; color: white; font-weight: 600; border-radius: 6px; }}
 QPushButton[role="primary"]:disabled {{ background: #9fb6c2; }}
-QPushButton[role="step"] {{ min-height: 44px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
+QPushButton[role="step"] {{ min-height: 44px; max-height: 44px; min-width: 0px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
 QPushButton[role="step"][state="cur"] {{ background: {ACCENT}; color: white; }}
 QPushButton[role="step"][state="done"] {{ background: #e2eff5; border-color: {ACCENT}; }}
 QPushButton[role="step"][bad="true"] {{ border-bottom: 3px solid #b3261e; }}
@@ -184,3 +185,65 @@ class StepButton(QPushButton):
         self.setProperty("state", state)
         self.setProperty("bad", "true" if bad else "false")
         restyle(self)
+
+
+class Switch(QCheckBox):
+    """The Connect GPU control: a white button holding a sliding pill, which shows its own state
+    in its label and colour, like a VPN or Bluetooth toggle. States: off, connecting, connected, offline."""
+
+    PAD = 10
+    LOOK = {  # state: (label, button colour, text colour, pill colour, tooltip)
+        "off": ("Connect GPU", "white", ACCENT, "#b8c2c8",
+                "Runs happen on this computer. Switch on to send them to the GPU computer, through Tailscale."),
+        "connecting": ("Connecting…", "white", ACCENT, "#e0a100", "Looking for the GPU computer."),
+        "connected": ("GPU connected", "#1d7a3a", "white", "#4caf6e",
+                      "New runs go to the GPU computer. Switch off to run on this computer."),
+        "offline": ("GPU offline", "white", "#b3261e", "#d9534f",
+                    "The GPU computer can't be reached. Check that it is switched on, or switch off to run on this computer."),
+    }
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.state = "off"
+        self.setCursor(Qt.PointingHandCursor)
+        self.set_state("off")
+
+    def set_state(self, state: str) -> None:
+        self.state = state
+        text, *_, tip = self.LOOK[state]
+        self.setText(text)
+        self.setToolTip(tip)
+        self.update()
+
+    def sizeHint(self) -> QSize:
+        f = self.font()
+        f.setBold(True)
+        from PyQt5.QtGui import QFontMetrics
+        fm = QFontMetrics(f)
+        widest = max(fm.horizontalAdvance(v[0]) for v in self.LOOK.values())  # no jumping as the label changes
+        return QSize(self.PAD + 40 + 10 + widest + 8 + self.PAD, max(36, fm.height() + 12))
+
+    def hitButton(self, pos) -> bool:
+        return self.rect().contains(pos)
+
+    def paintEvent(self, _e) -> None:
+        _, face, ink, pill, _ = self.LOOK[self.state]
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(face))
+        p.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        h = 20
+        top = (self.height() - h) / 2
+        on = self.isChecked()
+        x = self.PAD
+        p.setBrush(QColor(pill if on else "#b8c2c8"))
+        p.drawRoundedRect(QRectF(x, top, 40, h), h / 2, h / 2)
+        p.setBrush(QColor("white"))
+        p.drawEllipse(QRectF(x + (22 if on else 2), top + 2, h - 4, h - 4))
+        p.setPen(QColor(ink))
+        f = self.font()
+        f.setBold(True)
+        p.setFont(f)
+        tx = x + 40 + 10
+        p.drawText(QRectF(tx, 0, self.width() - tx, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())

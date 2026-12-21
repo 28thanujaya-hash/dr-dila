@@ -1,0 +1,48 @@
+DILAS - copyright notices and licences of the programs included
+================================================================
+
+DILAS
+  Copyright (c) 2026 Dr. Dilakshini Dayananda.
+  GNU General Public License, version 3: LICENSE.txt (also licenses/GPL-3.0.txt).
+  Source: https://github.com/28thanujaya-hash/dr-dila
+
+MrBayes 3.2.10 (tools/mb.exe, the official Windows build, unmodified)
+  "Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist"; source files "(c) 2002-2023".
+  GNU General Public License, version 3: tools/MrBayes-COPYING.txt.
+  Source: https://github.com/NBISweden/MrBayes (tag v3.2.10), also in
+  Dilas-third-party-source.zip on the DILAS releases page.
+
+IQ-TREE 2.4.0 and ModelFinder (tools/iqtree2.exe, the official Windows build, unmodified)
+  "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler".
+  GNU General Public License, version 2: tools/IQ-TREE-LICENSE.txt.
+  Source: https://github.com/iqtree/iqtree2 (tag v2.4.0), also in
+  Dilas-third-party-source.zip on the DILAS releases page.
+
+Intel(R) OpenMP* Runtime Library (tools/libiomp5md.dll)
+  "Copyright (C) 1997-2014, Intel Corporation. All rights reserved."
+  Included unmodified, exactly as shipped in IQ-TREE 2.4.0's official Windows release,
+  which needs it to run.
+
+Qt 5.15 (the Qt5*.dll files and plugins)
+  "Copyright (C) The Qt Company Ltd and other contributors."
+  GNU Lesser General Public License, version 3: licenses/Qt5-LGPL-3.0.txt, which builds on
+  licenses/GPL-3.0.txt. The Qt libraries are separate, unmodified files that can be replaced.
+  Source: https://download.qt.io/archive/qt/5.15/
+
+PyQt5
+  "PyQt5 is copyright (c) Riverbank Computing Limited."
+  GNU General Public License, version 3: licenses/GPL-3.0.txt.
+  Source: https://pypi.org/project/PyQt5/
+
+PyQt5 sip module
+  BSD 2-Clause licence, with its copyright notice: licenses/PyQt5-sip-LICENSE.txt.
+
+Python
+  Python Software Foundation License, with its copyright notices and the notices of the
+  libraries in Python's Windows build: licenses/Python-LICENSE.txt.
+
+The app folder is made with PyInstaller (GPL-2.0 with an exception that allows this use)
+and the installer with Inno Setup.
+
+BEAGLE is not included in this installer. The GPU computer installer downloads and builds it:
+  "Copyright (c) 2021 Phylogenetic Likelihood Working Group", MIT License.
