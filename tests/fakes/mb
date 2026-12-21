@@ -6,7 +6,7 @@ open("seen_job.nex", "w").write(nex)
 append = "append=yes" in nex
 print("   Chain results (100000 generations requested):", flush=True)
 start = 50000 if append else 0
-open("drdila.ckp", "w").write("checkpoint")
+open("drdila.ckp", "w").write("#NEXUS\n[generation: 50000]\nbegin mrbayes;\nend;\n\n")
 for g in range(start, 100001, 10000):
     print(f"      {g} -- [-5700.000] (-5710.000) * [-5701.000] (-5711.000) -- 0:00:0{min(9, (100000 - g) // 10000)}", flush=True)
     if g == 50000:
@@ -17,3 +17,5 @@ for g in range(start, 100001, 10000):
 if os.environ.get("FAKE_MB_STOP"):
     print("   Analysis stopped because convergence diagnostic hit stop value.", flush=True)
 print("   Analysis completed in 1 second", flush=True)
+if os.environ.get("FAKE_MB_FAIL_AFTER_DONE"):
+    sys.exit(4)

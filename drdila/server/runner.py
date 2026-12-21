@@ -57,6 +57,29 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(tmp, path)  # readers never see half a file
 
 
+def _complete(ckp: Path) -> bool:
+    try:
+        return ckp.read_bytes()[-4096:].rstrip().endswith(b"end;")  # MrBayes writes "end;" last
+    except OSError:
+        return False
+
+
+def _usable_checkpoint(ckp: Path) -> bool:
+    """True if there is a whole checkpoint to continue from.
+
+    MrBayes keeps the previous checkpoint as <name>.ckp~ while it writes a new one. If the power
+    went off in the middle of writing, the new file is cut short: fall back to the previous one
+    (MrBayes then trims the sample files back to that generation itself)."""
+    if _complete(ckp):
+        return True
+    old = ckp.with_name(ckp.name + "~")
+    if _complete(old):
+        shutil.copy2(old, ckp)
+        log.warning("checkpoint %s was cut short; continuing from the one before it", ckp)
+        return True
+    return False
+
+
 def low_priority(cmd: list[str]) -> list[str]:
     """Run a command at the lowest CPU and disk priority, where the tools exist."""
     if os.name == "nt":  # on Windows, _background() lowers the priority instead
@@ -178,7 +201,7 @@ class Job:
 
     def run(self, poll: float = 2.0) -> str:
         # Interrupted mid-run (power cut, reboot) with a checkpoint: continue it.
-        resume = self.status.get("state") == "running" and (self.path / f"{RUN}.ckp").exists()
+        resume = self.status.get("state") == "running" and _usable_checkpoint(self.path / f"{RUN}.ckp")
         try:
             nex = self.prepare(resume)
         except Exception as e:  # shown to the user and included in an error report
@@ -218,7 +241,7 @@ class Job:
             state = "failed"
         extra = {"error": mrbayes_reason(tail, code), "log_tail": tail} if state == "failed" else {}
         tries = int(self.status.get("auto_resumes") or 0)
-        if state == "failed" and (self.path / f"{RUN}.ckp").exists() and tries < AUTO_RESUMES:
+        if state == "failed" and not p.finished and _usable_checkpoint(self.path / f"{RUN}.ckp") and tries < AUTO_RESUMES:
             # Stopped mid-run with a checkpoint: nothing is lost, carry on from it.
             log.warning("job %s: MrBayes stopped (%s); continuing from the checkpoint (try %d of %d)",
                         self.path.name, extra["error"], tries + 1, AUTO_RESUMES)

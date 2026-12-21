@@ -37,6 +37,18 @@ def _site_model_cmds(m: SiteModel, data_type: str, applyto: str) -> list[str]:
     return out
 
 
+def checkpoint_every(s: AnalysisSettings) -> int:
+    """checkfreq rounded up to a whole number of samplefreq.
+
+    MrBayes can only continue from a checkpoint (mcmc append=yes) when the checkpoint falls on a
+    sampled generation: it checks generation / (samples - 1) == samplefreq and stops with
+    "Error appending to previous run" otherwise (src/mcmc.c). For example checkfreq=1000 with
+    samplefreq=5000 would make every resume fail.
+    """
+    sf = max(1, s.samplefreq)
+    return max(sf, -(-max(1, s.checkfreq) // sf) * sf)
+
+
 def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str | None = None,
           append: bool = False, alignment: Alignment | None = None) -> str:
     """Return the MrBayes block. Raises InvalidSettings if a check blocks the run.
@@ -109,7 +121,7 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
 
     run = (f"ngen={s.ngen} nruns={s.nruns} nchains={s.nchains} temp={s.temp} "
            f"samplefreq={s.samplefreq} printfreq={s.printfreq} diagnfreq={s.diagnfreq} "
-           f"checkpoint=yes checkfreq={s.checkfreq} filename={run_name}")
+           f"checkpoint=yes checkfreq={checkpoint_every(s)} filename={run_name}")
     if append:
         run += " append=yes"
     elif start_tree_newick:
