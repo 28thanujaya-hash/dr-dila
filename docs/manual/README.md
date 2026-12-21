@@ -120,7 +120,7 @@ that run carries on on the GPU computer and Dr. Dila still shows its progress.
   every 15 seconds. When it is red, a banner explains why, for example "The GPU computer can't
   be reached. Check that it is switched on, or turn off Connect GPU to run on this computer."
 - **Connect GPU**: the switch for using a GPU computer ([section 3](#3-connect-gpu-using-a-gpu-computer-optional)).
-- **About and credits**: who made Dr. Dila and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).
+- **About**: who made Dr. Dila and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).
 
 **The six step buttons** (1 Data, 2 Model, 3 Settings, 4 Review, 5 Running, 6 Results): click
 any of them to go straight to that step. The step you are on is dark blue, and steps you have
@@ -404,7 +404,7 @@ away when a run fails, and a batch of logs every 6 hours if there is anything ne
 
 ## 13. About and citing
 
-Press **About and credits** at the top right. The same credits are shown during installation, and
+Press **About** at the top right. The same credits are shown during installation, and
 `CREDITS.md` and the licences are installed in Dr. Dila's folder.
 
 ![About](images/about.png)

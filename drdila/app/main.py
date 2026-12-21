@@ -96,7 +96,7 @@ class MainWindow(QMainWindow):
         self.gpu_switch.setChecked(self.use_gpu)
         self.gpu_switch.toggled.connect(self.set_use_gpu)
         head.addWidget(self.gpu_switch)
-        about = QPushButton("About and credits")
+        about = QPushButton("About")
         about.setToolTip("Credits, licence and what to cite")
         about.clicked.connect(self.about)
         head.addWidget(about)
