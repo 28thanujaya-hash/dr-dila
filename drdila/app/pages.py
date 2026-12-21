@@ -1,4 +1,4 @@
-"""The six Dilas screens: Data, Model, Run settings, Review, Running, Results.
+"""The six DILAS screens: Data, Model, Run settings, Review, Running, Results.
 
 Each setting shows the MrBayes or BEAGLE command it controls, in small blue
 text, as in the mockup (mockup/index.html).
@@ -689,7 +689,7 @@ class RunningPage(Page):
         h.addStretch()
         self.lay.addLayout(h)
         self.lay.addWidget(label("MrBayes saves a checkpoint (checkpoint=yes). If the computer running it is switched off, "
-                                 "the run continues from it (mcmc append=yes) when it is on again and Dilas is opened.", "cmd"))
+                                 "the run continues from it (mcmc append=yes) when it is on again and DILAS is opened.", "cmd"))
         self.h3("Something went wrong?")
         rep = QPushButton("Send error report…")
         rep.clicked.connect(self.app.error_report)

@@ -1,4 +1,4 @@
-"""Analysis settings for one Dilas run.
+"""Analysis settings for one DILAS run.
 
 Every field maps to a MrBayes 3.2.10 or BEAGLE setting. Defaults follow MrBayes
 (src/bayes.c) unless the field says otherwise. The six-step screens read and
@@ -93,11 +93,11 @@ class AnalysisSettings:
 
     # Step 3: run
     ngen: int = 1_000_000
-    stoprule: bool = True  # Dilas default; MrBayes default is no
-    stopval: float = 0.01  # Dilas default; MrBayes default is 0.05
+    stoprule: bool = True  # DILAS default; MrBayes default is no
+    stopval: float = 0.01  # DILAS default; MrBayes default is 0.05
     nruns: int = 2
     nchains: int = 4
-    samplefreq: int = 1000  # Dilas default; MrBayes default is 500
+    samplefreq: int = 1000  # DILAS default; MrBayes default is 500
     printfreq: int = 1000
     diagnfreq: int = 5000
     checkfreq: int = 1000

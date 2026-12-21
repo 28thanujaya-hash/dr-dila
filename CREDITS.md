@@ -1,10 +1,10 @@
 # Credits
 
-Dilas is free software under the GNU General Public License, version 3 (see `LICENSE`).
-It stands on the work of many people. If Dilas helps your research, please cite the
-programs that did the analysis (below), not only Dilas.
+DILAS is free software under the GNU General Public License, version 3 (see `LICENSE`).
+It stands on the work of many people. If DILAS helps your research, please cite the
+programs that did the analysis (below), not only DILAS.
 
-## Dilas
+## DILAS
 
 - **Created by** Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka.
 - **Software development:** Claude (Anthropic), AI software engineer. Designed and wrote the
@@ -12,7 +12,7 @@ programs that did the analysis (below), not only Dilas.
 
 ## The science: please cite these
 
-| Program | What it does in Dilas | Licence | Cite |
+| Program | What it does in DILAS | Licence | Cite |
 | --- | --- | --- | --- |
 | **MrBayes 3.2.10** (Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team), included in `third_party/mrbayes`; the laptop installer includes MrBayes's own Windows build (`mb_3.2.10_win_x64.exe` from the MrBayes release) | All Bayesian analyses | GPL-3.0 | Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space. *Systematic Biology* 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029 |
 | **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | Runs MrBayes's likelihood calculations on the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 — and the original BEAGLE paper, which MrBayes and BEAGLE also ask you to cite: Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics. *Systematic Biology* 61(1): 170–173. https://doi.org/10.1093/sysbio/syr100 |
@@ -24,7 +24,7 @@ whenever the run used the GPU (Connect GPU on).
 ## The design
 
 - **PhyloSuite** (Dong Zhang and colleagues, https://github.com/dongzhang0725/PhyloSuite, GPL-3.0)
-  inspired Dilas's approach of a friendly desktop front end for phylogenetic programs. Dilas
+  inspired DILAS's approach of a friendly desktop front end for phylogenetic programs. DILAS
   is planned to work as a PhyloSuite window. If you use PhyloSuite, cite: Zhang D, Gao F,
   Jakovlić I, Zou H, Zhang J, Li WX, Wang GT. 2020. PhyloSuite: an integrated and scalable desktop
   platform for streamlined molecular sequence data management and evolutionary phylogenetics
@@ -36,11 +36,11 @@ whenever the run used the GPU (Connect GPU on).
 - The idea of reading a run's commands next to every option follows the MrBayes manual
   (help text in `third_party/mrbayes/src/command.c`).
 
-## Software Dilas is built with or relies on
+## Software DILAS is built with or relies on
 
 | Software | Use | Licence |
 | --- | --- | --- |
-| Python | The language Dilas is written in | PSF License |
+| Python | The language DILAS is written in | PSF License |
 | PyQt5 (Riverbank Computing) and Qt (The Qt Company) | The app's windows and the tree viewer | GPL-3.0 (PyQt5); LGPL-3.0 (Qt) |
 | CUDA Toolkit (NVIDIA) | Lets BEAGLE use the GPU. Downloaded from NVIDIA by the installer, not included here | NVIDIA's own licence |
 | Tailscale | The private link to the GPU computer, used only with Connect GPU. A separate service with its own terms; installed from Tailscale, not included here | BSD-3-Clause (client) |
@@ -49,14 +49,14 @@ whenever the run used the GPU (Connect GPU on).
 | Inno Setup (Jordan Russell and Martijn Laan) | Builds the laptop installer | Inno Setup licence |
 
 Example data in the tests is made up. MrBayes's own example files are in
-`third_party/mrbayes/examples`. The primate example used in the Dilas mockup is MrBayes's `primates.nex`,
+`third_party/mrbayes/examples`. The primate example used in the DILAS mockup is MrBayes's `primates.nex`,
 which comes from: Hayasaka K, Gojobori T, Horai S. 1988. Molecular phylogeny and evolution of
 primate mitochondrial DNA. *Molecular Biology and Evolution* 5(6): 626–644.
 https://doi.org/10.1093/oxfordjournals.molbev.a040524
 
 ## Licence notices
 
-- Dilas: GPL-3.0, `LICENSE`.
+- DILAS: GPL-3.0, `LICENSE`.
 - MrBayes: GPL-3.0, `third_party/mrbayes/COPYING`. An unmodified copy of tag `v3.2.10` from
   https://github.com/NBISweden/MrBayes.
 - The laptop installer also carries two unmodified programs, as separate programs: MrBayes 3.2.10's

@@ -1,4 +1,4 @@
-"""Small building blocks shared by the Dilas screens."""
+"""Small building blocks shared by the DILAS screens."""
 
 from __future__ import annotations
 

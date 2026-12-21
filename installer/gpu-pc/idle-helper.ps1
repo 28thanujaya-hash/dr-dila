@@ -1,6 +1,6 @@
-# Dilas idle helper. Runs hidden while someone is logged in to Windows.
+# DILAS idle helper. Runs hidden while someone is logged in to Windows.
 # Every 20 seconds it writes the seconds since the last keyboard or mouse input
-# to C:\ProgramData\Dilas\idle.txt. The Dilas service (in WSL) reads it:
+# to C:\ProgramData\Dilas\idle.txt. The DILAS service (in WSL) reads it:
 # idle for 5 minutes = full GPU speed, otherwise half. Nothing else is recorded.
 Add-Type @'
 using System; using System.Runtime.InteropServices;

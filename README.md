@@ -1,10 +1,10 @@
-# Dilas
+# DILAS
 
 *Divergence Inference of Lineages And Species*
 
-Dilas is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
+DILAS is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
 It's made for a researcher who doesn't want to use the command line. Runs happen on the
-computer Dilas is installed on. With the **Connect GPU** switch on, they go instead to a
+computer DILAS is installed on. With the **Connect GPU** switch on, they go instead to a
 GPU computer (any PC with a recent NVIDIA graphics card) that uses BEAGLE and CUDA, so runs
 that take days on a laptop finish much faster.
 
@@ -25,11 +25,11 @@ that take days on a laptop finish much faster.
   gets half (it runs 2 seconds, then pauses 2 seconds). It also runs at the lowest CPU
   priority, with no windows. Both numbers can be changed in `deploy/drdila-server.service`.
 - **Error reports are kept privately:** this repository holds code only. Error reports,
-  logs and anything else collected from the people using Dilas go to a separate
+  logs and anything else collected from the people using DILAS go to a separate
   **private** repository of your own, as GitHub issues. Its name and key are entered when the GPU computer is set up and are kept only on your computers, never in this repository. The laptop sends a report
   when its user presses *Send error report* (after a preview). The GPU computer sends by
   itself, because nobody watches it: a failed run at once, and other warnings every 6
-  hours. Sequences are never sent, and Dilas refuses to send to a repository that
+  hours. Sequences are never sent, and DILAS refuses to send to a repository that
   isn't private.
 - **GPU-safe options only:** the app hides the MrBayes options that quietly switch BEAGLE off.
   Those are morphology data, `report ancstates/siterates/possel/siteomega`,
@@ -58,7 +58,7 @@ Run the tests with `pip install -e ".[test,app]"` and then `pytest`.
 
 ## User manual
 
-How to install, connect and use Dilas, screen by screen and button by button:
+How to install, connect and use DILAS, screen by screen and button by button:
 **[docs/manual](docs/manual/README.md)**.
 
 ## Installing
@@ -67,10 +67,10 @@ See **[docs/installing.md](docs/installing.md)**. In short:
 
 1. **GPU computer (a Windows PC with an NVIDIA graphics card):** download `Dilas-GPU-Computer-Setup.zip`
    from [Releases](../../releases/tag/laptop-latest), unzip it, and double-click
-   `Install-GPU-Computer.cmd`. It sets up everything and starts Dilas at every boot, hidden.
+   `Install-GPU-Computer.cmd`. It sets up everything and starts DILAS at every boot, hidden.
 2. **Laptop:** download `Dilas-Setup.exe` from the same page and double-click it. Runs
    happen on the laptop. To use the GPU computer, sign in to Tailscale with the same account
-   and turn on **Connect GPU**. The first time, Dilas opens Tailscale's sign-in if needed.
+   and turn on **Connect GPU**. The first time, DILAS opens Tailscale's sign-in if needed.
 
 For development: `pip install -e ".[app]"` and `python -m drdila.app`.
 
@@ -81,7 +81,7 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 
 - [x] MrBayes 3.2.10 source added
 - [x] Core engine: settings, checks, command writer, progress reader
-- [x] The six Dilas screens (standalone PyQt5 app; can later be added to a PhyloSuite fork as a window)
+- [x] The six DILAS screens (standalone PyQt5 app; can later be added to a PhyloSuite fork as a window)
 - [x] Background run service on the GPU computer that starts at boot and gives way to the PC's user
 - [x] Job sending, progress and results from the laptop; Connect screen for the link
 - [x] Error reports to the private reports repository (button on the laptop, automatic on the GPU computer)
@@ -94,7 +94,7 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 
 Created by Dr. Dilakshini Dayananda (Genetics and Molecular Biology Unit, University of
 Sri Jayewardenepura, Sri Lanka). Software development: Claude (Anthropic), AI software
-engineer. Dilas is a front end: the science is done by **MrBayes** (Ronquist,
+engineer. DILAS is a front end: the science is done by **MrBayes** (Ronquist,
 Huelsenbeck and colleagues), **BEAGLE** (Ayres, Suchard and colleagues) and, when it
 chooses the model, **IQ-TREE 2 / ModelFinder** (Minh, Jermiin, Lanfear and colleagues).
 Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues).
@@ -105,7 +105,7 @@ If you publish results, cite those programs. The full references are in
 
 ## Licence
 
-Dilas is free software under the GNU General Public License, version 3 (see `LICENSE`).
+DILAS is free software under the GNU General Public License, version 3 (see `LICENSE`).
 It has to be: it includes MrBayes, which is GPL-3.0. Anyone may use, study, change and share
 it. Changed versions that are shared must also be GPL-3.0, with their source.
 `third_party/mrbayes` is an unmodified copy of MrBayes tag `v3.2.10` from

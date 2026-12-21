@@ -1,4 +1,4 @@
-"""Who made Dilas possible, and what to cite. Shown on the About screen (see CREDITS.md)."""
+"""Who made DILAS possible, and what to cite. Shown on the About screen (see CREDITS.md)."""
 
 from . import __version__
 
@@ -38,7 +38,7 @@ THANKS = [
 
 
 def about_text() -> str:
-    lines = [f"Dilas {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.",
+    lines = [f"DILAS {__version__}", "", TAGLINE, "", f"Created by {CREATOR}.",
              "Free software under the GNU General Public License, version 3.", "",
              "Please cite the programs that did your analysis:", ""]
     for what, ref in CITATIONS:

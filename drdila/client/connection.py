@@ -197,7 +197,7 @@ class GpuComputer:
     def error_report(self, job_id: str) -> str:
         """Text for the manual "Send error report" button. Never includes sequences."""
         st = self.status(job_id)
-        lines = [f"Dilas {__version__} on {platform.system()} {platform.release()}",
+        lines = [f"DILAS {__version__} on {platform.system()} {platform.release()}",
                  f"Job {job_id}: state {st.get('state')}",
                  f"Error: {st.get('error', 'none recorded')}", "", "Last log lines:"]
         lines += st.get("log_tail", [])

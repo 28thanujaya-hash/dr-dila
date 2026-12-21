@@ -36,7 +36,7 @@ def _check_site_model(m: SiteModel, data_type: str, where: str, out: list[Issue]
     elif m.dna_model not in DNA_MODELS:
         out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: unknown DNA model '{m.dna_model}'."))
     if m.rates not in RATES:
-        out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: rate variation '{m.rates}' isn't offered, because Dilas only uses GPU-supported options."))
+        out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: rate variation '{m.rates}' isn't offered, because DILAS only uses GPU-supported options."))
     # model.c: lset ngammacat accepts 2 <= n < MAX_RATE_CATS (20)
     if not 2 <= m.ngammacat <= 19:
         out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: gamma categories must be between 2 and 19."))
@@ -49,8 +49,8 @@ def check(s: AnalysisSettings) -> list[Issue]:
     # ---- data ----
     if s.data_type == "standard":
         # mcmc.c: BEAGLE is never used for standard (morphology) data
-        add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU, so Dilas can't run it there. Choose DNA or protein data."
-            if s.use_gpu else "Dilas doesn't offer morphology models yet. Choose DNA or protein data.")
+        add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU, so DILAS can't run it there. Choose DNA or protein data."
+            if s.use_gpu else "DILAS doesn't offer morphology models yet. Choose DNA or protein data.")
     elif s.data_type not in DATA_TYPES:
         add(ERROR, STEP_DATA, "data_type", f"Unknown data type '{s.data_type}'.")
     if s.genetic_code not in GENETIC_CODES:

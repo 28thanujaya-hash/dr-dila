@@ -1,4 +1,4 @@
-"""Draw Dilas's icon: a white tree (a small rectangular phylogeny) on the app's blue.
+"""Draw DILAS's icon: a white tree (a small rectangular phylogeny) on the app's blue.
 
 Run from the repository root: python scripts/make_icon.py
 Writes drdila/app/assets/drdila.png (512 px, for windows) and drdila.ico (16 to 256 px,

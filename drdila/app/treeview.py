@@ -1,4 +1,4 @@
-"""Dilas's own tree viewer, so no other program (FigTree) is needed.
+"""DILAS's own tree viewer, so no other program (FigTree) is needed.
 
 Shows MrBayes's summary tree with posterior probabilities, and lets the user
 reroot, collapse and colour clades, switch layouts, and export PNG, SVG or PDF.
@@ -50,7 +50,7 @@ class TreeViewer(QMainWindow):
         super().__init__(parent)
         self.root = root
         self.selected: T.Node | None = None
-        self.setWindowTitle(f"Dilas tree viewer: {title}")
+        self.setWindowTitle(f"DILAS tree viewer: {title}")
         self.setStyleSheet(STYLE)
         self.resize(980, 760)
 
@@ -345,7 +345,7 @@ class TreeViewer(QMainWindow):
                 gen.setFileName(path)
                 gen.setSize(rect.size().toSize())
                 gen.setViewBox(QRectF(0, 0, rect.width(), rect.height()))
-                gen.setTitle("Dilas tree")
+                gen.setTitle("DILAS tree")
                 p = QPainter(gen)
                 self.scene.render(p, QRectF(0, 0, rect.width(), rect.height()), rect)
                 p.end()
@@ -385,7 +385,7 @@ def open_tree_file(path: str, parent=None) -> TreeViewer | None:
     try:
         root = T.read_nexus_tree(Path(path).read_text(errors="replace"))
     except (OSError, T.TreeError) as e:
-        QMessageBox.warning(parent, "Dilas", f"The tree could not be opened: {e}")
+        QMessageBox.warning(parent, "DILAS", f"The tree could not be opened: {e}")
         return None
     w = TreeViewer(root, Path(path).name, parent)
     w.draw()

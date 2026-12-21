@@ -1,4 +1,4 @@
-"""Turn a ModelFinder (IQ-TREE) model name into Dilas model settings.
+"""Turn a ModelFinder (IQ-TREE) model name into DILAS model settings.
 
 PhyloSuite runs ModelFinder restricted to the models MrBayes has
 (`-mset mrbayes`). This maps the names it reports, such as "GTR+F+I+G4",

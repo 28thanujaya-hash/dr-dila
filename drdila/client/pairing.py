@@ -104,7 +104,7 @@ def check(cfg: Config | None = None, cli: str | None = None, name: str = GPU_NAM
     s1 = Step("Tailscale is installed on this laptop")
     s2 = Step("This laptop is signed in to Tailscale")
     s3 = Step("The GPU computer is found and switched on")
-    s4 = Step("Dilas is running on the GPU computer")
+    s4 = Step("DILAS is running on the GPU computer")
     res.steps = [s1, s2, s3, s4]
 
     cli = cli or tailscale_cli()
@@ -134,10 +134,10 @@ def check(cfg: Config | None = None, cli: str | None = None, name: str = GPU_NAM
         s4.detail = "The GPU computer is on, but it did not answer. Restarting it usually fixes this."
         return res
     except RuntimeError as e:
-        s4.detail = f"The GPU computer answered, but Dilas isn't set up there yet ({e})."
+        s4.detail = f"The GPU computer answered, but DILAS isn't set up there yet ({e})."
         return res
     if not info or time.time() - float(info.get("alive", 0)) > ALIVE_SECONDS:
-        s4.detail = "Dilas's service on the GPU computer isn't running. Restarting the GPU computer starts it."
+        s4.detail = "DILAS's service on the GPU computer isn't running. Restarting the GPU computer starts it."
         return res
     s4.ok = True
     copy_reports_key(GpuComputer(trial))

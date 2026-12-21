@@ -6,7 +6,7 @@ GPU computer, and is carried out by drdila.server.runner in a separate
 background process, so it keeps going when the app is closed. MrBayes here is
 its own Windows build, which uses the processor only (no BEAGLE, no GPU).
 If the computer is shut down mid-run, the run continues from its MrBayes
-checkpoint the next time Dilas is opened.
+checkpoint the next time DILAS is opened.
 """
 
 from __future__ import annotations
@@ -148,7 +148,7 @@ class LocalComputer:
     def error_report(self, job_id: str) -> str:
         """Text for the "Send error report" button. Never includes sequences."""
         st = self.status(job_id)
-        lines = [f"Dilas {__version__} on {platform.system()} {platform.release()}, run on this computer",
+        lines = [f"DILAS {__version__} on {platform.system()} {platform.release()}, run on this computer",
                  f"Job {job_id}: state {st.get('state')}",
                  f"Error: {st.get('error', 'none recorded')}", "", "Last log lines:"]
         lines += st.get("log_tail", [])

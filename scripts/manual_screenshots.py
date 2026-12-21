@@ -105,7 +105,7 @@ def main() -> None:
     M.brand(app)
     home = Path(tempfile.mkdtemp())
     M.HOME, M.PRESETS, M.CURRENT = home, home / "presets", home / "current.json"
-    reports.where = lambda: "Dilas (example) on LAPTOP (Windows 11)"
+    reports.where = lambda: "DILAS (example) on LAPTOP (Windows 11)"
 
     # Connect GPU off (the default): runs on this computer. The stand-ins play both computers.
     w = M.MainWindow(StandIn(), run_async=False, local=StandIn(), use_gpu=False)

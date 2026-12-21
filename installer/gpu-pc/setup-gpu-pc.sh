@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dilas: set up the GPU computer's Linux side (WSL2 Ubuntu 24.04, or native Ubuntu 24.04).
+# DILAS: set up the GPU computer's Linux side (WSL2 Ubuntu 24.04, or native Ubuntu 24.04).
 # Run as root. The Windows installer (Install-GPU-Computer.cmd) runs this for you.
 #
 # Optional environment variables:
@@ -58,7 +58,7 @@ if ! [ -e /usr/local/lib/libhmsbeagle.so ]; then
   ldconfig
 fi
 
-step "5/9 Dilas code ($BRANCH)"
+step "5/9 DILAS code ($BRANCH)"
 if [ -d $PREFIX/src/.git ]; then
   git -C $PREFIX/src fetch -q origin "$BRANCH" && git -C $PREFIX/src checkout -q -B "$BRANCH" "origin/$BRANCH"
 else
@@ -72,7 +72,7 @@ if ! /usr/local/bin/mb -v 2>/dev/null | grep -q "3.2.10"; then
 fi
 /usr/local/bin/mb -v | head -3 || fail "MrBayes did not build"
 
-step "7/9 The Dilas service (user '$USER_NAME', starts at boot, lowest priority)"
+step "7/9 The DILAS service (user '$USER_NAME', starts at boot, lowest priority)"
 id $USER_NAME >/dev/null 2>&1 || useradd -m -s /bin/bash $USER_NAME
 python3 -m venv $PREFIX/venv
 $PREFIX/venv/bin/pip install -q --upgrade pip
@@ -123,4 +123,4 @@ fi
 step "9/9 Check"
 echo -e "showbeagle\nquit" | sudo -u $USER_NAME /usr/local/bin/mb 2>&1 | grep -iE "resource|CUDA|GeForce|RTX" | head -10 || true
 echo
-echo "Dilas GPU computer setup finished."
+echo "DILAS GPU computer setup finished."
