@@ -34,6 +34,7 @@ PRESETS = HOME / "presets"
 CURRENT = HOME / "current_job.json"
 RESULTS = Path.home() / "Dr Dila results"
 STEPS = ["Data", "Model", "Settings", "Review", "Running", "Results"]
+ICON = Path(__file__).parent / "assets"  # drdila.png and drdila.ico (scripts/make_icon.py)
 
 
 class _Sig(QObject):
@@ -85,6 +86,9 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         v = QVBoxLayout(root)
         head = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
+        head.addWidget(logo)
         t = QLabel("Dr. Dila")
         t.setStyleSheet("font-size:28px; font-weight:600;")
         head.addWidget(t)
@@ -197,6 +201,15 @@ class MainWindow(QMainWindow):
         d = QDialog(self)
         d.setWindowTitle("About Dr. Dila")
         v = QVBoxLayout(d)
+        top = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(64, 64))
+        name = QLabel("Dr. Dila")
+        name.setStyleSheet("font-size:26px; font-weight:600;")
+        top.addWidget(logo)
+        top.addWidget(name)
+        top.addStretch()
+        v.addLayout(top)
         t = QPlainTextEdit(credits.about_text(), readOnly=True)
         v.addWidget(t)
         h = QHBoxLayout()
@@ -581,9 +594,6 @@ def _log_errors() -> None:
             f.write(text + "\n")
         QMessageBox.critical(None, "Dr. Dila", f"Something went wrong: {value}\n\nUse Send error report on the Running screen to share the details.")
     sys.excepthook = hook
-
-
-ICON = Path(__file__).parent / "assets"
 
 
 def brand(app: QApplication) -> None:

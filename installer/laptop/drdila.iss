@@ -25,6 +25,7 @@ InfoBeforeFile=..\..\dist\credits.txt
 UninstallDisplayName=Dr. Dila
 UninstallDisplayIcon={app}\Dr Dila.exe
 SetupIconFile=..\..\drdila\app\assets\drdila.ico
+WizardSmallImageFile=..\..\drdila\app\assets\installer-small.bmp
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a Dr. Dila icon on the desktop"; Flags: checkedonce

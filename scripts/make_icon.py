@@ -47,6 +47,11 @@ def main() -> None:
     big = draw(1024)
     big.resize((512, 512), Image.LANCZOS).save(OUT / "drdila.png")
     big.save(OUT / "drdila.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    # The installer's top-right picture (Inno Setup's small wizard image, 58 x 58 at 100 %).
+    small = Image.new("RGB", (116, 116), "white")
+    icon = big.resize((100, 100), Image.LANCZOS)
+    small.paste(icon, (8, 8), icon)
+    small.save(OUT / "installer-small.bmp")
     print("wrote", OUT / "drdila.png", OUT / "drdila.ico")
 
 
