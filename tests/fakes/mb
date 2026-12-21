@@ -11,7 +11,7 @@ for g in range(start, 100001, 10000):
     print(f"      {g} -- [-5700.000] (-5710.000) * [-5701.000] (-5711.000) -- 0:00:0{min(9, (100000 - g) // 10000)}", flush=True)
     if g == 50000:
         print("      Average standard deviation of split frequencies: 0.009000", flush=True)
-        if os.environ.get("FAKE_MB_CRASH") and not append:
+        if os.environ.get("FAKE_MB_CRASH") and (not append or os.environ["FAKE_MB_CRASH"] == "always"):
             sys.exit(3)
     time.sleep(float(os.environ.get("FAKE_MB_DELAY", "0")))
 if os.environ.get("FAKE_MB_STOP"):

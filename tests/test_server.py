@@ -71,12 +71,30 @@ def test_stopped_early(tmp_path, monkeypatch):
     assert Job(j, MB, IQ).run(poll=0) == "stopped_early"
 
 
+@pytest.fixture(autouse=True)
+def no_resume_wait(monkeypatch):
+    monkeypatch.setattr("drdila.server.runner.RESUME_WAIT", 0)
+
+
 def test_failure_keeps_log_tail(tmp_path, monkeypatch):
-    monkeypatch.setenv("FAKE_MB_CRASH", "1")
+    monkeypatch.setenv("FAKE_MB_CRASH", "always")
     j = make_job(tmp_path, use_modelfinder=False)
     assert Job(j, MB, IQ).run(poll=0) == "failed"
     st = read_status(j)
     assert "exit code 3" in st["error"] and any("split frequencies" in x for x in st["log_tail"])
+    assert st["auto_resumes"] == 3  # it tried to carry on from the checkpoint first
+
+
+def test_mrbayes_stopping_mid_run_continues_from_checkpoint(tmp_path, monkeypatch):
+    """MrBayes killed or crashed halfway: the run carries on from its checkpoint, nothing lost."""
+    monkeypatch.setenv("FAKE_MB_CRASH", "1")  # crashes once, at generation 50000
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    st = read_status(j)
+    assert st["auto_resumes"] == 1 and st["resumed"] is True and "exit code 3" in st["last_interruption"]
+    assert "append=yes" in (j / "seen_job.nex").read_text()
+    out = (j / "mrbayes.out").read_text()
+    assert out.count("Chain results") == 2  # both parts kept in the log
 
 
 def test_resume_after_power_cut(tmp_path):

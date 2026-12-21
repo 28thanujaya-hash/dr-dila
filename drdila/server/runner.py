@@ -11,7 +11,9 @@ Jobs are folders under one jobs directory. The laptop copies a job in over SSH:
 The service runs one job at a time (there is one GPU) and writes
 `status.json` while it runs. The laptop reads it for the Running screen.
 Creating `CANCEL` in a job folder stops that job. If the computer is switched
-off mid-run, the job is continued from its MrBayes checkpoint at the next start.
+off mid-run, the job is continued from its MrBayes checkpoint at the next start. If MrBayes
+itself stops mid-run (killed, crashed), the job is continued from the checkpoint straight away,
+up to AUTO_RESUMES times.
 
 Status states: queued, modelfinder, running, done, stopped_early, cancelled, failed.
 While running, `gpu_share` says how the GPU is shared with the PC's own user
@@ -43,6 +45,10 @@ from ..settings import AnalysisSettings
 log = logging.getLogger("drdila.server")
 RUN = "drdila"  # MrBayes output file base name inside each job folder
 FINAL = {"done", "stopped_early", "cancelled", "failed"}
+# If MrBayes itself stops in the middle of a run (killed, crashed, GPU error) and a checkpoint
+# exists, the run is continued from the checkpoint this many times before it counts as failed.
+AUTO_RESUMES = 3
+RESUME_WAIT = 30.0  # seconds before trying again
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -211,6 +217,18 @@ class Job:
         else:
             state = "failed"
         extra = {"error": mrbayes_reason(tail, code), "log_tail": tail} if state == "failed" else {}
+        tries = int(self.status.get("auto_resumes") or 0)
+        if state == "failed" and (self.path / f"{RUN}.ckp").exists() and tries < AUTO_RESUMES:
+            # Stopped mid-run with a checkpoint: nothing is lost, carry on from it.
+            log.warning("job %s: MrBayes stopped (%s); continuing from the checkpoint (try %d of %d)",
+                        self.path.name, extra["error"], tries + 1, AUTO_RESUMES)
+            self.save(state="running", progress=asdict(p), gpu_share=None, auto_resumes=tries + 1,
+                      last_interruption=extra["error"], log_tail=tail)
+            time.sleep(RESUME_WAIT)
+            if (self.path / "CANCEL").exists():
+                self.save(state="cancelled", finished=time.time())
+                return "cancelled"
+            return self.run(poll)
         self.save(state=state, progress=asdict(p), finished=time.time(), gpu_share=None, **extra)
         return state
 
