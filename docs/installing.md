@@ -45,17 +45,17 @@ always come first.
 
 ## 2. The laptop (5 minutes)
 
-1. Install Tailscale from https://tailscale.com/download and sign in with the **same** Tailscale account as the GPU computer.
-2. Download **`Dr-Dila-Setup.exe`** and double-click it.
-3. Open Dr. Dila. The first time, the **Connect to the GPU computer** screen opens by itself.
-   You can also open it any time with **Connect…** at the top right. It checks four things
-   and shows a tick or what to do for each:
-   - Tailscale is installed on this laptop
-   - this laptop is signed in to Tailscale
-   - the GPU computer is found and switched on
-   - Dr. Dila is running on the GPU computer
-4. When all four are ticked, it says **Connected**, and that's it. The reports key is copied
-   from the GPU computer, so the laptop's **Send error report** button works too.
+1. Download **`Dr-Dila-Setup.exe`** and double-click it. It includes MrBayes 3.2.10 and
+   IQ-TREE 2, so Dr. Dila can run on the laptop straight away, with no other setup.
+2. **To use the GPU computer** (optional): install Tailscale from https://tailscale.com/download
+   and sign in with the **same** Tailscale account as the GPU computer. Then turn on
+   **Connect GPU** at the top right of Dr. Dila. If Tailscale isn't installed or signed in yet,
+   Dr. Dila opens its download page or its sign-in for you. After that it finds the GPU
+   computer by itself, and the switch is all anyone touches. The reports key is copied from
+   the GPU computer at the same time, so the laptop's **Send error report** button works too.
+
+Tailscale is a separate service with its own terms. Each person or organisation using
+Connect GPU uses their own Tailscale account; check its terms for your use.
 
 ## What stays on your computers
 

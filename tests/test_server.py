@@ -122,3 +122,28 @@ def test_failed_run_gives_mrbayes_reason():
     assert mrbayes_reason(tail, 1) == ("MrBayes stopped: Could not find taxon or constraint 'root' "
                                        '(Error when setting parameter "Calibrate" (2))')
     assert "exit code 1" in mrbayes_reason(["no clue"], 1)
+
+
+def test_run_on_this_computer_has_no_beagle(tmp_path):
+    from drdila.server.runner import run_here
+    j = make_job(tmp_path, use_modelfinder=False, use_gpu=True)  # the settings file can't turn the GPU on here
+    assert run_here(j, MB, IQ) == "done"
+    nex = (j / "seen_job.nex").read_text()
+    assert "beagle" not in nex.lower()
+
+
+def test_gpu_service_always_uses_beagle(tmp_path):
+    j = make_job(tmp_path, use_modelfinder=False)  # use_gpu False in the file: the GPU computer still uses it
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "set usebeagle=yes beagledevice=gpu" in (j / "seen_job.nex").read_text()
+
+
+def test_resummarise_on_this_computer(tmp_path):
+    from drdila.server.runner import resummarise
+    j = make_job(tmp_path, use_modelfinder=False)
+    assert Job(j, MB, IQ, gpu=False).run(poll=0) == "done"
+    s = AnalysisSettings(burninfrac=0.3, outgroup="Mouse")
+    resummarise(j, s, MB)
+    t = (j / "resummarise.nex").read_text()
+    assert "mcmc " not in t and "outgroup Mouse;" in t and "sumt filename=drdila burninfrac=0.3" in t
+    assert t.index("#NEXUS") < t.index("begin mrbayes;")

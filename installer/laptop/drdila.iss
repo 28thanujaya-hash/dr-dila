@@ -24,7 +24,7 @@ UninstallDisplayName=Dr. Dila
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a Dr. Dila icon on the desktop"; Flags: checkedonce
-Name: "tailscale"; Description: "Open the Tailscale download page (needed once, to reach the GPU computer)"; Check: not TailscaleInstalled
+Name: "tailscale"; Description: "Open the Tailscale download page (only needed for Connect GPU)"; Flags: unchecked; Check: not TailscaleInstalled
 
 [Files]
 Source: "..\..\dist\Dr Dila\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -51,6 +51,6 @@ begin
   if not WizardSilent and
      not FileExists(ExpandConstant('{sysnative}\OpenSSH\ssh.exe')) and
      not FileExists(ExpandConstant('{sys}\OpenSSH\ssh.exe')) then
-    MsgBox('Windows'' built-in SSH client was not found. Dr. Dila needs it to reach the GPU computer.' + #13#10 +
+    MsgBox('Windows'' built-in SSH client was not found. Dr. Dila needs it only for Connect GPU, to reach the GPU computer.' + #13#10 +
            'Turn it on in Settings > Apps > Optional features > OpenSSH Client.', mbInformation, MB_OK);
 end;

@@ -1,21 +1,23 @@
 # Dr. Dila
 
 Dr. Dila is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
-It's made for a researcher who doesn't want to use the command line. All runs go to a
-GPU computer (any PC with a recent NVIDIA graphics card) that uses BEAGLE and CUDA, so runs that used to take
-days on a laptop finish much faster.
+It's made for a researcher who doesn't want to use the command line. Runs happen on the
+computer Dr. Dila is installed on. With the **Connect GPU** switch on, they go instead to a
+GPU computer (any PC with a recent NVIDIA graphics card) that uses BEAGLE and CUDA, so runs
+that take days on a laptop finish much faster.
 
 ## How it fits together
 
-- **Engine:** MrBayes 3.2.10 built with BEAGLE (CUDA). The source is pinned in
-  `third_party/mrbayes`.
+- **Engine:** MrBayes 3.2.10. The source is pinned in `third_party/mrbayes`. On the GPU
+  computer it is built with BEAGLE (CUDA); on this computer the app uses MrBayes's own
+  Windows build (processor only), which the laptop installer includes with IQ-TREE 2.
 - **Interface:** a fork of [PhyloSuite](https://github.com/dongzhang0725/PhyloSuite)
   with simpler six-step screens: Data, Model, Settings, Review, Running and Results.
   `mockup/index.html` is the clickable mockup.
-- **Runs:** the laptop app sends each job to the home GPU computer and shows progress.
-  It fetches the results when the run is done. There's no laptop-run option. If the GPU
-  computer can't be reached, the app says: "The GPU computer cannot be reached. Please ask
-  someone at home to switch it on."
+- **Runs:** by default on this computer, in the background, so the app can be closed.
+  With **Connect GPU** on, the app sends each job to the GPU computer over Tailscale, shows
+  progress and fetches the results. If the GPU computer can't be reached, the app says so
+  and suggests turning Connect GPU off.
 - **The PC's own user comes first:** when nobody has touched the GPU computer's keyboard
   or mouse for 5 minutes, MrBayes uses the GPU fully. While someone is using it, MrBayes
   gets half (it runs 2 seconds, then pauses 2 seconds). It also runs at the lowest CPU
@@ -27,7 +29,7 @@ days on a laptop finish much faster.
   itself, because nobody watches it: a failed run at once, and other warnings every 6
   hours. Sequences are never sent, and Dr. Dila refuses to send to a repository that
   isn't private.
-- **GPU always on:** the app hides the MrBayes options that quietly switch BEAGLE off.
+- **GPU-safe options only:** the app hides the MrBayes options that quietly switch BEAGLE off.
   Those are morphology data, `report ancstates/siterates/possel/siteomega`,
   `lset covarion=yes` and `lset usegibbs=yes`.
 
@@ -43,7 +45,7 @@ days on a laptop finish much faster.
 | `mrbayes_block.py` | Writes the `begin mrbayes; ... end;` commands for a run |
 | `progress.py` | Reads MrBayes output for the Running screen |
 | `nexus.py` | Reads FASTA or NEXUS alignments and writes the NEXUS file MrBayes needs |
-| `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `pairing.py` runs the Connect checks |
+| `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `local.py` runs jobs on this computer; `pairing.py` finds the GPU computer for Connect GPU |
 | `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; reroot, collapse, colour, layouts, export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
 | `app/` | The six-step desktop app (PyQt5, the same toolkit as PhyloSuite). Screenshots in `docs/screenshots` |
@@ -64,8 +66,9 @@ See **[docs/installing.md](docs/installing.md)**. In short:
 1. **GPU computer (a Windows PC with an NVIDIA graphics card):** download `Dr-Dila-GPU-Computer-Setup.zip`
    from [Releases](../../releases/tag/laptop-latest), unzip it, and double-click
    `Install-GPU-Computer.cmd`. It sets up everything and starts Dr. Dila at every boot, hidden.
-2. **Laptop:** download `Dr-Dila-Setup.exe` from the same page and double-click it. Open
-   Dr. Dila and press **Connect…**. It checks the link step by step and says what to fix.
+2. **Laptop:** download `Dr-Dila-Setup.exe` from the same page and double-click it. Runs
+   happen on the laptop. To use the GPU computer, sign in to Tailscale with the same account
+   and turn on **Connect GPU**. The first time, Dr. Dila opens Tailscale's sign-in if needed.
 
 For development: `pip install -e ".[app]"` and `python -m drdila.app`.
 

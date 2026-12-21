@@ -128,7 +128,7 @@ def test_unreachable_blocks_start(win):
     gpu.up = False
     w.poll()
     assert w.banner.isVisibleTo(w) and not w.pages[3].start.isEnabled()
-    assert "cannot be reached" in w.pages[3].start_msg.text()
+    assert "can't be reached" in w.pages[3].start_msg.text()
 
 
 def test_start_run_and_status(win):
@@ -146,7 +146,7 @@ def test_morphology_inline_error(win):
     w, _ = win
     d = w.pages[0].dtype
     d.setCurrentIndex(d.findData("standard"))
-    assert "can't use the GPU" in w.pages[0].msgs["data_type"].text()
+    assert "morphology" in w.pages[0].msgs["data_type"].text().lower()
 
 
 def test_bad_file_message(win, tmp_path):
@@ -158,24 +158,6 @@ def test_bad_file_message(win, tmp_path):
     issue = [i for i in w.issues() if i.field == "alignment"]
     assert len(issue) == 1 and "isn't aligned" in issue[0].message
     assert "isn't aligned" in w.pages[0].msgs["alignment"].text()
-
-
-def test_connect_dialog_shows_first_problem_and_saves_link(qapp, tmp_path, monkeypatch):
-    from drdila.app.connect import ConnectDialog
-    from drdila.client.connection import Config
-    from drdila.client.pairing import Result, Step
-    saved = []
-    monkeypatch.setattr(Config, "save", lambda self, path=None: saved.append(self.host))
-    bad = Result([Step("Tailscale is installed on this laptop", True),
-                  Step("This laptop is signed in to Tailscale", False, "Sign in with the same account.", "signin"),
-                  Step("The GPU computer is found and switched on"), Step("Dr. Dila is running on the GPU computer")])
-    d = ConnectDialog(None, Config(), run_check=lambda cfg: bad)
-    icon, title, detail, fix = d.rows[1]
-    assert icon.text() == "●" and "same account" in detail.text() and fix.text() == "Sign in" and not saved
-    good = Result([Step(s.title, True) for s in bad.steps], host="gpu-pc.tail1234.ts.net")
-    d.run_check = lambda cfg: good
-    d.recheck()
-    assert saved == ["gpu-pc.tail1234.ts.net"] and "Connected" in d.summary.text()
 
 
 def test_report_text_has_no_sequences(win, tmp_path, monkeypatch):
@@ -327,3 +309,56 @@ def test_about_dialog_opens(win, monkeypatch):
     monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QPlainTextEdit).toPlainText()))
     w.about()
     assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
+
+
+# ---- runs on this computer by default; Connect GPU switch ----
+
+class FakeLocal(FakeGpu):
+    pass
+
+
+@pytest.fixture
+def here(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "HOME", tmp_path / "home")
+    monkeypatch.setattr(M, "PRESETS", tmp_path / "home" / "presets")
+    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    gpu, local = FakeGpu(), FakeLocal()
+    w = M.MainWindow(gpu, run_async=False, local=local, use_gpu=False)
+    w.timer.stop()
+    f = tmp_path / "aln.fasta"
+    f.write_text(FASTA)
+    w.set_alignment(str(f))
+    return w, gpu, local
+
+
+def test_runs_on_this_computer_by_default(here):
+    w, gpu, local = here
+    gpu.up = False  # the GPU computer doesn't matter while the switch is off
+    w.poll()
+    assert not w.gpu_switch.isChecked() and not w.banner.isVisibleTo(w)
+    assert "this computer" in w.conn.text() and "this computer" in w.pages[3].start.text()
+    assert "processor" in w.pages[2].runs_on.text() and not w.pages[2].gpu_note.isVisibleTo(w)
+    assert "beagle" not in w.commands().lower()
+    w.start_run()
+    assert local.submitted and not gpu.submitted and w.job_on_gpu is False
+    assert local.submitted[0][1].use_gpu is False
+
+
+def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
+    w, gpu, local = here
+    w.gpu_switch.setChecked(True)
+    assert w.use_gpu and "GPU computer" in w.pages[3].start.text()
+    assert "usebeagle=yes beagledevice=gpu" in w.commands()
+    w.start_run()
+    assert gpu.submitted and not local.submitted and w.job_on_gpu is True
+    # Turning it off later doesn't move the running job: its progress still comes from the GPU computer.
+    w.gpu_switch.setChecked(False)
+    assert w.job_computer() is gpu and w.gpu is local
+
+
+def test_connect_gpu_when_unreachable_shows_banner(here):
+    w, gpu, _ = here
+    gpu.up = False
+    w.gpu_switch.setChecked(True)
+    w.poll()
+    assert w.banner.isVisibleTo(w) and "not reachable" in w.conn.text() and not w.pages[3].start.isEnabled()

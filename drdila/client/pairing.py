@@ -1,10 +1,11 @@
-"""Link this laptop to the home GPU computer ("Connect to the GPU computer").
+"""Find the GPU computer when "Connect GPU" is switched on.
 
-The link is Tailscale: both computers sign in to the same Tailscale account
-once, and then find each other wherever the laptop is (home, office, phone
-hotspot). The GPU computer's installer names it `gpu-pc`. This module checks
-each part of the link in order and says plainly what is missing, so the
-Connect screen can show a tick or a fix for each step.
+The link is Tailscale, set up the usual way: both computers sign in to the
+same Tailscale account once, and then find each other wherever the laptop is.
+The GPU computer's installer names it `gpu-pc`. check() goes through the link
+in order; summary() and fix_of() turn the first problem into one sentence and,
+when the laptop itself needs something, "install" or "signin", which the app
+handles by opening Tailscale's download page or its own sign-in.
 """
 
 from __future__ import annotations
@@ -74,9 +75,9 @@ def find_gpu_computer(status: dict, name: str = GPU_NAME) -> dict | None:
 
 
 NO_TAILSCALE = ("The GPU computer can't be reached because Tailscale isn't installed on this laptop. "
-                "Press Connect… to set up the link.")
+                "Turn Connect GPU off and on again to install it.")
 SIGNED_OUT = ("The GPU computer can't be reached because Tailscale on this laptop is signed out. "
-              "Press Connect… to sign in.")
+              "Turn Connect GPU off and on again to sign in.")
 
 
 def local_reason(cli: str | None = None) -> str | None:
@@ -108,7 +109,7 @@ def check(cfg: Config | None = None, cli: str | None = None, name: str = GPU_NAM
 
     cli = cli or tailscale_cli()
     if not cli:
-        s1.detail, s1.fix = "Install Tailscale (free), then press Check again.", "install"
+        s1.detail, s1.fix = "Tailscale isn't installed on this computer.", "install"
         return res
     s1.ok = True
     st = _status(cli)
@@ -123,14 +124,14 @@ def check(cfg: Config | None = None, cli: str | None = None, name: str = GPU_NAM
         return res
     res.host = (peer.get("DNSName") or "").rstrip(".") or (peer.get("TailscaleIPs") or [name])[0]
     if not peer.get("Online"):
-        s3.detail, s3.fix = "The GPU computer is switched off or asleep. Please ask someone at home to switch it on.", "switch_on"
+        s3.detail, s3.fix = "The GPU computer is switched off or asleep.", "switch_on"
         return res
     s3.ok = True
     trial = Config(**{**cfg.__dict__, "host": res.host})
     try:
         info = GpuComputer(trial).server_info()
     except Unreachable:
-        s4.detail = "The GPU computer is on, but it did not answer. Restart it, then press Check again."
+        s4.detail = "The GPU computer is on, but it did not answer. Restarting it usually fixes this."
         return res
     except RuntimeError as e:
         s4.detail = f"The GPU computer answered, but Dr. Dila isn't set up there yet ({e})."
@@ -155,3 +156,17 @@ def copy_reports_key(gpu: GpuComputer) -> bool:
     if cfg.ready:
         cfg.save()
     return cfg.ready
+
+
+def summary(res: Result) -> str:
+    """The first problem, in one sentence, for the banner."""
+    if res.ok:
+        return "GPU computer connected."
+    bad = next((st for st in res.steps if not st.ok), None)
+    return bad.detail if bad and bad.detail else "The GPU computer can't be reached."
+
+
+def fix_of(res: Result) -> str:
+    """'install' or 'signin' when this computer needs Tailscale installed or signed in, else ''."""
+    bad = next((st for st in res.steps if not st.ok), None)
+    return bad.fix if bad and bad.fix in ("install", "signin") else ""

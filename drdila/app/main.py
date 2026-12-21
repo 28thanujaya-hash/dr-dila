@@ -21,13 +21,13 @@ from PyQt5.QtWidgets import (
 from .. import clockrate, credits, nexus, reports
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
-from .connect import ConnectDialog
+from ..client.local import LocalComputer
 from .treeview import open_tree_file
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import STYLE, StepButton, label
+from .widgets import STYLE, StepButton, Switch, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
@@ -56,9 +56,15 @@ class _Task(QRunnable):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, gpu: GpuComputer | None = None, run_async: bool = True):
+    def __init__(self, gpu: GpuComputer | None = None, run_async: bool = True, local: LocalComputer | None = None,
+                 use_gpu: bool | None = None):
+        """gpu: the GPU computer (or a stand-in); local: this computer. use_gpu is the "Connect GPU" switch,
+        read from the laptop's own settings unless given (a stand-in GPU computer turns it on, for tests)."""
         super().__init__()
-        self.gpu = gpu or GpuComputer()
+        self.remote = gpu or GpuComputer()
+        self.local = local or LocalComputer()
+        self.use_gpu = (gpu is not None or Config.load().use_gpu) if use_gpu is None else use_gpu
+        self.job_on_gpu = self.use_gpu  # where the current run is, which may differ from the switch
         self.run_async = run_async
         self.pool = QThreadPool.globalInstance()
         self.settings = AnalysisSettings()
@@ -85,10 +91,11 @@ class MainWindow(QMainWindow):
         self.conn = label("Checking the GPU computer…", "help", wrap=False)
         head.addStretch()
         head.addWidget(self.conn)
-        link = QPushButton("Connect…")
-        link.setToolTip("Link this laptop to the home GPU computer")
-        link.clicked.connect(self.connect_gpu)
-        head.addWidget(link)
+        self.gpu_switch = Switch("Connect GPU")
+        self.gpu_switch.setToolTip("Off: runs happen on this computer. On: runs go to the GPU computer, through Tailscale.")
+        self.gpu_switch.setChecked(self.use_gpu)
+        self.gpu_switch.toggled.connect(self.set_use_gpu)
+        head.addWidget(self.gpu_switch)
         about = QPushButton("About")
         about.setToolTip("Credits, licence and what to cite")
         about.clicked.connect(self.about)
@@ -127,14 +134,64 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.poll)
         self.timer.start(15000)
         self.poll()
-        if run_async and gpu is None and not Config.exists():
-            QTimer.singleShot(300, self.connect_gpu)  # first start: link to the GPU computer
+
+    @property
+    def gpu(self):
+        """The computer new runs go to: the GPU computer when Connect GPU is on, else this computer."""
+        return self.remote if self.use_gpu else self.local
+
+    def job_computer(self):
+        """The computer the current run is on."""
+        return self.remote if self.job_on_gpu else self.local
 
     def local_reason(self) -> str | None:
         """Why the GPU computer can't be reached, when the cause is on this laptop."""
-        if not hasattr(self.gpu, "cfg"):  # a stand-in used by tests
+        if not hasattr(self.remote, "cfg"):  # a stand-in used by tests
             return None
         return pairing.local_reason()
+
+    def set_use_gpu(self, on: bool) -> None:
+        """The Connect GPU switch. The first time, it opens Tailscale's own sign-in if needed."""
+        self.use_gpu = on
+        if hasattr(self.remote, "cfg"):
+            self.remote.cfg.use_gpu = on
+            self.remote.cfg.save()
+        self.settings.use_gpu = on
+        if on:
+            self.set_reachable(False, "Looking for the GPU computer…")
+            self.link_gpu()
+        else:
+            self.set_reachable(True)
+
+    def link_gpu(self) -> None:
+        if not hasattr(self.remote, "cfg"):  # a stand-in used by tests
+            self.poll()
+            return
+        cfg = self.remote.cfg
+        self.conn.setText("● Looking for the GPU computer…")
+
+        def done(res, err):
+            if err or res is None:
+                self.set_reachable(False)
+                return
+            if res.ok:
+                cfg.host = res.host
+                cfg.save()
+                self.set_reachable(True)
+                return
+            fix = pairing.fix_of(res)
+            if fix == "install":
+                if QMessageBox.question(self, "Connect GPU", "Connect GPU uses Tailscale to reach the GPU computer, "
+                                        "and Tailscale isn't installed on this computer. Open the Tailscale download "
+                                        "page now?") == QMessageBox.Yes:
+                    QDesktopServices.openUrl(QUrl(pairing.DOWNLOAD))
+            elif fix == "signin":
+                pairing.sign_in()  # Tailscale opens its sign-in page in the browser
+                QMessageBox.information(self, "Connect GPU", "Sign in to Tailscale in the browser window that "
+                                        "opened, with the same account as the GPU computer. Dr. Dila connects by "
+                                        "itself once you are signed in.")
+            self.set_reachable(False, pairing.summary(res))
+        self.bg(lambda: pairing.check(cfg), done)
 
     def about(self) -> None:
         d = QDialog(self)
@@ -153,11 +210,6 @@ class MainWindow(QMainWindow):
         v.addLayout(h)
         d.resize(680, 560)
         d.exec_()
-
-    def connect_gpu(self) -> None:
-        d = ConnectDialog(self, self.gpu.cfg, run_async=self.bg if self.run_async else None)
-        d.exec_()
-        self.poll()
 
     # ---- background work ----
     def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
@@ -268,6 +320,7 @@ class MainWindow(QMainWindow):
             return
         for p in self.pages:
             p.store(self.settings)
+        self.settings.use_gpu = self.use_gpu
         issues = self.issues()
         bad = {i.step for i in issues if i.level == ERROR}
         cur = self.stack.currentIndex()
@@ -276,7 +329,7 @@ class MainWindow(QMainWindow):
         for p in self.pages:
             p.refresh()
             p.show_issues(issues)
-        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable)
+        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable or not self.use_gpu, self.use_gpu)
 
     def summary(self) -> list[tuple[str, str, int]]:
         s, a = self.settings, self.alignment
@@ -293,7 +346,8 @@ class MainWindow(QMainWindow):
                                                   f", stop early at {s.stopval}" if s.stoprule else ""), 2),
             ("Runs × chains", f"{s.nruns} × {s.nchains}", 2),
             ("Tree saved every", f"{s.samplefreq:,} steps", 2),
-            ("Computer", f"Home GPU computer, {s.beagle_precision} precision", 2),
+            ("Computer", f"GPU computer, {s.beagle_precision} precision" if self.use_gpu else
+             "This computer (processor only)", 2),
             ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded by MrBayes", 2),
         ]
 
@@ -346,16 +400,19 @@ class MainWindow(QMainWindow):
     # ---- the GPU computer ----
     def set_reachable(self, ok: bool, reason: str | None = None) -> None:
         self.reachable = ok
+        gpu = self.use_gpu
         self.banner.setText(reason or UNREACHABLE)
-        self.banner.setVisible(not ok)
-        self.conn.setText("● GPU computer connected" if ok else "● GPU computer not reachable")
-        self.conn.setStyleSheet(f"color: {'#1d7a3a' if ok else '#b3261e'};")
+        self.banner.setVisible(gpu and not ok)
+        self.conn.setText("● Runs on this computer" if not gpu else
+                          "● GPU computer connected" if ok else "● GPU computer not reachable")
+        self.conn.setStyleSheet(f"color: {'#555' if not gpu else '#1d7a3a' if ok else '#b3261e'};")
         self.refresh()
 
     def poll(self) -> None:
         def work():
             ok = self.gpu.reachable()
-            st = self.gpu.status(self.job_id) if ok and self.job_id else None
+            job = self.job_computer()
+            st = job.status(self.job_id) if self.job_id and (job is not self.gpu or ok) else None
             why = None if ok else self.local_reason()
             return ok, st, why
 
@@ -374,6 +431,7 @@ class MainWindow(QMainWindow):
         if not self.alignment_path:
             return
         path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
+        on_gpu, computer = self.use_gpu, self.gpu
         self.results_dir = None  # a new run: its results replace the last run's
         self.pages[5].show_results(None)
 
@@ -386,17 +444,18 @@ class MainWindow(QMainWindow):
             if err:
                 QMessageBox.critical(self, "Dr. Dila", f"The job couldn't be sent: {err}")
                 return
-            self.job_id = job_id
+            self.job_id, self.job_on_gpu = job_id, on_gpu
             HOME.mkdir(parents=True, exist_ok=True)
-            CURRENT.write_text(json.dumps({"job_id": job_id, "settings": s.to_dict()}))
+            CURRENT.write_text(json.dumps({"job_id": job_id, "on_gpu": on_gpu, "settings": s.to_dict()}))
             self.on_status({"state": "queued"})
             self.show_step(4)
-        self.bg(lambda: self.gpu.submit(path, s, tree), done)
+        self.bg(lambda: computer.submit(path, s, tree), done)
 
     def _resume_job(self) -> None:
         try:
             d = json.loads(CURRENT.read_text())
             self.job_id = d["job_id"]
+            self.job_on_gpu = bool(d.get("on_gpu", True))  # runs before this switch existed were all on the GPU
             self._loading = True
             self.settings = AnalysisSettings.from_dict(d.get("settings", {}))
             for p in self.pages:
@@ -413,7 +472,7 @@ class MainWindow(QMainWindow):
 
     def cancel_run(self) -> None:
         if self.job_id:
-            self.bg(lambda: self.gpu.cancel(self.job_id), lambda r, e: self.poll())
+            self.bg(lambda: self.job_computer().cancel(self.job_id), lambda r, e: self.poll())
 
     def fetch_results(self) -> None:
         job = self.job_id
@@ -425,14 +484,14 @@ class MainWindow(QMainWindow):
             self.results_dir = str(dest)
             self.pages[5].show_results(self.results_dir)
             self.show_step(5)
-        self.bg(lambda: self.gpu.fetch_results(job, dest), done)
+        self.bg(lambda: self.job_computer().fetch_results(job, dest), done)
 
     def resummarise(self) -> None:
         if not self.job_id:
             return
         s, job = self.settings, self.job_id
         self.results_dir = None
-        self.bg(lambda: self.gpu.resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "Dr. Dila", str(e)) or self.fetch_results())
+        self.bg(lambda: self.job_computer().resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "Dr. Dila", str(e)) or self.fetch_results())
 
     def open_result(self, what: str) -> None:
         if not self.results_dir:
@@ -450,9 +509,9 @@ class MainWindow(QMainWindow):
     def report_text(self) -> str:
         """The laptop's report: run state, the GPU computer's error and log tail, the app's own log. No sequences."""
         parts = [reports.where()]
-        if self.job_id and self.reachable:
+        if self.job_id and (self.reachable or not self.job_on_gpu):
             try:
-                parts.append(self.gpu.error_report(self.job_id))
+                parts.append(self.job_computer().error_report(self.job_id))
             except Exception as e:  # still send what the laptop knows
                 parts.append(f"Couldn't read the run's report from the GPU computer: {e}")
         else:
@@ -485,8 +544,8 @@ class MainWindow(QMainWindow):
         cfg = reports.ReportConfig.load()
         if not cfg.ready:
             send.setEnabled(False)
-            status.setText("Sending isn't set up on this laptop yet. Use Connect… to link the GPU computer, "
-                           "which also sets up error reports, or copy the report instead.")
+            status.setText("Sending isn't set up on this computer. Copy the report instead, and paste it into an "
+                           "email or message.")
 
         def do_send():
             send.setEnabled(False)

@@ -1,4 +1,4 @@
-# Setting up the home GPU computer for Dr. Dila
+# Setting up the GPU computer for Dr. Dila
 
 This guide turns a PC with an NVIDIA graphics card into the machine that runs every
 Dr. Dila analysis. It installs the CUDA toolkit, the BEAGLE library built for CUDA, and
@@ -204,8 +204,8 @@ After a restart, `systemctl status drdila-server@YOURNAME` inside Ubuntu should 
 
 ## Step 8. Connect the laptop with Tailscale
 
-Tailscale gives the GPU computer a private address that the laptop can reach from home
-or the office. With Tailscale SSH there are no passwords or keys to manage.
+Tailscale gives the GPU computer a private address that the laptop can reach from
+anywhere. With Tailscale SSH there are no passwords or keys to manage.
 
 **On the GPU computer, inside Ubuntu:**
 
@@ -234,8 +234,9 @@ laptop. Tailscale starts at boot on its own once systemd is on (step 7).
    {"host": "gpu-pc", "user": "YOURNAME", "jobs_dir": "drdila-jobs"}
    ```
 
-If the GPU computer is off, Dr. Dila shows "The GPU computer cannot be reached. Please ask
-someone at home to switch it on."
+In Dr. Dila, turn on **Connect GPU** at the top right. If the GPU computer is off, Dr. Dila
+says "The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU
+to run on this computer."
 
 ### Tailscale SSH: allow the laptop without a browser check
 

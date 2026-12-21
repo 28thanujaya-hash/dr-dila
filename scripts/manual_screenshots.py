@@ -10,7 +10,6 @@ the tree viewer. It is not a MrBayes result.
 
 from __future__ import annotations
 
-import math
 import os
 import sys
 import tempfile
@@ -20,13 +19,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from PyQt5.QtCore import QRect
 from PyQt5.QtWidgets import QApplication, QDialog  # noqa: E402
 
 import drdila.app.main as M  # noqa: E402
 from drdila import nexus, reports, tree as T  # noqa: E402
-from drdila.app import connect as C  # noqa: E402
 from drdila.app.treeview import TreeViewer  # noqa: E402
-from drdila.client import pairing  # noqa: E402
 
 OUT = ROOT / "docs" / "manual" / "images"
 SAMPLE = ROOT / "third_party" / "mrbayes" / "examples" / "primates.nex"
@@ -53,13 +51,6 @@ class StandIn:
 
     def error_report(self, job):
         return "Run state: failed.\nMrBayes: Error when setting parameter \"Stopval\" (example)."
-
-
-class FakeCfg:
-    host = ""
-
-    def save(self):
-        pass
 
 
 def shot(w, name, width=900, height=None):
@@ -115,7 +106,8 @@ def main() -> None:
     M.HOME, M.PRESETS, M.CURRENT = home, home / "presets", home / "current.json"
     reports.where = lambda: "Dr. Dila (example) on LAPTOP (Windows 11)"
 
-    w = M.MainWindow(StandIn(), run_async=False)
+    # Connect GPU off (the default): runs on this computer. The stand-ins play both computers.
+    w = M.MainWindow(StandIn(), run_async=False, local=StandIn(), use_gpu=False)
     w.timer.stop()
     w.set_alignment(str(SAMPLE))
     w.pages[0].path.setText("C:\\Users\\Example\\Documents\\primates.nex")
@@ -140,25 +132,13 @@ def main() -> None:
     w.show_step(5)
     shot(w, "6-results.png", height=900)
 
-    # Connect screen: one with a step to fix, one connected.
-    def check_signin(cfg):
-        s = [pairing.Step(t) for t in ("Tailscale is installed on this laptop", "This laptop is signed in to Tailscale",
-                                       "The GPU computer is found and switched on", "Dr. Dila is running on the GPU computer")]
-        s[0].ok = True
-        s[1].detail, s[1].fix = "Sign in to Tailscale with the same account as the GPU computer.", "signin"
-        return pairing.Result(s)
-
-    def check_ok(cfg):
-        r = check_signin(cfg)
-        for s in r.steps:
-            s.ok = True
-        r.host = "gpu-computer"
-        return r
-    for fn, name in ((check_signin, "connect-fix.png"), (check_ok, "connect-done.png")):
-        d = C.ConnectDialog(w, FakeCfg(), run_check=fn)
-        d.show()
-        shot(d, name, width=620, height=460)
-        d.close()
+    # The Connect GPU switch, on, and the header it sits in.
+    w.show_step(2)
+    w.gpu_switch.setChecked(True)
+    QApplication.processEvents()
+    w.grab(QRect(0, 0, 900, 110)).save(str(OUT / "connect-gpu.png"))
+    print("saved connect-gpu.png")
+    w.gpu_switch.setChecked(False)
 
     # About and error report: open, grab, close.
     def grab_dialog(open_fn, name, width, height):

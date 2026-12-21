@@ -28,9 +28,32 @@ jobs:
       - name: Quick check that the app starts
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -c "import drdila.app.main, drdila.app.connect, drdila.client.pairing, drdila.reports; print('ok')"
+        run: python -c "import drdila.app.main, drdila.client.local, drdila.server.runjob, drdila.client.pairing, drdila.reports; print('ok')"
       - name: Build the app folder
         run: pyinstaller --noconfirm --windowed --name "Dr Dila" --collect-submodules drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
+      - name: Add MrBayes and IQ-TREE, for runs on this computer
+        shell: pwsh
+        run: |
+          $tools = "dist/Dr Dila/tools"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          # MrBayes 3.2.10's own Windows build (processor only, no BEAGLE), from the MrBayes release page.
+          Invoke-WebRequest "https://github.com/NBISweden/MrBayes/releases/download/v3.2.10/mb_3.2.10_win_x64.exe" -OutFile "$tools/mb.exe"
+          Copy-Item third_party/mrbayes/COPYING "$tools/MrBayes-COPYING.txt"
+          # IQ-TREE 2 for "Choose the best model for me" (ModelFinder).
+          Invoke-WebRequest "https://github.com/iqtree/iqtree2/releases/download/v2.4.0/iqtree-2.4.0-Windows.zip" -OutFile iqtree.zip
+          Expand-Archive iqtree.zip -DestinationPath iqtree -Force
+          $iq = Get-ChildItem iqtree -Recurse -Filter iqtree2.exe | Select-Object -First 1
+          Copy-Item $iq.FullName "$tools/iqtree2.exe"
+          Get-ChildItem $iq.Directory.Parent.FullName -Filter LICENSE* | ForEach-Object { Copy-Item $_.FullName "$tools/IQ-TREE-LICENSE.txt" }
+          Get-ChildItem $tools
+      - name: A real run on this computer (MrBayes's primates example, ModelFinder, short)
+        shell: pwsh
+        env:
+          DRDILA_MB: ${{ github.workspace }}/dist/Dr Dila/tools/mb.exe
+          DRDILA_IQTREE: ${{ github.workspace }}/dist/Dr Dila/tools/iqtree2.exe
+        run: |
+          python installer/laptop/smoke_run.py third_party/mrbayes/examples/primates.nex
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Build the installer
         shell: pwsh
         run: |
@@ -62,4 +85,4 @@ jobs:
           body: |
             Built from ${{ github.sha }}. See docs/installing.md.
             - GPU computer: unzip Dr-Dila-GPU-Computer-Setup.zip and double-click Install-GPU-Computer.cmd.
-            - Laptop: double-click Dr-Dila-Setup.exe, then open Dr. Dila and press Connect.
+            - Laptop: double-click Dr-Dila-Setup.exe. Runs happen on the laptop; turn on Connect GPU to use the GPU computer.

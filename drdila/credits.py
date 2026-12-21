@@ -8,11 +8,11 @@ CITATIONS = [
     ("MrBayes 3.2", "Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, "
      "Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice "
      "across a large model space. Systematic Biology 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029"),
-    ("BEAGLE (GPU)", "Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, "
+    ("BEAGLE (if the run used Connect GPU)", "Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, "
      "Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance "
      "computing library for statistical phylogenetics. Systematic Biology 68(6): 1052–1061. "
      "https://doi.org/10.1093/sysbio/syz020"),
-    ("BEAGLE (original paper)", "Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, "
+    ("BEAGLE, original paper (if the run used Connect GPU)", "Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, "
      "Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming "
      "interface and high-performance computing library for statistical phylogenetics. Systematic Biology 61(1): "
      "170–173. https://doi.org/10.1093/sysbio/syr100"),

@@ -1,4 +1,4 @@
-# Dr. Dila: set up this Windows PC as the home GPU computer.
+# Dr. Dila: set up this Windows PC as the GPU computer.
 # Started by Install-GPU-Computer.cmd (as administrator). Safe to run again.
 #
 # What it does:
@@ -116,7 +116,7 @@ wsl.exe -d $Distro -u root -- tailscale status
 Write-Host ""
 Write-Host "Done. This PC is the Dr. Dila GPU computer, called 'gpu-pc'." -ForegroundColor Green
 Write-Host "It starts by itself whenever the PC is switched on. Nothing needs to be opened."
-Write-Host "Next: install Dr. Dila on the laptop, sign in to Tailscale there with the same account, and press Connect."
+Write-Host "Next: install Dr. Dila on the laptop, sign in to Tailscale there with the same account, and turn on Connect GPU."
 Write-Host "Log of this setup: $Data\install.log"
 Stop-Transcript | Out-Null
 Read-Host "Press Enter to close"

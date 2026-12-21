@@ -1,4 +1,4 @@
-"""Send jobs to the home GPU computer and follow them.
+"""Send jobs to the GPU computer and follow them (when Connect GPU is on).
 
 The laptop reaches the GPU computer over Tailscale with plain `ssh` and `scp`
 (built into Windows 10/11, macOS and Linux), so no passwords are stored here:
@@ -22,7 +22,8 @@ from .. import __version__
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
 
-UNREACHABLE = "The GPU computer cannot be reached. Please ask someone at home to switch it on."
+UNREACHABLE = ("The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU "
+               "to run on this computer.")
 CONFIG = Path.home() / ".drdila" / "config.json"
 RESULT_GLOBS = ("drdila*", "mrbayes.out", "status.json", "settings.json", "settings.used.json",
                 "renamed_taxa.json", "job.nex", "modelfinder.iqtree")
@@ -57,6 +58,7 @@ class Config:
     scp: str = "scp"
     mb: str = "mb"  # MrBayes on the GPU computer, for re-summarising results
     timeout: int = 8  # seconds before deciding the computer is off
+    use_gpu: bool = False  # the "Connect GPU" switch: off runs on this computer
 
     @classmethod
     def load(cls, path: Path = CONFIG) -> "Config":

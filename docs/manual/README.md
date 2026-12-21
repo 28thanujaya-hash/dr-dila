@@ -1,7 +1,9 @@
 # Dr. Dila user manual
 
-Dr. Dila runs Bayesian phylogenetic analyses with MrBayes on a computer with an NVIDIA graphics
-card (the **GPU computer**), and lets you set them up and read the results on your **laptop**.
+Dr. Dila runs Bayesian phylogenetic analyses with MrBayes. You choose your file and settings,
+and Dr. Dila runs MrBayes and shows the results. By default the run happens on the computer
+Dr. Dila is installed on. If you also have a computer with an NVIDIA graphics card (a **GPU
+computer**), the **Connect GPU** switch sends runs there instead, which is much faster.
 You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
 small blue text under each choice shows the exact command it sets.
 
@@ -13,7 +15,7 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
 
 1. [How it works](#1-how-it-works)
 2. [Installing](#2-installing)
-3. [Connecting the laptop to the GPU computer](#3-connecting-the-laptop-to-the-gpu-computer)
+3. [Connect GPU: using a GPU computer (optional)](#3-connect-gpu-using-a-gpu-computer-optional)
 4. [The main window](#4-the-main-window)
 5. [Step 1: Data](#5-step-1-data)
 6. [Step 2: Model](#6-step-2-model)
@@ -31,81 +33,75 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
 
 ## 1. How it works
 
-- The **GPU computer** does the work. MrBayes runs there in the background, using the graphics
-  card through the BEAGLE library. It starts by itself when the computer is switched on, and
-  nobody needs to log in. It shows no windows.
-- The **laptop** is where you work. You choose your file and settings, start the run, watch its
-  progress, and get the results. You can do this from home, from the office or over a phone
-  hotspot, because the two computers are linked privately through **Tailscale**.
-- You can close the app, or switch the laptop off, while a run is going. The run carries on.
+- **On this computer (the default).** Dr. Dila includes MrBayes 3.2.10 and IQ-TREE 2. The run
+  happens in the background on your computer's processor, at low priority, so you can keep
+  working. You can close Dr. Dila while it runs; it carries on.
+- **On a GPU computer (optional).** Turn on **Connect GPU** at the top right. Runs then go to
+  the GPU computer, where MrBayes uses the graphics card through the BEAGLE library. You can
+  start runs, watch them and get the results from anywhere (home, office, phone hotspot),
+  because the two computers are linked privately through **Tailscale**. You can switch your own
+  computer off while a GPU run is going.
 - **Sharing the GPU computer.** When nobody has touched its keyboard or mouse for 5 minutes,
   Dr. Dila uses the graphics card fully. While someone is using it, Dr. Dila uses about half, so
   the computer stays usable. The person at the computer always comes first.
-- If the GPU computer is switched off in the middle of a run, MrBayes continues from its last
-  saved point when it is switched on again.
+- If the computer running MrBayes is switched off in the middle of a run, MrBayes continues
+  from its last saved point when it is on again (on your own computer, when you next open
+  Dr. Dila).
 
 ## 2. Installing
 
-Full details are in [Installing Dr. Dila](../installing.md). In short:
+**On your computer (about 5 minutes)**
 
-**Once, before you start**
+1. Download **Dr-Dila-Setup.exe** and double-click it.
+2. Open Dr. Dila from the Start menu. That's all: runs happen on this computer.
 
-1. Make a free **Tailscale** account at https://login.tailscale.com. Both computers sign in to
-   this same account.
+**Only if you will use a GPU computer.** Full details are in
+[Installing Dr. Dila](../installing.md). In short:
+
+1. Make a free **Tailscale** account at https://login.tailscale.com (you can sign in with
+   Google or Microsoft). Both computers sign in to this same account.
 2. In Tailscale's admin console, allow background connections (one minute; see
    [the GPU computer setup notes](../gpu-pc-setup.md#tailscale-ssh-allow-the-laptop-without-a-browser-check)).
 3. Optional: for error reports, a **private** GitHub repository of your own and a "reports key"
    for it (a GitHub fine-grained token that can only read and write Issues in that one
    repository). Without it, reports are kept on the GPU computer until a key is added.
+4. **On the GPU computer** (about 30 to 60 minutes, mostly waiting): update the NVIDIA driver
+   and restart. Download `Dr-Dila-GPU-Computer-Setup.zip`, unzip it, and double-click
+   **Install-GPU-Computer.cmd**. Answer **Yes** when Windows asks for permission. If Windows
+   needs to restart, setup carries on by itself after you log in again. Answer its questions
+   (reports repository and key, or Enter to skip; the Tailscale sign-in; whether to keep the
+   computer awake, **yes** recommended). When it says **Done**, you are finished with it.
+5. **On your computer:** install Tailscale from https://tailscale.com/download and sign in
+   with the **same** account. Then turn on **Connect GPU** ([section 3](#3-connect-gpu-using-a-gpu-computer-optional)).
 
-**On the GPU computer (about 30 to 60 minutes, mostly waiting)**
-
-1. Update the NVIDIA driver and restart.
-2. Download `Dr-Dila-GPU-Computer-Setup.zip`, unzip it, and double-click
-   **Install-GPU-Computer.cmd**. Answer **Yes** when Windows asks for permission.
-3. If Windows needs to restart, it says so. Setup carries on by itself after you log in again.
-4. Answer the questions: the reports repository and key (or press Enter to skip), the
-   Tailscale sign-in, and whether to keep the computer awake when plugged in (**yes** is
-   recommended, because runs can take days).
-5. When it says **Done**, you are finished with this computer.
-
-**On the laptop (about 5 minutes)**
-
-1. Install Tailscale from https://tailscale.com/download and sign in with the **same** account.
-2. Download **Dr-Dila-Setup.exe** and double-click it.
-3. Open Dr. Dila from the Start menu. The Connect screen opens by itself the first time.
+Tailscale is a separate service. Check its terms for your use. Each person or organisation
+uses their own Tailscale account; Dr. Dila does not include one.
 
 Nothing about your computers is stored in Dr. Dila's public code. The link to your GPU computer
-is saved only on your laptop, in a folder called `.drdila` in your user folder.
+is saved only on your own computer, in a folder called `.drdila` in your user folder.
 
-## 3. Connecting the laptop to the GPU computer
+## 3. Connect GPU: using a GPU computer (optional)
 
-The **Connect to the GPU computer** screen opens by itself the first time you start Dr. Dila.
-You can open it again at any time with **Connect…** at the top right of the main window.
+**Connect GPU** is the switch at the top right of the main window.
 
-![The Connect screen with a step to fix](images/connect-fix.png)
+- **Off (the default):** runs happen on this computer.
+- **On:** new runs go to the GPU computer.
 
-It checks four things, in order, and shows each one as:
-**✓** (green) done, **●** (red) this is the one to fix now, **○** (grey) not checked yet.
+![The Connect GPU switch, on](images/connect-gpu.png)
 
-| Check | If it is red |
-| --- | --- |
-| Tailscale is installed on this laptop | Press **Get Tailscale**. It opens Tailscale's download page. Install it, then press **Check again**. |
-| This laptop is signed in to Tailscale | Press **Sign in**. Tailscale opens your browser. Sign in with the same account as the GPU computer, then press **Check again**. |
-| The GPU computer is found and switched on | Ask someone at home to switch the GPU computer on (or wake it). If it says no computer was found, the GPU computer's installer was not finished or used a different Tailscale account. |
-| Dr. Dila is running on the GPU computer | Restart the GPU computer. Dr. Dila starts by itself when it is switched on. |
+The first time you turn it on, Dr. Dila looks for the GPU computer in your Tailscale account:
 
-**Buttons**
+- If **Tailscale isn't installed** on this computer, Dr. Dila offers to open Tailscale's
+  download page. Install it, sign in, and turn the switch off and on again.
+- If **Tailscale isn't signed in**, Dr. Dila opens Tailscale's own sign-in page in your
+  browser. Sign in with the same account as the GPU computer. Dr. Dila connects by itself once
+  you're signed in.
+- Otherwise it finds the GPU computer (its setup named it `gpu-pc`) and shows **● GPU computer
+  connected** in green. Error reports are set up at the same time.
 
-- **Get Tailscale** / **Sign in**: appear next to a red step when there is something you can
-  do from the laptop.
-- **Check again**: runs the four checks again after you have fixed something.
-- **Close** (becomes **Done** once connected): closes the screen.
-
-When all four are ticked it says **Connected** and remembers the link. You don't need this
-screen again unless something changes. Error reports are set up at the same time.
-
-![Connected](images/connect-done.png)
+After the first time, nothing is asked again. Turning the switch on or off is all anyone does.
+A run that has already started stays where it is: if you turn the switch off during a GPU run,
+that run carries on on the GPU computer and Dr. Dila still shows its progress.
 
 ## 4. The main window
 
@@ -113,10 +109,11 @@ screen again unless something changes. Error reports are set up at the same time
 
 **Along the top**
 
-- **● GPU computer connected** (green) or **● GPU computer not reachable** (red): checked every
-  15 seconds. When it is red, a banner explains why, for example "The GPU computer cannot be
-  reached. Please ask someone at home to switch it on."
-- **Connect…**: opens the Connect screen ([section 3](#3-connecting-the-laptop-to-the-gpu-computer)).
+- **Where runs happen**: **● Runs on this computer** (grey) while Connect GPU is off. With it
+  on, **● GPU computer connected** (green) or **● GPU computer not reachable** (red), checked
+  every 15 seconds. When it is red, a banner explains why, for example "The GPU computer can't
+  be reached. Check that it is switched on, or turn off Connect GPU to run on this computer."
+- **Connect GPU**: the switch for using a GPU computer ([section 3](#3-connect-gpu-using-a-gpu-computer-optional)).
 - **About**: credits, licence and what to cite ([section 13](#13-about-and-citing)).
 
 **The six step buttons** (1 Data, 2 Model, 3 Settings, 4 Review, 5 Running, 6 Results): click
@@ -254,9 +251,11 @@ the name. It must be one of the sequences in your file.
 - **Save a tree every**: 1,000 steps (default here), 500 (MrBayes default) or 5,000. Larger
   numbers make smaller result files for long runs.
 
-**Computer.** Always the home GPU computer. Options that would make MrBayes silently stop using
-the GPU (morphology data, per-site reports, the covarion model, Gibbs sampling of gamma rates)
-are not offered.
+**Computer.** **Runs on** says where the run will happen: *This computer, using its processor*,
+or *The GPU computer, using its graphics card* when Connect GPU is on. Change it with the
+switch at the top right. Options that would make MrBayes silently stop using the GPU
+(morphology data, per-site reports, the covarion model, Gibbs sampling of gamma rates) are not
+offered.
 
 ![Step 3 with Advanced open](images/3-settings-advanced.png)
 
@@ -273,9 +272,9 @@ are not offered.
 - **Random seed**: leave empty for a new random seed (recorded in the results). Type a number to
   repeat a run exactly.
 - **GPU precision**: **Single** (faster, the default) or **Double** (slower, more exact; useful to
-  confirm results on very large datasets).
-- **Rescaling**: **Dynamic** (faster, the default) or **Always**. Try Always if a run stops with
-  a numerical error.
+  confirm results on very large datasets). Used only with Connect GPU on.
+- **Rescaling**: **Dynamic** (faster, the default) or **Always**. Try Always if a GPU run stops
+  with a numerical error. Used only with Connect GPU on.
 
 ## 8. Step 4: Review
 
@@ -299,9 +298,9 @@ runs and chains, sampling, computer and seed. **Edit** next to a line takes you 
 **▸ MrBayes commands that will be sent.** Click to open the exact MrBayes commands. **Copy
 commands** copies them, for example for a methods section or a colleague.
 
-**▶ Start run on the GPU computer.** Sends your alignment and settings to the GPU computer and
-starts the run. It is greyed out while there is a **Must fix** problem or the GPU computer is
-not reachable, and a red message under it says which.
+**▶ Start run on this computer** (or **▶ Start run on the GPU computer** when Connect GPU is
+on). Starts the run. It is greyed out while there is a **Must fix** problem, or, with Connect
+GPU on, while the GPU computer can't be reached. A red message under it says which.
 
 ## 9. Step 5: Running
 
@@ -311,16 +310,16 @@ You can close Dr. Dila now. The run carries on, and the app picks it up again wh
 
 - **The status line**: Waiting to start, ModelFinder is choosing the model, Running, Finished,
   Finished: the runs agreed, so it stopped early, Cancelled, or The run stopped with an error.
-  While running it also says **full speed** (nobody is using the GPU computer) or **half speed**
-  (someone is using it).
+  On the GPU computer, while running it also says **full speed** (nobody is using the GPU
+  computer) or **half speed** (someone is using it).
 - **The progress bar**, **Step … of …** and **Estimated time left**.
 - **Agreement between runs**: the current average standard deviation of split frequencies, and
   the target. The run stops by itself when it goes below the target.
 - **Cancel run**: stops the run for good, after asking you to confirm. A cancelled run can't be
-  continued. (Switching the GPU computer off does not cancel a run; it continues later.)
+  continued. (Switching a computer off does not cancel a run; it continues later.)
 - **Send error report…**: see [section 12](#12-sending-an-error-report).
 
-When the run finishes, the results are copied to the laptop and step 6 opens.
+When the run finishes, the results are copied to your **Dr Dila results** folder and step 6 opens.
 
 ## 10. Step 6: Results
 
@@ -389,9 +388,9 @@ itself shows an error message, it also tells you to use this button.
 - **The large box** shows exactly what will be sent: the error, the last lines of the logs and
   the app version. It **never** contains your sequences.
 - **The small box** is for an optional note: what were you doing when it went wrong?
-- **Send report**: sends it to your own private reports repository. It is greyed out until the
-  laptop is connected and error reports were set up during installation. Dr. Dila refuses to
-  send anything to a repository that isn't private.
+- **Send report**: sends it to your own private reports repository. It is greyed out until
+  error reports are set up, which happens when Connect GPU first connects to a GPU computer
+  that has a reports key. Dr. Dila refuses to send anything to a repository that isn't private.
 - **Copy instead**: copies the report so you can paste it into an email or message.
 
 The GPU computer also sends its own reports to the same private repository by itself: straight
@@ -410,24 +409,27 @@ into a manuscript. **Close** closes it.
 **What to cite in a paper.** Cite the programs that did the analysis:
 
 - **MrBayes 3.2**: always.
-- **BEAGLE**: always, because Dr. Dila always uses the GPU (both BEAGLE papers are listed).
+- **BEAGLE**: when the run used a GPU computer (Connect GPU on). Both BEAGLE papers are listed.
 - **IQ-TREE 2 and ModelFinder**: only if you used **Choose the best model for me**.
 
 The full references are in [CREDITS.md](../../CREDITS.md) and [CITATION.cff](../../CITATION.cff).
 A methods sentence could read: *"Bayesian inference was performed in MrBayes 3.2.10 (Ronquist et
 al. 2012) using the BEAGLE library on a GPU (Ayres et al. 2012, 2019), run through Dr. Dila."*
+For a run on your own computer, leave out the BEAGLE part.
 Add the settings from the Review step's commands (model, run length, runs and chains, burn-in).
 
 ## 14. Troubleshooting
 
 | What you see | What to do |
 | --- | --- |
-| Red **GPU computer not reachable** and the banner "The GPU computer cannot be reached. Please ask someone at home to switch it on." | Ask someone at home to switch the GPU computer on. Dr. Dila starts by itself; nobody needs to log in. Then wait a minute. |
-| The banner says Tailscale isn't installed or isn't signed in on this laptop | Open **Connect…** and follow the red step. |
-| **Start run** is greyed out | Read the red message under it. Fix every **Must fix** on the Review step, or switch the GPU computer on. |
+| Red **GPU computer not reachable** and a banner saying it can't be reached | Check that the GPU computer is switched on; Dr. Dila starts there by itself, nobody needs to log in. Wait a minute. Or turn off **Connect GPU** to run on this computer instead. |
+| The banner says Tailscale isn't installed or is signed out on this computer | Turn **Connect GPU** off and on again. Dr. Dila opens Tailscale's download page or sign-in. |
+| The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
+| **Start run** is greyed out | Read the red message under it. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
 | The file check says the sequences are not aligned | All sequences must have the same length. Align them first, then choose the file again. |
-| The run is slower than expected | Someone is probably using the GPU computer, so Dr. Dila is at half speed. It goes back to full speed 5 minutes after they stop. |
-| The GPU computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is switched on again. |
+| A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
+| A GPU run is slower than expected | Someone is probably using the GPU computer, so Dr. Dila is at half speed. It goes back to full speed 5 minutes after they stop. |
+| The computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is on again (on this computer, when you open Dr. Dila). |
 | The runs never reach the agreement target | Run longer (Custom length), or lower **Chain heating** (Advanced, step 3), or check the model. Large datasets can need tens of millions of steps. |
 | The run stopped with an error | Press **Send error report…**, add a note, and send it. Or **Copy instead** and email it. |
 | The app shows "Something went wrong" | Press **Send error report…** on the Running screen to share the details. |
@@ -444,4 +446,5 @@ Add the settings from the Review step's commands (model, run length, runs and ch
 - **Posterior probability**: the support value on a branch, from 0 to 1.
 - **Split frequencies (average standard deviation of)**: how differently the independent runs
   see the tree. Below 0.01 means they agree well.
-- **Tailscale**: the private, encrypted link between your laptop and the GPU computer.
+- **Tailscale**: a separate service that links your computer and the GPU computer privately,
+  with encryption. Used only with Connect GPU.

@@ -107,7 +107,10 @@ class AnalysisSettings:
     seed: int | None = None
     swapseed: int | None = None
 
-    # GPU (BEAGLE). usebeagle and beagledevice are fixed: Dr. Dila is GPU-only.
+    # Where the run happens. Set by the app from the "Connect your GPU computer" switch, not by the user here.
+    # False: this computer, MrBayes's own CPU code. True: the GPU computer, BEAGLE on the GPU.
+    use_gpu: bool = False
+    # GPU (BEAGLE), used only when use_gpu. usebeagle and beagledevice are then fixed to yes and gpu.
     beagle_precision: str = "single"
     beagle_scaling: str = "dynamic"
 

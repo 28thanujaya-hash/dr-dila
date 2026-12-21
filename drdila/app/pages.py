@@ -497,10 +497,14 @@ class RunPage(Page):
         self.sf = combo([("1,000 steps", 1000), ("500 steps (MrBayes default)", 500), ("5,000 steps", 5000)])
         self.row("Save a tree every", self.sf, cmd="MrBayes: samplefreq", bind=Bound(self.sf, "samplefreq"))
         self.h3("Computer")
-        self.row("Runs on", label("Home GPU computer"), cmd="BEAGLE: set usebeagle=yes beagledevice=gpu, always on")
-        n = label("Options that make MrBayes stop using the GPU are not offered: morphology data, per-site reports "
-                  "(ancestral states, site rates, positive selection), the covarion model and Gibbs sampling of gamma rates.", "note")
-        self.cur.addWidget(n)
+        self.runs_on = label("")
+        self.runs_on_cmd = label("", "cmd")
+        box = self.row("Runs on", self.runs_on, help="Change it with the Connect GPU switch at the top right.")
+        box.layout().addWidget(self.runs_on_cmd)
+        self.gpu_note = label("Options that make MrBayes stop using the GPU are not offered: morphology data, per-site "
+                              "reports (ancestral states, site rates, positive selection), the covarion model and Gibbs "
+                              "sampling of gamma rates.", "note")
+        self.cur.addWidget(self.gpu_note)
 
         self.advanced("Advanced: sampler and GPU")
         tp = QDoubleSpinBox()
@@ -534,9 +538,12 @@ class RunPage(Page):
                  bind=self.bind(seed, "seed", default="", get=lambda s: "" if s.seed is None else str(s.seed),
                                 put=lambda s, v: setattr(s, "seed", int(v) if v.strip().isdigit() else None)))
         pr = combo([("Single (faster, MrBayes default)", "single"), ("Double", "double")])
-        self.row("GPU precision", pr, cmd="BEAGLE: set beagleprecision", bind=self.bind(pr, "beagle_precision", default="single"))
+        self.row("GPU precision", pr, help="Used only when Connect GPU is on.", cmd="BEAGLE: set beagleprecision",
+                 bind=self.bind(pr, "beagle_precision", default="single"))
         sc = combo([("Dynamic (faster)", "dynamic"), ("Always", "always")])
-        self.row("Rescaling", sc, cmd="BEAGLE: set beaglescaling", bind=self.bind(sc, "beagle_scaling", default="dynamic"))
+        self.row("Rescaling", sc, help="Used only when Connect GPU is on.", cmd="BEAGLE: set beaglescaling",
+                 bind=self.bind(sc, "beagle_scaling", default="dynamic"))
+        self.gpu_only = [pr, sc]
         self.end_advanced()
         self.finish()
 
@@ -563,6 +570,14 @@ class RunPage(Page):
     def refresh(self):
         super().refresh()
         self.sv.setEnabled(self.sr.isChecked())
+        gpu = self.app.use_gpu
+        self.runs_on.setText("The GPU computer, using its graphics card" if gpu else
+                             "This computer, using its processor")
+        self.runs_on_cmd.setText("BEAGLE: set usebeagle=yes beagledevice=gpu" if gpu else
+                                 "MrBayes's own calculations, without BEAGLE")
+        self.gpu_note.setVisible(gpu)
+        for w in self.gpu_only:
+            w.setEnabled(gpu)
 
 
 # ---------------------------------------------------------------- 4. Review
@@ -605,7 +620,9 @@ class ReviewPage(Page):
         self.lay.addWidget(self.start)
         self.finish()
 
-    def show_review(self, issues, summary: list[tuple[str, str, int]], commands: str, reachable: bool) -> None:
+    def show_review(self, issues, summary: list[tuple[str, str, int]], commands: str, reachable: bool,
+                    on_gpu: bool = True) -> None:
+        self.start.setText("▶  Start run on the GPU computer" if on_gpu else "▶  Start run on this computer")
         while self.iss.count():
             w = self.iss.takeAt(0).widget()
             if w:
@@ -639,13 +656,13 @@ class ReviewPage(Page):
         self.cmds.setPlainText(commands)
         errors = any(i.level == "error" for i in issues)
         self.start.setEnabled(not errors and reachable)
-        set_message(self.start_msg, "The GPU computer cannot be reached, so the run can't start." if not reachable else
+        set_message(self.start_msg, "The GPU computer can't be reached, so the run can't start. Turn off Connect GPU to run on this computer." if not reachable else
                     "Fix the problems marked \"Must fix\" to start the run." if errors else "", "error")
 
 
 # ---------------------------------------------------------------- 5. Running
 class RunningPage(Page):
-    title, lead, step = "Running", "The run is on the home GPU computer. You can close this app; the run carries on.", 5
+    title, lead, step = "Running", "You can close this app; the run carries on.", 5
 
     def __init__(self, app):
         super().__init__(app)
@@ -670,8 +687,8 @@ class RunningPage(Page):
         h.addWidget(self.cancel)
         h.addStretch()
         self.lay.addLayout(h)
-        self.lay.addWidget(label("MrBayes saves a checkpoint (checkpoint=yes). If the GPU computer is switched off, "
-                                 "the run continues from it (mcmc append=yes) when it is switched on again.", "cmd"))
+        self.lay.addWidget(label("MrBayes saves a checkpoint (checkpoint=yes). If the computer running it is switched off, "
+                                 "the run continues from it (mcmc append=yes) when it is on again and Dr. Dila is opened.", "cmd"))
         self.h3("Something went wrong?")
         rep = QPushButton("Send error report…")
         rep.clicked.connect(self.app.error_report)
@@ -679,18 +696,21 @@ class RunningPage(Page):
         self.finish()
 
     def _cancel(self) -> None:
-        if QMessageBox.question(self, "Cancel run", "Stop this run on the GPU computer? It can't be continued afterwards.") == QMessageBox.Yes:
+        if QMessageBox.question(self, "Cancel run", "Stop this run? It can't be continued afterwards.") == QMessageBox.Yes:
             self.app.cancel_run()
 
     def show_status(self, st: dict) -> None:
         state = st.get("state", "queued")
-        words = {"queued": "Waiting to start on the GPU computer", "modelfinder": "ModelFinder is choosing the model",
+        where = "the GPU computer" if self.app.job_on_gpu else "this computer"
+        words = {"queued": f"Waiting to start on {where}", "modelfinder": "ModelFinder is choosing the model",
                  "running": "Running", "done": "Finished", "stopped_early": "Finished: the runs agreed, so it stopped early",
                  "cancelled": "Cancelled", "failed": "The run stopped with an error"}
         txt = words.get(state, state)
         if st.get("modelfinder_model"):
             txt += f" · model chosen: {st['modelfinder_model']}"
-        if state == "running":
+        if state == "running" and not self.app.job_on_gpu:
+            txt += " on this computer"
+        if state == "running" and self.app.job_on_gpu:
             share = {"full": "full speed (nobody is using the GPU computer)",
                      "half": "half speed, because someone is using the GPU computer",
                      "shared": "slower, because someone is using the GPU computer"}.get(st.get("gpu_share") or "")

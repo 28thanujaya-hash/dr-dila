@@ -49,7 +49,8 @@ def check(s: AnalysisSettings) -> list[Issue]:
     # ---- data ----
     if s.data_type == "standard":
         # mcmc.c: BEAGLE is never used for standard (morphology) data
-        add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU in MrBayes, so Dr. Dila can't run it. Choose DNA or protein data.")
+        add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU in MrBayes, so Dr. Dila can't run it. Choose DNA or protein data."
+            if s.use_gpu else "Dr. Dila doesn't offer morphology models yet. Choose DNA or protein data.")
     elif s.data_type not in DATA_TYPES:
         add(ERROR, STEP_DATA, "data_type", f"Unknown data type '{s.data_type}'.")
     if s.genetic_code not in GENETIC_CODES:

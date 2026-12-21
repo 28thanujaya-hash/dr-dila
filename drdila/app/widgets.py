@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtWidgets import (
     QAbstractButton, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
@@ -184,3 +185,35 @@ class StepButton(QPushButton):
         self.setProperty("state", state)
         self.setProperty("bad", "true" if bad else "false")
         restyle(self)
+
+
+class Switch(QCheckBox):
+    """An on/off switch with its label, drawn as a sliding pill (used for Connect GPU)."""
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def sizeHint(self) -> QSize:
+        fm = self.fontMetrics()
+        return QSize(52 + fm.horizontalAdvance(self.text()) + 8, max(30, fm.height() + 8))
+
+    def hitButton(self, pos) -> bool:
+        return self.rect().contains(pos)
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        h = 22
+        top = (self.height() - h) // 2
+        on = self.isChecked()
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(ACCENT if on else "#b8c2c8"))
+        p.drawRoundedRect(QRectF(0, top, 42, h), h / 2, h / 2)
+        p.setBrush(QColor("white"))
+        p.drawEllipse(QRectF(22 if on else 2, top + 2, h - 4, h - 4))
+        p.setPen(self.palette().color(self.foregroundRole()))
+        f = self.font()
+        f.setBold(True)
+        p.setFont(f)
+        p.drawText(QRectF(52, 0, self.width() - 52, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
