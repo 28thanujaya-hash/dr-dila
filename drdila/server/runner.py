@@ -116,8 +116,15 @@ class Job:
                 return nexus.read(f.read_text()), f
         raise nexus.AlignmentError("No alignment file in the job.")
 
-    def _modelfinder(self, aln_file: Path, s: AnalysisSettings) -> None:
+    def _modelfinder(self, a: nexus.Alignment, s: AnalysisSettings) -> None:
         self.save(state="modelfinder")
+        # IQ-TREE gets a plain FASTA copy written by Dr. Dila, not the user's file: its NEXUS reader
+        # rejects some files MrBayes reads (for example MrBayes's own primates.nex, "gap=-;").
+        # Safe names, and without the sequences left out on the Data step.
+        left_out = set(s.delete_taxa)
+        aln_file = self.path / "modelfinder_input.fasta"
+        aln_file.write_text("".join(f">{n}\n{q}\n" for n, q in zip(a.names, a.seqs)
+                                    if n not in left_out and a.renamed.get(n, n) not in left_out))
         cmd = [self.iqtree, "-s", str(aln_file), "-m", "MF", "-mset", "mrbayes",
                "--prefix", "modelfinder", "-T", "AUTO", "-redo"]
         r = subprocess.run(low_priority(cmd), cwd=self.path, capture_output=True, text=True,
@@ -147,12 +154,12 @@ class Job:
     def prepare(self, resume: bool) -> Path:
         s = AnalysisSettings.from_dict(json.loads((self.path / "settings.json").read_text()))
         s.use_gpu = self.gpu  # where it runs decides, not what the settings file says
-        a, aln_file = self._alignment()
+        a, _ = self._alignment()
         self._rename(s, a)
         if a.renamed:
             _write_json(self.path / "renamed_taxa.json", a.renamed)
         if s.use_modelfinder and not s.partitions and not resume:
-            self._modelfinder(aln_file, s)
+            self._modelfinder(a, s)
             _write_json(self.path / "settings.used.json", s.to_dict())
         elif resume and (self.path / "settings.used.json").exists():
             s = AnalysisSettings.from_dict(json.loads((self.path / "settings.used.json").read_text()))

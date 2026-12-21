@@ -147,3 +147,11 @@ def test_resummarise_on_this_computer(tmp_path):
     t = (j / "resummarise.nex").read_text()
     assert "mcmc " not in t and "outgroup Mouse;" in t and "sumt filename=drdila burninfrac=0.3" in t
     assert t.index("#NEXUS") < t.index("begin mrbayes;")
+
+
+def test_modelfinder_gets_a_clean_fasta(tmp_path):
+    """IQ-TREE rejects some NEXUS files MrBayes reads (found with primates.nex on Windows CI)."""
+    j = make_job(tmp_path, delete_taxa=["Gorilla"])
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    fa = (j / "modelfinder_input.fasta").read_text()
+    assert fa.startswith(">Homo_sapiens\nACGTACGTAC\n") and "Gorilla" not in fa and ">Mouse" in fa
