@@ -73,7 +73,7 @@ def methods(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, a
         out.append(f"The first {round(s.burninfrac * 100)}% of samples were discarded as burn-in, and a {kind} "
                    "consensus tree with posterior probabilities was made from the remaining trees.")
     if on_gpu:
-        out.append("Likelihood calculations ran on a GPU with the BEAGLE library (Ayres et al., 2012, 2019).")
+        out.append("Likelihood calculations used GPU acceleration with the BEAGLE library (Ayres et al., 2012, 2019).")
     return " ".join(out)
 
 
