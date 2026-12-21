@@ -119,7 +119,7 @@ def test_failed_run_gives_mrbayes_reason():
     from drdila.server.runner import mrbayes_reason
     tail = ["   Setting calibration", "   Could not find taxon or constraint 'root'", "   Error when setting parameter \"Calibrate\" (2)",
             "   Error in command \"Calibrate\"", "   The error occurred when reading char. 20-24"]
-    assert mrbayes_reason(tail, 1) == ("MrBayes stopped: Could not find taxon or constraint 'root' "
+    assert mrbayes_reason(tail, 1) == ("The analysis stopped: Could not find taxon or constraint 'root' "
                                        '(Error when setting parameter "Calibrate" (2))')
     assert "exit code 1" in mrbayes_reason(["no clue"], 1)
 

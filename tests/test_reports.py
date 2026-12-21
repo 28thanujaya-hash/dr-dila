@@ -56,7 +56,7 @@ def test_gpu_computer_reports_automatically(tmp_path):
     log.write_text("2026 INFO fine\n2026 ERROR job job2 finished: failed\n")
     r.tick(log)
     titles = [t for t, _, _ in sent]
-    assert titles == ["GPU computer: run job1 failed", "GPU computer: problems in the last hours"]
+    assert titles == ["Dr. Dila (GPU computer): run job1 failed", "Dr. Dila (GPU computer): problems in the last hours"]
     assert "ACGTACGT" not in sent[0][1] and "INFO fine" not in sent[1][1]
     r.tick(log)  # nothing new: nothing sent
     assert len(sent) == 2

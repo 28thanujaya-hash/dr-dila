@@ -49,7 +49,7 @@ def check(s: AnalysisSettings) -> list[Issue]:
     # ---- data ----
     if s.data_type == "standard":
         # mcmc.c: BEAGLE is never used for standard (morphology) data
-        add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU in MrBayes, so Dr. Dila can't run it. Choose DNA or protein data."
+        add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU, so Dr. Dila can't run it there. Choose DNA or protein data."
             if s.use_gpu else "Dr. Dila doesn't offer morphology models yet. Choose DNA or protein data.")
     elif s.data_type not in DATA_TYPES:
         add(ERROR, STEP_DATA, "data_type", f"Unknown data type '{s.data_type}'.")
@@ -93,7 +93,7 @@ def check(s: AnalysisSettings) -> list[Issue]:
             add(ERROR, STEP_MODEL, "clock_rate_prior", "Clock rate values must be above 0 (only a lognormal's mean, on the log scale, can be negative).")
         elif s.calibrations and m.group(1) == "fixed" and vals[0] == 1.0:
             # MrBayes warns: the clock rate stays fixed at 1.0 although nodes are calibrated.
-            add(WARNING, STEP_MODEL, "clock_rate_prior", "The clock rate is fixed at 1 (the MrBayes default), so ages are "
+            add(WARNING, STEP_MODEL, "clock_rate_prior", "The clock rate is fixed at 1 (the standard default), so ages are "
                 "in expected changes per site, not in your calibrations' units. Choose a clock rate that suits your data.")
         # command.c DoCalibrateParm: the target must be a taxon or a defined constraint.
         if any(not c.target.strip() for c in s.calibrations):
@@ -102,7 +102,7 @@ def check(s: AnalysisSettings) -> list[Issue]:
     elif s.calibrations:
         add(WARNING, STEP_MODEL, "calibrations", "Calibrations are set but Dated tree is off, so they will be ignored.")
     if s.use_modelfinder and not s.partitions:
-        add(NOTE, STEP_MODEL, "use_modelfinder", "ModelFinder runs first and fills in the substitution model before MrBayes starts.")
+        add(NOTE, STEP_MODEL, "use_modelfinder", "The best model is chosen first, before the analysis starts.")
 
     # ---- run ----
     if s.ngen < 1:

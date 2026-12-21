@@ -19,5 +19,8 @@ drdila = "drdila.app.main:main"
 [tool.setuptools]
 packages = ["drdila", "drdila.server", "drdila.client", "drdila.app"]
 
+[tool.setuptools.package-data]
+"drdila.app" = ["assets/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

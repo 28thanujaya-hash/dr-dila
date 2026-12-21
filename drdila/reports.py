@@ -158,8 +158,8 @@ class AutoReporter:
 
     def job_failed(self, job_id: str, status: dict) -> None:
         body = "\n".join([where(), f"Job {job_id} failed.", "", f"Error: {status.get('error', 'none recorded')}",
-                          "", "Last MrBayes lines:", "```", *status.get("log_tail", []), "```"])
-        self.queue(f"GPU computer: run {job_id} failed", body, ["gpu-computer", "run-failed"])
+                          "", "Last log lines:", "```", *status.get("log_tail", []), "```"])
+        self.queue(f"Dr. Dila (GPU computer): run {job_id} failed", body, ["dr-dila", "gpu-computer", "run-failed"])
         self.flush()
 
     def tick(self, log: Path) -> None:
@@ -169,7 +169,7 @@ class AutoReporter:
             if new:
                 body = "\n".join([where(), f"Warnings and errors since the last report ({len(new)} lines):",
                                   "", "```", *new[-400:], "```"])
-                self.queue("GPU computer: problems in the last hours", body, ["gpu-computer", "log"])
+                self.queue("Dr. Dila (GPU computer): problems in the last hours", body, ["dr-dila", "gpu-computer", "log"])
             self.last_batch = time.time()
             self._save_state()
         self.flush()

@@ -252,7 +252,7 @@ class ModelPage(Page):
     def __init__(self, app):
         super().__init__(app)
         self.h3("Substitution model")
-        self.mf = QRadioButton("Choose the best model for me (ModelFinder runs first)")
+        self.mf = QRadioButton("Choose the best model for me")
         self.own = QRadioButton("Set it myself")
         rb = QWidget()
         v = QVBoxLayout(rb)
@@ -262,6 +262,7 @@ class ModelPage(Page):
         b = self.bind(self.mf, "use_modelfinder")
         self.row(None, rb, bind=b)
         self.mf.toggled.connect(lambda *_: self.app.refresh())
+        self.cur.addWidget(label("Choose the best model: IQ-TREE ModelFinder, -m MF -mset mrbayes", "cmd"))
         self.dna = combo(DNA_ITEMS)
         self.dna_box = self.row("Substitution model", self.dna, cmd="MrBayes: lset nst + prset statefreqpr", field="model",
                                 bind=self.bind(self.dna, "model", get=lambda s: s.model.dna_model if s.model.dna_model != "MIXED" else "GTR",
@@ -295,8 +296,8 @@ class ModelPage(Page):
         pv.addLayout(bh)
         self.rv = QCheckBox("Let each partition evolve at its own overall rate")
         pv.addWidget(self.rv)
-        pv.addWidget(label("Sites use MrBayes charset syntax, for example 1-1540\\3 for every third site. "
-                           "ModelFinder isn't used with partitions: choose each partition's model here.", "help"))
+        pv.addWidget(label("Sites use charset syntax, for example 1-1540\\3 for every third site. "
+                           "Choosing the best model automatically isn't available with partitions: choose each partition's model here.", "help"))
         pv.addWidget(label("MrBayes: lset applyto=(n), prset applyto=(n), unlink, prset ratepr=variable", "cmd"))
         self.parts_box = pb
         self.cur.addWidget(pb)
@@ -313,7 +314,7 @@ class ModelPage(Page):
         self.row("Gamma categories", self.ngam, cmd="MrBayes: lset ngammacat (default 4, allowed 2 to 19)",
                  bind=self.bind(self.ngam, "model", default=4, get=lambda s: s.model.ngammacat,
                                 put=lambda s, v: setattr(s.model, "ngammacat", v)))
-        self.brl = combo([("Exponential, mean 0.1 (MrBayes default)", "unconstrained:exp(10.0)"),
+        self.brl = combo([("Exponential, mean 0.1 (default)", "unconstrained:exp(10.0)"),
                           ("Gamma-Dirichlet", "unconstrained:gammadir(1,0.1,1,1)")])
         self.row("Branch-length prior", self.brl, cmd="MrBayes: prset brlenspr",
                  bind=self.bind(self.brl, "brlens_prior", default="unconstrained:exp(10.0)"))
@@ -369,7 +370,7 @@ class ModelPage(Page):
         rate_vals.setEnabled(False)
         self.rate_vals = rate_vals
         self.cals = QTableWidget(0, 2)
-        self.cals.setHorizontalHeaderLabels(["Group or tip", "Age prior (MrBayes syntax)"])
+        self.cals.setHorizontalHeaderLabels(["Group or tip", "Age prior"])
         self.cals.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.cals.setMinimumHeight(110)
         self.cals.itemChanged.connect(lambda *_: self.app.refresh())
@@ -465,7 +466,7 @@ class ModelPage(Page):
 
 # ---------------------------------------------------------------- 3. Run settings
 class RunPage(Page):
-    title, lead, step = "Run settings", "How long MrBayes samples, and when it stops.", 3
+    title, lead, step = "Run settings", "How long the analysis samples, and when it stops.", 3
 
     def __init__(self, app):
         super().__init__(app)
@@ -485,7 +486,7 @@ class RunPage(Page):
         self.binds.append(Bound(self.ngen, "ngen"))
         self.sr = QCheckBox("Stop early when the runs agree")
         self.row(None, self.sr, bind=Bound(self.sr, "stoprule"))
-        self.sv = combo([("0.01 (strict)", 0.01), ("0.05 (MrBayes default)", 0.05)])
+        self.sv = combo([("0.01 (strict)", 0.01), ("0.05 (looser)", 0.05)])
         self.row("Agreement target", self.sv, help="Measured as the average standard deviation of split frequencies between "
                  "the independent runs. Lower means the runs found more similar trees.",
                  cmd="MrBayes: mcmc stoprule=yes stopval", bind=Bound(self.sv, "stopval"))
@@ -494,14 +495,14 @@ class RunPage(Page):
         self.row("Independent runs", self.nr, cmd="MrBayes: nruns (default 2)", bind=Bound(self.nr, "nruns"))
         self.row("Chains per run", self.nc, help="One chain per run samples normally. The others are heated to help it move "
                  "between very different trees.", cmd="MrBayes: nchains (default 4)", bind=Bound(self.nc, "nchains"))
-        self.sf = combo([("1,000 steps", 1000), ("500 steps (MrBayes default)", 500), ("5,000 steps", 5000)])
+        self.sf = combo([("1,000 steps", 1000), ("500 steps", 500), ("5,000 steps", 5000)])
         self.row("Save a tree every", self.sf, cmd="MrBayes: samplefreq", bind=Bound(self.sf, "samplefreq"))
         self.h3("Computer")
         self.runs_on = label("")
         self.runs_on_cmd = label("", "cmd")
         box = self.row("Runs on", self.runs_on, help="Change it with the Connect GPU switch at the top right.")
         box.layout().addWidget(self.runs_on_cmd)
-        self.gpu_note = label("Options that make MrBayes stop using the GPU are not offered: morphology data, per-site "
+        self.gpu_note = label("Options that would stop the GPU being used are not offered: morphology data, per-site "
                               "reports (ancestral states, site rates, positive selection), the covarion model and Gibbs "
                               "sampling of gamma rates.", "note")
         self.cur.addWidget(self.gpu_note)
@@ -513,7 +514,7 @@ class RunPage(Page):
         tp.setDecimals(3)
         self.row("Chain heating", tp, help="Lower it if the swap rate on the Running screen is very low.",
                  cmd="MrBayes: mcmc temp (default 0.1)", bind=self.bind(tp, "temp", default=0.1))
-        st = combo([("Random (MrBayes default)", "random"), ("A tree I provide", "user")])
+        st = combo([("Random (default)", "random"), ("A tree I provide", "user")])
         self.row("Starting tree", st, cmd="MrBayes: startvals tau= V=, then mcmc starttree=current nperts",
                  bind=self.bind(st, "start_tree", default="random"))
         self.start_combo = st
@@ -537,7 +538,7 @@ class RunPage(Page):
                  "MrBayes records it in the results.", cmd="MrBayes: set seed",
                  bind=self.bind(seed, "seed", default="", get=lambda s: "" if s.seed is None else str(s.seed),
                                 put=lambda s, v: setattr(s, "seed", int(v) if v.strip().isdigit() else None)))
-        pr = combo([("Single (faster, MrBayes default)", "single"), ("Double", "double")])
+        pr = combo([("Single (faster, default)", "single"), ("Double", "double")])
         self.row("GPU precision", pr, help="Used only when Connect GPU is on.", cmd="BEAGLE: set beagleprecision",
                  bind=self.bind(pr, "beagle_precision", default="single"))
         sc = combo([("Dynamic (faster)", "dynamic"), ("Always", "always")])
@@ -589,7 +590,7 @@ class ReviewPage(Page):
         self.h3("Checks")
         self.iss = QVBoxLayout()
         self.lay.addLayout(self.iss)
-        self.lay.addWidget(label("These checks catch settings MrBayes would reject or that look unintended. "
+        self.lay.addWidget(label("These checks catch settings that would be rejected or that look unintended. "
                                  "Passing them doesn't mean the model is the right one for your data.", "help"))
         self.h3("Summary")
         self.sum = QFormLayout()
@@ -604,7 +605,7 @@ class ReviewPage(Page):
         self.lay.addLayout(h)
         self.saved = label("Saved settings can be loaded on step 1. They hold the choices, not the data or results.", "help")
         self.lay.addWidget(self.saved)
-        c = Collapsible("MrBayes commands that will be sent")
+        c = Collapsible("Commands that will be sent")
         self.cmds = QPlainTextEdit(readOnly=True)
         self.cmds.setMinimumHeight(220)
         c.inner.addWidget(self.cmds)
@@ -702,7 +703,7 @@ class RunningPage(Page):
     def show_status(self, st: dict) -> None:
         state = st.get("state", "queued")
         where = "the GPU computer" if self.app.job_on_gpu else "this computer"
-        words = {"queued": f"Waiting to start on {where}", "modelfinder": "ModelFinder is choosing the model",
+        words = {"queued": f"Waiting to start on {where}", "modelfinder": "Choosing the best model",
                  "running": "Running", "done": "Finished", "stopped_early": "Finished: the runs agreed, so it stopped early",
                  "cancelled": "Cancelled", "failed": "The run stopped with an error"}
         txt = words.get(state, state)
@@ -771,7 +772,7 @@ class ResultsPage(Page):
         self.resum = QPushButton("Summarise again with these settings")
         self.resum.clicked.connect(self.app.resummarise)
         self.lay.addWidget(self.resum, 0, Qt.AlignLeft)
-        self.lay.addWidget(label("Saved with the results: the settings, the exact MrBayes commands and the random seeds, "
+        self.lay.addWidget(label("Saved with the results: the settings, the exact commands and the random seeds, "
                                  "so the run can be repeated.", "note"))
         self.finish()
         self.show_results(None)

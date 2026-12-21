@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from PyQt5.QtCore import QObject, QRunnable, QThreadPool, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget,
@@ -96,7 +96,7 @@ class MainWindow(QMainWindow):
         self.gpu_switch.setChecked(self.use_gpu)
         self.gpu_switch.toggled.connect(self.set_use_gpu)
         head.addWidget(self.gpu_switch)
-        about = QPushButton("About")
+        about = QPushButton("About and credits")
         about.setToolTip("Credits, licence and what to cite")
         about.clicked.connect(self.about)
         head.addWidget(about)
@@ -270,15 +270,15 @@ class MainWindow(QMainWindow):
                                  f"{', '.join(missing[:3])}. It must contain every sequence."))
             elif not nexus.newick_fully_resolved(self.start_tree):
                 out.append(Issue(ERROR, 3, "start_tree", "The start tree has groups of three or more branches joined at one "
-                                 "point. MrBayes needs a fully resolved (bifurcating) start tree."))
+                                 "point. The analysis needs a fully resolved (bifurcating) start tree."))
         if self.alignment:
             out += self._name_checks(names)
         if s.clock and self.alignment:
             groups = {k.name for k in s.constraints}
             bad = [c.target for c in s.calibrations if c.target.strip() and c.target not in names | groups]
             if bad:
-                out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so MrBayes can't "
-                                 "date it. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
+                out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so it can't "
+                                 "be dated. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
             elif s.calibrations and s.clock_rate_prior == clockrate.AUTO:
                 r = clockrate.auto_rate(self.alignment, s.data_type, s.calibrations)
                 out.append(Issue(NOTE, 2, "clock_rate_prior", f"Clock rate is chosen automatically: a broad prior centred on "
@@ -333,7 +333,7 @@ class MainWindow(QMainWindow):
 
     def summary(self) -> list[tuple[str, str, int]]:
         s, a = self.settings, self.alignment
-        model = ("Chosen by ModelFinder" if s.use_modelfinder and not s.partitions else
+        model = ("Chosen automatically" if s.use_modelfinder and not s.partitions else
                  s.model.protein_model.upper() if s.data_type == "protein" else s.model.dna_model)
         return [
             ("Data", f"{Path(self.alignment_path).name} · {len(a.names):,} sequences · {s.data_type}" if a else "No file chosen", 0),
@@ -348,7 +348,7 @@ class MainWindow(QMainWindow):
             ("Tree saved every", f"{s.samplefreq:,} steps", 2),
             ("Computer", f"GPU computer, {s.beagle_precision} precision" if self.use_gpu else
              "This computer (processor only)", 2),
-            ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded by MrBayes", 2),
+            ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded with the results", 2),
         ]
 
     def commands(self) -> str:
@@ -559,8 +559,8 @@ class MainWindow(QMainWindow):
                 else:
                     status.setText("Sent. Thank you.")
                     send.setText("Sent")
-            self.bg(lambda: reports.file_issue(f"Laptop: error report ({self.job_status.get('state', 'no run')})",
-                                               body, ["laptop"], cfg), done)
+            self.bg(lambda: reports.file_issue(f"Dr. Dila: error report ({self.job_status.get('state', 'no run')})",
+                                               body, ["dr-dila", "laptop"], cfg), done)
         send.clicked.connect(do_send)
         h.addWidget(copy)
         h.addStretch()
@@ -583,8 +583,25 @@ def _log_errors() -> None:
     sys.excepthook = hook
 
 
+ICON = Path(__file__).parent / "assets"
+
+
+def brand(app: QApplication) -> None:
+    """Dr. Dila's name and icon on every window, dialog and the taskbar."""
+    app.setApplicationName("Dr. Dila")
+    app.setOrganizationName("Dr. Dila")
+    app.setWindowIcon(QIcon(str(ICON / ("drdila.ico" if sys.platform == "win32" else "drdila.png"))))
+    if sys.platform == "win32":  # group the taskbar button under Dr. Dila's own icon, not Python's
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DrDila.App")  # type: ignore[attr-defined]
+        except (AttributeError, OSError):
+            pass
+
+
 def main() -> None:
     app = QApplication(sys.argv)
+    brand(app)
     _log_errors()
     w = MainWindow()
     w.show()

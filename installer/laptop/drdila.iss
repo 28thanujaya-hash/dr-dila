@@ -20,7 +20,11 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
+; Shown before installing: who made Dr. Dila and the programs it is built on (made by the build from drdila/credits.py).
+InfoBeforeFile=..\..\dist\credits.txt
 UninstallDisplayName=Dr. Dila
+UninstallDisplayIcon={app}\Dr Dila.exe
+SetupIconFile=..\..\drdila\app\assets\drdila.ico
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a Dr. Dila icon on the desktop"; Flags: checkedonce
@@ -28,10 +32,13 @@ Name: "tailscale"; Description: "Open the Tailscale download page (only needed f
 
 [Files]
 Source: "..\..\dist\Dr Dila\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\..\CREDITS.md"; DestDir: "{app}"; DestName: "CREDITS.txt"; Flags: ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Dr. Dila"; Filename: "{app}\Dr Dila.exe"
-Name: "{userdesktop}\Dr. Dila"; Filename: "{app}\Dr Dila.exe"; Tasks: desktopicon
+Name: "{group}\Dr. Dila"; Filename: "{app}\Dr Dila.exe"; IconFilename: "{app}\Dr Dila.exe"; AppUserModelID: "DrDila.App"
+Name: "{group}\Dr. Dila credits and licences"; Filename: "{app}\CREDITS.txt"
+Name: "{userdesktop}\Dr. Dila"; Filename: "{app}\Dr Dila.exe"; IconFilename: "{app}\Dr Dila.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "https://tailscale.com/download/windows"; Flags: shellexec postinstall nowait; Tasks: tailscale

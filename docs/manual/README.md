@@ -7,6 +7,12 @@ computer**), the **Connect GPU** switch sends runs there instead, which is much 
 You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
 small blue text under each choice shows the exact command it sets.
 
+Dr. Dila is built on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
+the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
+runs it on a graphics card, and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,
+Robert Lanfear and colleagues) chooses the model. Please cite them; see
+[About and citing](#13-about-and-citing).
+
 The pictures in this manual use MrBayes's own example file, `primates.nex` (12 primate
 sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself: it is in
 `third_party/mrbayes/examples` in this repository.
@@ -114,7 +120,7 @@ that run carries on on the GPU computer and Dr. Dila still shows its progress.
   every 15 seconds. When it is red, a banner explains why, for example "The GPU computer can't
   be reached. Check that it is switched on, or turn off Connect GPU to run on this computer."
 - **Connect GPU**: the switch for using a GPU computer ([section 3](#3-connect-gpu-using-a-gpu-computer-optional)).
-- **About**: credits, licence and what to cite ([section 13](#13-about-and-citing)).
+- **About and credits**: who made Dr. Dila and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).
 
 **The six step buttons** (1 Data, 2 Model, 3 Settings, 4 Review, 5 Running, 6 Results): click
 any of them to go straight to that step. The step you are on is dark blue, and steps you have
@@ -172,8 +178,8 @@ the name. It must be one of the sequences in your file.
 
 **Substitution model**
 
-- **Choose the best model for me (ModelFinder runs first)**: recommended. Before MrBayes starts,
-  ModelFinder (part of IQ-TREE) tests the models MrBayes can use and picks the best one for
+- **Choose the best model for me**: recommended. Before the analysis starts, ModelFinder
+  (part of IQ-TREE) tests the models MrBayes can use and picks the best one for
   your data. The chosen model is shown on the Running screen and saved with the results.
 - **Set it myself**: choose the model in the lists below.
 - **Substitution model** (DNA): GTR, SYM, HKY, K80 (K2P), F81 or JC. "Estimated base
@@ -241,14 +247,14 @@ the name. It must be one of the sequences in your file.
   once the independent runs found similar trees, so you don't have to guess the length. If they
   haven't agreed by the end of the run length, the run stops at the run length.
 - **Agreement target**: **0.01 (strict)** is the usual standard for publication, and the default
-  here. 0.05 is MrBayes's own, looser default. This is the "average standard deviation of split
+  here. 0.05 is looser (it is MrBayes's own default). This is the "average standard deviation of split
   frequencies".
 
 **Runs and sampling**
 
 - **Independent runs**: default 2. They are compared to check agreement.
 - **Chains per run**: default 4. One samples; the others are "heated" to help it explore.
-- **Save a tree every**: 1,000 steps (default here), 500 (MrBayes default) or 5,000. Larger
+- **Save a tree every**: 1,000 steps (default here), 500 (MrBayes's own default) or 5,000. Larger
   numbers make smaller result files for long runs.
 
 **Computer.** **Runs on** says where the run will happen: *This computer, using its processor*,
@@ -295,7 +301,7 @@ runs and chains, sampling, computer and seed. **Edit** next to a line takes you 
 **Save these settings.** Type a name, for example `COI, 2 runs, strict`, and press
 **Save settings**. Next time, pick it in **Start from saved settings** on step 1.
 
-**▸ MrBayes commands that will be sent.** Click to open the exact MrBayes commands. **Copy
+**▸ Commands that will be sent.** Click to open the exact MrBayes commands. **Copy
 commands** copies them, for example for a methods section or a colleague.
 
 **▶ Start run on this computer** (or **▶ Start run on the GPU computer** when Connect GPU is
@@ -308,7 +314,7 @@ GPU on, while the GPU computer can't be reached. A red message under it says whi
 
 You can close Dr. Dila now. The run carries on, and the app picks it up again when you open it.
 
-- **The status line**: Waiting to start, ModelFinder is choosing the model, Running, Finished,
+- **The status line**: Waiting to start, Choosing the best model, Running, Finished,
   Finished: the runs agreed, so it stopped early, Cancelled, or The run stopped with an error.
   On the GPU computer, while running it also says **full speed** (nobody is using the GPU
   computer) or **half speed** (someone is using it).
@@ -398,7 +404,8 @@ away when a run fails, and a batch of logs every 6 hours if there is anything ne
 
 ## 13. About and citing
 
-Press **About** at the top right.
+Press **About and credits** at the top right. The same credits are shown during installation, and
+`CREDITS.md` and the licences are installed in Dr. Dila's folder.
 
 ![About](images/about.png)
 

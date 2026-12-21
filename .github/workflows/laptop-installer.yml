@@ -30,7 +30,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -c "import drdila.app.main, drdila.client.local, drdila.server.runjob, drdila.client.pairing, drdila.reports; print('ok')"
       - name: Build the app folder
-        run: pyinstaller --noconfirm --windowed --name "Dr Dila" --collect-submodules drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
+        run: pyinstaller --noconfirm --windowed --name "Dr Dila" --icon drdila/app/assets/drdila.ico --collect-submodules drdila --collect-data drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
       - name: Add MrBayes and IQ-TREE, for runs on this computer
         shell: pwsh
         run: |
@@ -65,6 +65,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           $ver = python -c "import drdila; print(drdila.__version__)"
+          python -c "from drdila import credits; open('dist/credits.txt', 'w', encoding='utf-8-sig').write(credits.about_text().replace(chr(10), chr(13) + chr(10)))"
           & $iscc "/DAppVersion=$ver" installer/laptop/drdila.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-Item dist/Dr-Dila-Setup.exe

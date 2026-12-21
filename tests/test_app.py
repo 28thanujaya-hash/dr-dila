@@ -362,3 +362,17 @@ def test_connect_gpu_when_unreachable_shows_banner(here):
     w.gpu_switch.setChecked(True)
     w.poll()
     assert w.banner.isVisibleTo(w) and "not reachable" in w.conn.text() and not w.pages[3].start.isEnabled()
+
+
+def test_branding_icon_and_name(qapp):
+    """Dr. Dila's own icon and name on every window (person's request, 21 December)."""
+    assert (M.ICON / "drdila.ico").stat().st_size > 1000 and (M.ICON / "drdila.png").exists()
+    M.brand(qapp)
+    assert not qapp.windowIcon().isNull() and qapp.applicationName() == "Dr. Dila"
+
+
+def test_no_other_program_names_in_messages():
+    """Error and status messages carry only Dr. Dila's name; credits stay on the About screen."""
+    from drdila.server.runner import mrbayes_reason
+    assert mrbayes_reason(["ERROR: x"], 1).startswith("The analysis stopped")
+    assert mrbayes_reason(["no clue"], 1).startswith("The analysis stopped")

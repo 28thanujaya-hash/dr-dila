@@ -70,8 +70,8 @@ def mrbayes_reason(tail: list[str], code: int) -> str:
         # MrBayes usually explains the problem on the line just before its first "Error ..." line.
         before = next((l for l in reversed(lines[:first]) if l), "")
         why = lines[first] if not before or "error" in before.lower() else f"{before} ({lines[first]})"
-        return "MrBayes stopped: " + why
-    return f"MrBayes stopped unexpectedly (exit code {code}). The error report has its last lines."
+        return "The analysis stopped: " + why
+    return f"The analysis stopped unexpectedly (exit code {code}). The error report has its last lines."
 
 
 def _background() -> dict:
@@ -132,7 +132,7 @@ class Job:
         report = self.path / "modelfinder.iqtree"
         m = re.search(r"Best-fit model according to BIC:\s*(\S+)", report.read_text()) if report.exists() else None
         if r.returncode != 0 or not m:
-            raise RuntimeError(f"ModelFinder failed (IQ-TREE exit code {r.returncode}):\n" + (r.stderr or r.stdout)[-2000:])
+            raise RuntimeError(f"Choosing the best model failed (code {r.returncode}):\n" + (r.stderr or r.stdout)[-2000:])
         best = m.group(1)
         s.model = modelfinder.parse(best)
         self.save(modelfinder_model=best)

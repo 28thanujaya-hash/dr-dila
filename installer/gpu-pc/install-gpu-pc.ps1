@@ -19,6 +19,7 @@ Start-Transcript -Path (Join-Path $Data 'install.log') -Append | Out-Null
 function Say($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 function Stop-With($t) { Write-Host ""; Write-Host $t -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
 
+$Host.UI.RawUI.WindowTitle = "Dr. Dila - GPU computer setup"
 Write-Host "Dr. Dila - GPU computer setup" -ForegroundColor Green
 Write-Host "This takes 30-60 minutes, mostly downloading and building. Keep the PC on and plugged in."
 
@@ -67,7 +68,7 @@ $tsKey = Read-Host "  Tailscale auth key (optional)"
 $awake = Read-Host "Keep this PC from sleeping while plugged in? Runs take days. [Y/n]"
 
 # ---- 3. Linux side ----
-Say "4/6 Installing MrBayes with GPU support inside Ubuntu (the long part)"
+Say "4/6 Installing the Dr. Dila analysis engine with GPU support (the long part)"
 $script = (wsl.exe -d $Distro -u root -- wslpath -a ($Here -replace '\\', '/')).Trim() + '/setup-gpu-pc.sh'
 $env:WSLENV = 'TS_AUTHKEY/u:REPORTS_REPO/u:REPORTS_TOKEN/u'
 $env:TS_AUTHKEY = $tsKey; $env:REPORTS_REPO = $reportsRepo; $env:REPORTS_TOKEN = $reportsToken

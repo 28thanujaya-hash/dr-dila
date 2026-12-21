@@ -102,6 +102,7 @@ def nj_tree(path: Path) -> T.Node:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
+    M.brand(app)
     home = Path(tempfile.mkdtemp())
     M.HOME, M.PRESETS, M.CURRENT = home, home / "presets", home / "current.json"
     reports.where = lambda: "Dr. Dila (example) on LAPTOP (Windows 11)"
