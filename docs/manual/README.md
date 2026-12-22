@@ -425,10 +425,12 @@ Results screen gives the references for that run alone. **Copy** copies the refe
 into a manuscript. **Close** closes it.
 
 **Updating DILAS.** There is no update button: DILAS looks for a newer version each time it
-starts. When there is one, it asks before doing anything. It updates this
+starts. When there is one, it asks before doing anything. **Update** installs it, **Later** asks
+again in 7 days, and **Skip** doesn't ask again for that version. It updates this
 computer (it downloads the new installer, closes and installs) and, with Connect GPU on, the GPU
 computer too (in the background). Your settings, saved settings and results are kept. An update
-never interrupts a run: if one is going, DILAS asks you to update after it finishes. Only the
+never interrupts a run: if one is going on this computer, DILAS asks you to update after it finishes,
+and the GPU computer is only offered an update when it has no run. Only the
 new version is downloaded; nothing about your computer or your data is sent.
 
 **What to cite in a paper.** References follow APA 7th edition style:

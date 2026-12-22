@@ -30,7 +30,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__
+from .updates import version_text
 
 CONFIG = Path.home() / ".drdila" / "reports.json"
 API = "https://api.github.com"
@@ -75,7 +75,7 @@ class ReportError(RuntimeError):
 
 
 def where() -> str:
-    return f"DILAS {__version__} on {socket.gethostname()} ({platform.system()} {platform.release()})"
+    return f"DILAS {version_text()} on {socket.gethostname()} ({platform.system()} {platform.release()})"
 
 
 def _headers(cfg: ReportConfig) -> dict:

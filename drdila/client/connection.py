@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import platform
+import re
 import secrets
 import shlex
 import subprocess
@@ -122,9 +123,22 @@ class GpuComputer:
         except (Unreachable, RuntimeError):
             return False
 
-    def code_commit(self) -> str:
-        """The code commit the GPU computer runs (written by its setup and its updater)."""
-        return self._ssh("cat /opt/drdila/VERSION 2>/dev/null || true").stdout.strip()
+    def needs_update(self, commit: str) -> bool:
+        """True when the GPU computer's code lacks this commit and it is free to update.
+
+        It follows the main branch, so it can be ahead of the last published build; that is not
+        out of date. While a run is going its updater refuses, so there is nothing to offer yet.
+        This only reads; it changes nothing on the GPU computer.
+        """
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            return False
+        jobs = shlex.quote(self.cfg.jobs_dir)
+        r = self._ssh(
+            f"if grep -qsE '\"state\": *\"(running|modelfinder|queued)\"' {jobs}/*/status.json; then echo BUSY; "
+            f"elif [ \"$(cat /opt/drdila/VERSION 2>/dev/null)\" = {commit} ] || "
+            f"git -c safe.directory=/opt/drdila/src -C /opt/drdila/src merge-base --is-ancestor {commit} HEAD "
+            "2>/dev/null; then echo CURRENT; else echo OLD; fi", check_ok=False)
+        return r.stdout.strip() == "OLD"
 
     def update(self) -> str:
         """Bring the GPU computer to the newest DILAS. It refuses while a run is going."""

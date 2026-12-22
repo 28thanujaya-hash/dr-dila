@@ -435,9 +435,15 @@ def test_update_check(win, monkeypatch):
     """Update: says up to date, or offers the newer build (from the release's latest.json)."""
     from drdila import updates
     w, _ = win
-    assert updates.newer({"commit": "b"}, "a") and not updates.newer({"commit": "a"}, "a")
-    assert not updates.newer({"commit": "b"}, None)  # run from source: never offered
-    monkeypatch.setattr(updates, "fetch_latest", lambda timeout=10: {"version": "0.2.0", "commit": "new"})
+    def newer(version, build, mine="a", my_build=64):
+        return updates.newer({"version": version, "build": build, "commit": "b"}, mine, my_build, "0.1.0")
+    assert newer("0.1.0", 65) and newer("0.2.0", 65) and newer("0.10.0", 65)
+    assert not newer("0.1.0", 64) and not newer("0.1.0", 63) and not newer("0.0.9", 99)
+    assert not updates.newer({"version": "0.1.0", "commit": "b"}, "a", 64, "0.1.0")  # a release without a number
+    assert not updates.newer({"version": "9", "build": 65, "commit": "a"}, "a", 64)  # the same code built again
+    assert not updates.newer({"version": "9", "build": 65, "commit": "b"}, None)  # run from source: never offered
+    monkeypatch.setattr(updates, "current_build", lambda: 64)
+    monkeypatch.setattr(updates, "fetch_latest", lambda timeout=10: {"version": "0.1.0", "build": 65, "commit": "new"})
     monkeypatch.setattr(updates, "current_commit", lambda: "new")
     said = []
     monkeypatch.setattr(M.QMessageBox, "information", lambda *a: said.append(a[2]))
@@ -445,9 +451,69 @@ def test_update_check(win, monkeypatch):
     assert said == ["DILAS is up to date."]
     monkeypatch.setattr(updates, "current_commit", lambda: "old")
     asked = []
-    monkeypatch.setattr(M.QMessageBox, "question", lambda *a: asked.append(a[2]) or M.QMessageBox.No)
+    monkeypatch.setattr(w, "ask_update", lambda text: asked.append(text) or "later")
     w.check_updates(quiet=True)
-    assert asked and "0.2.0" in asked[0] and "this computer" in asked[0]
+    assert "0.1.0 (build 65)" in asked[0] and "this computer" in asked[0]
+    w.check_updates(quiet=True)
+    assert len(asked) == 1  # not asked again at the next start
     w.job_status, w.job_on_gpu = {"state": "running"}, False  # never replace the app under a local run
     w.do_update(True, False)
     assert "A run is going on this computer" in said[-1]
+
+
+def test_update_later_and_skip(tmp_path, monkeypatch):
+    from drdila import updates
+    f, a, b = tmp_path / "home" / "updates.json", {"commit": "a"}, {"commit": "b"}
+    assert not updates.snoozed(a, f)
+    updates.snooze(a, f, skip=False)
+    assert updates.snoozed(a, f) and not updates.snoozed(b, f)  # a newer build is offered at once
+    now = updates.time.time()
+    monkeypatch.setattr(updates.time, "time", lambda: now + 8 * 86400)
+    assert not updates.snoozed(a, f)
+    updates.snooze(a, f, skip=True)
+    monkeypatch.setattr(updates.time, "time", lambda: now + 900 * 86400)
+    assert updates.snoozed(a, f) and not updates.snoozed(b, f)
+    f.write_text("broken")
+    assert not updates.snoozed(a, f)
+
+
+def test_update_question_buttons(win):
+    from PyQt5.QtCore import QTimer
+    w, _ = win
+    for name, want in (("Update", "update"), ("Later", "later"), ("Skip", "skip"), (None, "later")):
+        def press():
+            box = QtWidgets.QApplication.activeModalWidget()
+            if name:
+                next(x for x in box.buttons() if x.text() == name).click()
+            else:
+                box.close()
+        QTimer.singleShot(100, press)
+        assert w.ask_update("Update now?") == want
+
+
+def test_gpu_computer_update_is_offered_only_when_it_is_older_and_free(tmp_path, monkeypatch):
+    """The real shell command, run here against a made-up /opt/drdila."""
+    import subprocess
+    from drdila.client.connection import Config, GpuComputer
+    src, jobs = tmp_path / "opt" / "src", tmp_path / "jobs"
+    src.mkdir(parents=True)
+    (jobs / "j").mkdir(parents=True)
+
+    def git(*a):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(src), *a],
+                              check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "published build")
+    built = git("rev-parse", "HEAD")
+    git("commit", "-q", "--allow-empty", "-m", "a later change that made no build")
+    (tmp_path / "opt" / "VERSION").write_text(git("rev-parse", "HEAD"))
+    g = GpuComputer(Config(jobs_dir=str(jobs)))
+    monkeypatch.setattr(g, "_ssh", lambda cmd, check_ok=True: subprocess.run(
+        ["bash", "-c", cmd.replace("/opt/drdila", str(tmp_path / "opt"))], capture_output=True, text=True))
+    assert not g.needs_update(built)  # ahead of the published build
+    assert g.needs_update("f" * 40)
+    (jobs / "j" / "status.json").write_text('{"state": "running"}')
+    assert not g.needs_update("f" * 40)  # its updater would refuse
+    (jobs / "j" / "status.json").write_text('{"state": "done"}')
+    assert g.needs_update("f" * 40)
+    assert not g.needs_update("; rm -rf x")
