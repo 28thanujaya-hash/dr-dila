@@ -49,6 +49,17 @@ def checkpoint_every(s: AnalysisSettings) -> int:
     return max(sf, -(-max(1, s.checkfreq) // sf) * sf)
 
 
+def generations(s: AnalysisSettings) -> int:
+    """ngen rounded up to a whole number of samplefreq.
+
+    The same check in src/mcmc.c (numPreviousGen / (samples - 1) == samplefreq) means a run whose
+    last generation is not a sampled one cannot be continued later: MrBayes stops with
+    "Error appending to previous run". Rounding up adds at most samplefreq - 1 generations.
+    """
+    sf = max(1, s.samplefreq)
+    return max(sf, -(-max(1, s.ngen) // sf) * sf)
+
+
 def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str | None = None,
           append: bool = False, alignment: Alignment | None = None) -> str:
     """Return the MrBayes block. Raises InvalidSettings if a check blocks the run.
@@ -119,7 +130,7 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
     else:
         c(f"prset brlenspr={s.brlens_prior};")
 
-    run = (f"ngen={s.ngen} nruns={s.nruns} nchains={s.nchains} temp={s.temp} "
+    run = (f"ngen={generations(s)} nruns={s.nruns} nchains={s.nchains} temp={s.temp} "
            f"samplefreq={s.samplefreq} printfreq={s.printfreq} diagnfreq={s.diagnfreq} "
            f"checkpoint=yes checkfreq={checkpoint_every(s)} filename={run_name}")
     if append:

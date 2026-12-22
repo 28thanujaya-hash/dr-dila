@@ -12,6 +12,17 @@ from drdila.settings import AnalysisSettings
 FAKES = Path(__file__).parent / "fakes"
 MB, IQ = str(FAKES / "mb"), str(FAKES / "iqtree2")
 CKP = "#NEXUS\n[generation: 50000]\nbegin mrbayes;\nend;\n\n"
+
+
+def previous_samples(j: Path, gen=50000, samplefreq=1000, nruns=2) -> None:
+    """The .p files an interrupted MrBayes run leaves behind, matching its checkpoint."""
+    stems = ["drdila"] if nruns == 1 else [f"drdila.run{i}" for i in range(1, nruns + 1)]
+    for stem in stems:
+        rows = "".join(f"{g}\t-5700.000\t1.000000\n" for g in range(0, gen + 1, samplefreq))
+        (j / (stem + ".p")).write_text("[ID: 0000000000]\nGen\tLnL\tTL\n" + rows)
+        trees = "".join(f"   tree gen.{g} = [&U] ((A:0.1,B:0.1):0.1,C:0.1,D:0.1);\n"
+                        for g in range(0, gen + 1, samplefreq))
+        (j / (stem + ".t")).write_text("#NEXUS\nbegin trees;\n" + trees)
 FASTA = ">Homo sapiens\nACGTACGTAC\n>Pan\nACGTACGTAA\n>Gorilla\nACGTACGAAC\n>Mouse\nACGAACGTAC\n"
 
 
@@ -101,6 +112,7 @@ def test_mrbayes_stopping_mid_run_continues_from_checkpoint(tmp_path, monkeypatc
 def test_resume_after_power_cut(tmp_path):
     j = make_job(tmp_path, use_modelfinder=False)
     (j / "drdila.ckp").write_text(CKP)
+    previous_samples(j)
     (j / "status.json").write_text(json.dumps({"state": "running"}))
     assert Job(j, MB, IQ).run(poll=0) == "done"
     nex = (j / "seen_job.nex").read_text()
@@ -181,6 +193,7 @@ def test_cut_short_checkpoint_falls_back_to_the_previous_one(tmp_path):
     j = make_job(tmp_path, use_modelfinder=False)
     (j / "drdila.ckp").write_text("#NEXUS\n[generation: 52000]\nbegin trees;\n  tree a = (A,")  # cut short
     (j / "drdila.ckp~").write_text(CKP)
+    previous_samples(j)
     (j / "status.json").write_text(json.dumps({"state": "running"}))
     assert Job(j, MB, IQ).run(poll=0) == "done"
     assert "append=yes" in (j / "seen_job.nex").read_text()
@@ -210,3 +223,93 @@ def test_checkpoint_falls_on_a_sample(samplefreq, checkfreq, want):
     s = AnalysisSettings(samplefreq=samplefreq, checkfreq=checkfreq, outgroup="A")
     assert checkpoint_every(s) == want and want % samplefreq == 0
     assert f"checkfreq={want} " in build(s, run_name="drdila")
+
+
+# ---------- a previous attempt that cannot be continued ----------
+
+def interrupted(tmp_path, **settings) -> Path:
+    """A job that looks interrupted mid-run, with a checkpoint and sample files."""
+    j = make_job(tmp_path, use_modelfinder=False, **settings)
+    (j / "drdila.ckp").write_text(CKP)
+    previous_samples(j, samplefreq=settings.get("samplefreq", 1000))
+    (j / "settings.used.json").write_text((j / "settings.json").read_text())
+    (j / "status.json").write_text(json.dumps({"state": "running"}))
+    return j
+
+
+@pytest.mark.parametrize("broken,why", [
+    ("missing_p", "missing"),
+    ("few_samples", "enough samples"),
+    ("wrong_samplefreq", "do not match the checkpoint"),
+    ("odd_generation", "not a step where a tree was saved"),
+    ("power_cut", "cut short, as happens in a power cut"),
+])
+def test_output_that_mrbayes_could_not_append_to_starts_again(tmp_path, broken, why):
+    """Instead of MrBayes's "Error appending to previous run", DILAS starts the run again."""
+    from drdila.server.runner import resume_problem
+    j = interrupted(tmp_path)
+    if broken == "missing_p":
+        (j / "drdila.run2.p").unlink()
+    elif broken == "few_samples":
+        for n in (1, 2):
+            (j / f"drdila.run{n}.p").write_text("[ID: 0]\nGen\tLnL\n0\t-5700.0\n")
+    elif broken == "wrong_samplefreq":  # the user changed "save a tree every" between attempts
+        previous_samples(j, samplefreq=5000)
+    elif broken == "odd_generation":
+        (j / "drdila.ckp").write_text("#NEXUS\n[generation: 50500]\nbegin mrbayes;\nend;\n\n")
+    else:  # the power went off while MrBayes was writing a tree
+        t = j / "drdila.run2.t"
+        t.write_text(t.read_text()[:-20])
+    assert why in resume_problem(j, AnalysisSettings(ngen=100000, samplefreq=1000))
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    nex = (j / "seen_job.nex").read_text()
+    assert "append=yes" not in nex  # it started from the beginning instead
+    st = read_status(j)
+    assert why in st["note"] and st["progress"]["generation"] == 100000
+    kept = j / "previous-attempt-1"  # nothing was deleted
+    assert kept.is_dir() and (kept / "drdila.ckp").exists()
+
+
+def test_a_good_previous_attempt_is_continued(tmp_path):
+    j = interrupted(tmp_path)
+    from drdila.server.runner import resume_problem
+    assert resume_problem(j, AnalysisSettings(ngen=100000, samplefreq=1000)) is None
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "append=yes" in (j / "seen_job.nex").read_text()
+    assert not (j / "previous-attempt-1").exists() and read_status(j).get("note") is None
+
+
+def test_starting_again_is_not_repeated_for_ever(tmp_path):
+    from drdila.server.runner import MAX_FRESH_RESTARTS
+    j = interrupted(tmp_path)
+    (j / "drdila.run1.p").unlink()
+    (j / "status.json").write_text(json.dumps({"state": "running", "fresh_restarts": MAX_FRESH_RESTARTS}))
+    assert Job(j, MB, IQ).run(poll=0) == "failed"
+    assert "could not be continued" in read_status(j)["error"]
+
+
+def test_settings_cannot_change_under_a_continued_run(tmp_path):
+    """The run carries on with the settings it started with, whatever the settings file says now."""
+    j = interrupted(tmp_path)
+    s = AnalysisSettings(ngen=100000, outgroup="Mouse", use_modelfinder=False, nchains=8)
+    (j / "settings.json").write_text(json.dumps(s.to_dict()))  # changed after the run started
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "nchains=4" in (j / "seen_job.nex").read_text()
+
+
+def test_the_append_error_is_explained_in_plain_english():
+    from drdila.server.runner import mrbayes_reason
+    tail = ["   2. Check (and modify) the number in [generation: number] at line 3 of the .ckp file",
+            "      Such deviations may happen if ngen was not divisible by samplefreq.",
+            "       Error appending to previous run"]
+    out = mrbayes_reason(tail, 1)
+    assert "samplefreq" not in out and "could not carry on from where it stopped" in out
+
+
+@pytest.mark.parametrize("ngen,samplefreq,want", [(100000, 1000, 100000), (99999, 1000, 100000), (12000, 5000, 15000)])
+def test_run_length_is_a_whole_number_of_samples(ngen, samplefreq, want):
+    """MrBayes cannot continue a run whose last generation was not sampled."""
+    from drdila.mrbayes_block import build, generations
+    s = AnalysisSettings(ngen=ngen, samplefreq=samplefreq, outgroup="A")
+    assert generations(s) == want and want % samplefreq == 0
+    assert f"ngen={want} " in build(s, run_name="drdila")
