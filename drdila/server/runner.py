@@ -170,8 +170,8 @@ def resume_problem(job: Path, s: AnalysisSettings) -> str | None:
         if k < 2:
             return "the earlier attempt stopped before it saved enough samples"
         if gen // (k - 1) != sf:
-            return (f"the saved samples in {p.name} do not match the checkpoint, so the settings "
-                    f"were probably changed since the earlier attempt")
+            return (f"the saved samples in {p.name} do not match the checkpoint (the settings may "
+                    f"have changed since the earlier attempt)")
     for t in tree_files(job, s.nruns):
         if not t.exists():
             return f"a results file from the earlier attempt is missing ({t.name})"
@@ -181,6 +181,77 @@ def resume_problem(job: Path, s: AnalysisSettings) -> str | None:
         if k < 2 or gen // (k - 1) != sf:
             return f"the trees saved in {t.name} do not match the checkpoint"
     return None
+
+
+def _last_whole_sample(p: Path, limit: int, sf: int) -> tuple[int, int] | None:
+    """The last whole sample at or before `limit` in a .p or .t file: its generation and where
+    the file should be cut after it. None if the file holds no sample but generation 0."""
+    gen, cut, pos = None, 0, 0
+    tree = p.suffix == ".t"
+    with open(p, "rb") as f:
+        for raw in f:
+            pos += len(raw)
+            line = raw.decode(errors="replace")
+            if tree:
+                m = re.match(r"\s*tree\s+\S*?gen\.(\d+)\s*=", line)
+                whole = line.rstrip().endswith(";")
+            else:
+                head = line.split(None, 1)[0] if line.split() else ""
+                m = re.match(r"(\d+)", head) if head.isdigit() else None
+                whole = line.endswith("\n")
+            if not m:
+                continue
+            g = int(m.group(1))
+            if g > limit or not whole or g % sf:
+                break  # a sample past the checkpoint, or cut short: everything after goes
+            gen, cut = g, pos
+    return (gen, cut) if gen else None
+
+
+def repair_previous(job: Path, s: AnalysisSettings) -> int | None:
+    """Make an interrupted run continuable again, instead of throwing its work away.
+
+    A power cut leaves the .p and .t files part-written and out of step with the checkpoint, and
+    MrBayes then refuses to append. Its own error message says what to do: trim the sample files
+    and make the "[generation: number]" line in the .ckp file match them. That is what this does,
+    cutting every file back to the last whole sample they all share.
+
+    Returns the generation everything was lined up to, or None if nothing could be saved. The
+    chain states in the checkpoint stay as they are, so the run carries on from where it was.
+    """
+    ckp = job / f"{RUN}.ckp"
+    if not _usable_checkpoint(ckp):
+        return None
+    limit = _ckp_generation(ckp)
+    sf = max(1, s.samplefreq)
+    if not limit or limit % sf:
+        return None
+    files = [p for p in sample_files(job, s.nruns) + tree_files(job, s.nruns)]
+    if not all(p.exists() for p in files):
+        return None
+    ends = {}
+    for p in files:
+        last = _last_whole_sample(p, limit, sf)
+        if last is None:
+            return None
+        ends[p] = last
+    target = min(g for g, _ in ends.values())
+    if target < sf:  # fewer than two samples: there is nothing worth continuing from
+        return None
+    for p in files:  # cut every file back to the same generation
+        if ends[p][0] != target:
+            cut = _last_whole_sample(p, target, sf)
+            if cut is None or cut[0] != target:
+                return None
+            ends[p] = cut
+        with open(p, "r+b") as f:
+            f.truncate(ends[p][1])
+    if target != limit:  # MrBayes's own remedy: the checkpoint must say the same generation
+        text = ckp.read_text(errors="replace")
+        ckp.write_text(re.sub(r"\[generation:\s*\d+\]", f"[generation: {target}]", text, count=1))
+    log.warning("job %s: lined the previous output up at step %d (checkpoint was %d)",
+                job.name, target, limit)
+    return target
 
 
 def set_aside(job: Path) -> Path:
@@ -340,6 +411,23 @@ class Job:
                 why = resume_problem(self.path, self.settings(True))
             except Exception as e:
                 why = f"its settings could not be read ({e})"
+            if why:
+                # Before throwing the work away, try to line the files up again (MrBayes's own
+                # remedy for this: trim the samples, match the checkpoint to them). A long run is
+                # worth days of computing, so this is always tried before starting over.
+                try:
+                    s = self.settings(True)
+                    at = repair_previous(self.path, s)
+                    repaired = at is not None and resume_problem(self.path, s) is None
+                except Exception:
+                    log.exception("job %s: repairing the previous output failed", self.path.name)
+                    at, repaired = None, False
+                if repaired:
+                    note = (f"The run was interrupted and its saved results no longer lined up. "
+                            f"DILAS put them back in step with each other and carried on from "
+                            f"step {at:,}, so the work so far is kept.")
+                    log.warning("job %s: %s (%s)", self.path.name, note, why)
+                    why = None
             if why and int(self.status.get("fresh_restarts") or 0) >= MAX_FRESH_RESTARTS:
                 self.save(state="failed", finished=time.time(),
                           error="The analysis could not be continued and starting it again did not help: "
@@ -360,7 +448,7 @@ class Job:
             return "failed"
         self.save(state="running", resumed=bool(resume), note=note,
                   started=self.status.get("started") or time.time(),
-                  **({"progress": asdict(progress.Progress())} if note else {}))
+                  **({"progress": asdict(progress.Progress())} if note and not resume else {}))
         out = open(self.path / "mrbayes.out", "a" if resume else "w")
         proc = subprocess.Popen(low_priority([self.mb, nex.name]), cwd=self.path, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1, **_background())

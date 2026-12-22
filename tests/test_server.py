@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from drdila import nexus
-from drdila.server.runner import Job, next_job, read_status, serve
+from drdila.server.runner import Job, next_job, read_status, sample_files, serve, tree_files
 from drdila.settings import AnalysisSettings
 
 FAKES = Path(__file__).parent / "fakes"
@@ -227,9 +227,9 @@ def test_checkpoint_falls_on_a_sample(samplefreq, checkfreq, want):
 
 # ---------- a previous attempt that cannot be continued ----------
 
-def interrupted(tmp_path, **settings) -> Path:
+def interrupted(tmp_path, name="job1", **settings) -> Path:
     """A job that looks interrupted mid-run, with a checkpoint and sample files."""
-    j = make_job(tmp_path, use_modelfinder=False, **settings)
+    j = make_job(tmp_path, name, use_modelfinder=False, **settings)
     (j / "drdila.ckp").write_text(CKP)
     previous_samples(j, samplefreq=settings.get("samplefreq", 1000))
     (j / "settings.used.json").write_text((j / "settings.json").read_text())
@@ -242,7 +242,6 @@ def interrupted(tmp_path, **settings) -> Path:
     ("few_samples", "enough samples"),
     ("wrong_samplefreq", "do not match the checkpoint"),
     ("odd_generation", "not a step where a tree was saved"),
-    ("power_cut", "cut short, as happens in a power cut"),
 ])
 def test_output_that_mrbayes_could_not_append_to_starts_again(tmp_path, broken, why):
     """Instead of MrBayes's "Error appending to previous run", DILAS starts the run again."""
@@ -255,11 +254,8 @@ def test_output_that_mrbayes_could_not_append_to_starts_again(tmp_path, broken, 
             (j / f"drdila.run{n}.p").write_text("[ID: 0]\nGen\tLnL\n0\t-5700.0\n")
     elif broken == "wrong_samplefreq":  # the user changed "save a tree every" between attempts
         previous_samples(j, samplefreq=5000)
-    elif broken == "odd_generation":
+    else:
         (j / "drdila.ckp").write_text("#NEXUS\n[generation: 50500]\nbegin mrbayes;\nend;\n\n")
-    else:  # the power went off while MrBayes was writing a tree
-        t = j / "drdila.run2.t"
-        t.write_text(t.read_text()[:-20])
     assert why in resume_problem(j, AnalysisSettings(ngen=100000, samplefreq=1000))
     assert Job(j, MB, IQ).run(poll=0) == "done"
     nex = (j / "seen_job.nex").read_text()
@@ -313,3 +309,47 @@ def test_run_length_is_a_whole_number_of_samples(ngen, samplefreq, want):
     s = AnalysisSettings(ngen=ngen, samplefreq=samplefreq, outgroup="A")
     assert generations(s) == want and want % samplefreq == 0
     assert f"ngen={want} " in build(s, run_name="drdila")
+
+
+# ---------- repairing an interrupted run instead of starting over ----------
+
+def test_a_power_cut_is_repaired_and_the_run_carries_on(tmp_path):
+    """The work so far is worth days, so uneven files are trimmed back into step, not thrown away."""
+    from drdila.server.runner import repair_previous, resume_problem
+    j = interrupted(tmp_path)
+    t = j / "drdila.run2.t"
+    t.write_text(t.read_text()[:-20])  # the power went off while MrBayes was writing a tree
+    s = AnalysisSettings(ngen=100000, samplefreq=1000)
+    assert repair_previous(j, s) == 49000  # the last whole sample every file shares
+    assert resume_problem(j, s) is None
+    assert "[generation: 49000]" in (j / "drdila.ckp").read_text()  # MrBayes's own remedy
+    for f in list(sample_files(j, 2)) + list(tree_files(j, 2)):
+        assert f.read_text().rstrip().endswith((";", "1.000000"))
+        assert "50000" not in f.read_text()
+    # and the whole way through: a second job, broken the same way, repaired by the run itself
+    k = interrupted(tmp_path, name="job2")
+    t = k / "drdila.run2.t"
+    t.write_text(t.read_text()[:-20])
+    assert Job(k, MB, IQ).run(poll=0) == "done"
+    assert "append=yes" in (k / "seen_job.nex").read_text()  # continued, not restarted
+    st = read_status(k)
+    assert "carried on from step 49,000" in st["note"] and not (k / "previous-attempt-1").exists()
+
+
+def test_a_run_with_nothing_worth_keeping_is_not_repaired(tmp_path):
+    from drdila.server.runner import repair_previous
+    j = interrupted(tmp_path)
+    for f in list(sample_files(j, 2)) + list(tree_files(j, 2)):  # only the first sample
+        f.write_text("\n".join(f.read_text().splitlines()[:3]) + "\n")
+    assert repair_previous(j, AnalysisSettings(ngen=100000, samplefreq=1000)) is None
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "append=yes" not in (j / "seen_job.nex").read_text()
+
+
+def test_repair_leaves_a_sound_run_alone(tmp_path):
+    from drdila.server.runner import repair_previous
+    j = interrupted(tmp_path)
+    before = (j / "drdila.run1.t").read_text()
+    assert repair_previous(j, AnalysisSettings(ngen=100000, samplefreq=1000)) == 50000
+    assert (j / "drdila.run1.t").read_text() == before
+    assert "[generation: 50000]" in (j / "drdila.ckp").read_text()
