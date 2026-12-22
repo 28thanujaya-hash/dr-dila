@@ -129,8 +129,13 @@ def test_every_step_stays_tidy_at_any_window_size(qapp, main_window, scale, size
         w.show_step(i)
         for c, _ in page.groups:
             c.set_open(True)
-        QTest.qWait(20)  # a scroll bar that appears makes the text wrap once more
-        assert _cut_or_overlapping(w) == [], f"step {i + 1} at {w.width()} x {w.height()}"
+        # Qt lays a new step out over several rounds, more slowly on a busy computer. Look at the settled result.
+        for _ in range(100):
+            QTest.qWait(20)
+            bad = _cut_or_overlapping(w)
+            if not bad:
+                break
+        assert not bad, f"step {i + 1} at {w.width()} x {w.height()}: {bad[:5]}"
 
 
 def test_smallest_window_fits_half_a_laptop_screen(qapp, main_window):
