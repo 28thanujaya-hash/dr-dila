@@ -8,7 +8,7 @@ from PyQt5.QtCore import QRectF, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtWidgets import (
     QAbstractButton, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
 ACCENT = "#1f6a8a"
@@ -40,6 +40,15 @@ def label(text: str = "", role: str | None = None, wrap: bool = True) -> QLabel:
     if role:
         w.setProperty("role", role)
     return w
+
+
+def ask_yes_no(parent: QWidget, title: str, question: str, detail: str) -> bool:
+    """An "are you sure" question. True only for Yes: Enter, Escape and closing the window all mean No."""
+    box = QMessageBox(QMessageBox.Warning, title, question, QMessageBox.Yes | QMessageBox.No, parent)
+    box.setInformativeText(detail)
+    box.setDefaultButton(QMessageBox.No)
+    box.setEscapeButton(QMessageBox.No)
+    return box.exec_() == QMessageBox.Yes
 
 
 def message(role: str) -> QLabel:

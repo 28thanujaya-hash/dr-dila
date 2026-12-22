@@ -308,7 +308,9 @@ copies them, for example for a methods section or a colleague.
 
 **▶ Start** (it runs on this computer, or on the GPU computer when Connect GPU is
 on). Starts the run. It is greyed out while there is a **Must fix** problem, or, with Connect
-GPU on, while the GPU computer can't be reached. A red message under it says which.
+GPU on, while the GPU computer can't be reached. It is also greyed out while a run is going:
+DILAS follows one run at a time, so wait until it finishes, or cancel it on step 5. A message
+above the button says which.
 
 ## 9. Step 5: Running
 
@@ -326,7 +328,8 @@ You can close DILAS now. The run carries on, and the app picks it up again when 
 - **Cancel**: asks "Are you sure you want to stop this run?" and stops it only if you press
   **Yes**. The trees saved so far are kept on the computer that ran it, but there is no final
   tree, and DILAS has no button to continue a cancelled run. (Switching a computer off does not
-  cancel a run; it continues later.)
+  cancel a run; it continues later.) If the GPU computer can't be reached, DILAS tells you that
+  the run could not be cancelled.
 - **Report…**: see [section 12](#12-sending-an-error-report).
 
 When the run finishes, the results are copied to your **DILAS results** folder and step 6 opens.
@@ -452,7 +455,7 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | The banner says Tailscale isn't installed or is signed out on this computer | Turn **Connect GPU** off and on again. DILAS opens Tailscale's download page or sign-in. |
 | Connect GPU stopped working after months without use | Tailscale signs computers out after a while (180 days by default). Open Tailscale on each computer and sign in again. |
 | The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
-| **Start** is greyed out | Read the red message under it. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
+| **Start** is greyed out | Read the message above it. If a run is going, wait until it finishes. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
 | The file check says the sequences are not aligned | All sequences must have the same length. Align them first, then choose the file again. |
 | A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
