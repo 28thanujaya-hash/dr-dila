@@ -224,8 +224,11 @@ def repair_previous(job: Path, s: AnalysisSettings) -> int | None:
         return None
     limit = _ckp_generation(ckp)
     sf = max(1, s.samplefreq)
-    if not limit or limit % sf:
+    if not limit:
         return None
+    # A checkpoint between two saved trees is the commonest case of all, not a reason to give up:
+    # the run is simply wound back to the last saved tree (checkfreq need not be a multiple of
+    # samplefreq, and was not before this was fixed in #10).
     files = [p for p in sample_files(job, s.nruns) + tree_files(job, s.nruns)]
     if not all(p.exists() for p in files):
         return None
