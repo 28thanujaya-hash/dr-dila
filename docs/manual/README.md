@@ -143,6 +143,10 @@ already visited are light blue.
   **Reset** button that puts back the default.
 - Red messages under a setting mean it must be fixed before the run can start.
 
+**Text size.** DILAS follows the display scaling set in Windows, like other programs. To make the text
+larger or smaller, hold **Ctrl** and press **+** or **-**. **Ctrl** and **0** puts back the normal size.
+DILAS remembers your choice.
+
 ## 5. Step 1: Data
 
 **Start from saved settings.** Choose settings you saved earlier on step 4. This fills in
