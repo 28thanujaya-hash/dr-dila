@@ -49,6 +49,9 @@ FINAL = {"done", "stopped_early", "cancelled", "failed"}
 # exists, the run is continued from the checkpoint this many times before it counts as failed.
 AUTO_RESUMES = 3
 RESUME_WAIT = 30.0  # seconds before trying again
+# How often a job whose earlier output cannot be continued is started again from the beginning
+# before it counts as failed (see resume_problem).
+MAX_FRESH_RESTARTS = 2
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -80,6 +83,122 @@ def _usable_checkpoint(ckp: Path) -> bool:
     return False
 
 
+def _ckp_generation(ckp: Path) -> int | None:
+    """The generation a checkpoint was taken at, from its "[generation: N]" line."""
+    try:
+        m = re.search(r"\[generation:\s*(\d+)\]", ckp.read_text(errors="replace")[:8000])
+    except OSError:
+        return None
+    return int(m.group(1)) if m else None
+
+
+def sample_files(job: Path, nruns: int) -> list[Path]:
+    """The .p files MrBayes writes for this run (one per run, or one in total with nruns=1)."""
+    if nruns <= 1:
+        return [job / f"{RUN}.p"]
+    return [job / f"{RUN}.run{i}.p" for i in range(1, nruns + 1)]
+
+
+def tree_files(job: Path, nruns: int) -> list[Path]:
+    """The .t files MrBayes writes for this run (one tree per run; DILAS never asks for more)."""
+    if nruns <= 1:
+        return [job / f"{RUN}.t"]
+    return [job / f"{RUN}.run{i}.t" for i in range(1, nruns + 1)]
+
+
+def _tree_samples_upto(p: Path, gen: int) -> int | None:
+    """Trees saved up to generation `gen`, or None if one of them was cut short.
+
+    A power cut while MrBayes was writing leaves a half-written tree line. MrBayes trims samples
+    taken after the checkpoint, but a broken line at or before it makes the run uncontinuable.
+    """
+    n = 0
+    try:
+        with open(p, errors="replace") as f:
+            for line in f:
+                m = re.match(r"\s*tree\s+\S*?gen\.(\d+)\s*=", line)
+                if not m or int(m.group(1)) > gen:
+                    continue
+                if not line.rstrip().endswith(";"):
+                    return None
+                n += 1
+    except OSError:
+        return 0
+    return n
+
+
+def _samples_upto(p: Path, gen: int) -> int:
+    """How many samples a .p file holds up to generation `gen` (MrBayes keeps only these)."""
+    n = 0
+    try:
+        with open(p, errors="replace") as f:
+            for line in f:
+                head = line.split(None, 1)[0] if line.split() else ""
+                if head.isdigit() and int(head) <= gen:
+                    n += 1
+    except OSError:
+        return 0
+    return n
+
+
+def resume_problem(job: Path, s: AnalysisSettings) -> str | None:
+    """Why the output already in this folder cannot be continued, or None if it can.
+
+    MrBayes continues a run (mcmc append=yes) only if the checkpoint and the .p/.t files agree:
+    it checks checkpoint generation / (samples - 1) == samplefreq and otherwise stops with
+    "Error appending to previous run" (src/mcmc.c ReusePreviousResults). That happens when the
+    settings changed since the earlier attempt (another samplefreq, ngen or number of runs), when
+    the earlier attempt was stopped before it saved two samples, or when its files were cut short.
+    DILAS checks the same things first, so the user never meets that error.
+    """
+    ckp = job / f"{RUN}.ckp"
+    if not ckp.exists():
+        return "there is no saved checkpoint to continue from"
+    if not _usable_checkpoint(ckp):
+        return "the saved checkpoint is incomplete"
+    gen = _ckp_generation(ckp)
+    if not gen:
+        return "the saved checkpoint does not say which step it was taken at"
+    sf = max(1, s.samplefreq)
+    if gen % sf:
+        return (f"the checkpoint is at step {gen:,}, which is not a step where a tree was saved "
+                f"(a tree is saved every {sf:,} steps)")
+    for p in sample_files(job, s.nruns):
+        if not p.exists():
+            return f"a results file from the earlier attempt is missing ({p.name})"
+        k = _samples_upto(p, gen)
+        if k < 2:
+            return "the earlier attempt stopped before it saved enough samples"
+        if gen // (k - 1) != sf:
+            return (f"the saved samples in {p.name} do not match the checkpoint, so the settings "
+                    f"were probably changed since the earlier attempt")
+    for t in tree_files(job, s.nruns):
+        if not t.exists():
+            return f"a results file from the earlier attempt is missing ({t.name})"
+        k = _tree_samples_upto(t, gen)
+        if k is None:
+            return f"the last tree saved in {t.name} was cut short, as happens in a power cut"
+        if k < 2 or gen // (k - 1) != sf:
+            return f"the trees saved in {t.name} do not match the checkpoint"
+    return None
+
+
+def set_aside(job: Path) -> Path:
+    """Move a previous attempt's MrBayes output into a folder of its own, so a fresh run is clean.
+
+    Nothing is deleted: the earlier files stay in `previous-attempt-N` beside the new ones.
+    """
+    n = 1
+    while (job / f"previous-attempt-{n}").exists():
+        n += 1
+    kept = job / f"previous-attempt-{n}"
+    kept.mkdir()
+    for f in sorted(job.iterdir()):
+        if f.is_file() and (f.name.startswith(f"{RUN}.") or f.name in ("mrbayes.out", "job.nex")):
+            shutil.move(str(f), str(kept / f.name))
+    return kept
+
+
 def low_priority(cmd: list[str]) -> list[str]:
     """Run a command at the lowest CPU and disk priority, where the tools exist."""
     if os.name == "nt":  # on Windows, _background() lowers the priority instead
@@ -94,6 +213,10 @@ def low_priority(cmd: list[str]) -> list[str]:
 def mrbayes_reason(tail: list[str], code: int) -> str:
     """MrBayes's own words for why it stopped, for the Running screen."""
     lines = [l.strip() for l in tail]
+    if any("Error appending to previous run" in l for l in lines):
+        # MrBayes's own explanation is about its .p/.t files and means nothing to the user.
+        return ("The analysis could not carry on from where it stopped, because the results already "
+                "in the run's folder do not match these settings. Start the analysis again.")
     first = next((i for i, l in enumerate(lines) if "error" in l.lower()), None)
     if first is not None:
         # MrBayes usually explains the problem on the line just before its first "Error ..." line.
@@ -180,19 +303,28 @@ class Job:
         for c in s.calibrations:
             c.target = fix(c.target)
 
-    def prepare(self, resume: bool) -> Path:
-        s = AnalysisSettings.from_dict(json.loads((self.path / "settings.json").read_text()))
+    def settings(self, resume: bool) -> AnalysisSettings:
+        """The settings this run uses.
+
+        When continuing, the settings the run actually started with (settings.used.json), never
+        changed ones: MrBayes cannot continue a run under different settings.
+        """
+        used = self.path / "settings.used.json"
+        f = used if resume and used.exists() else self.path / "settings.json"
+        s = AnalysisSettings.from_dict(json.loads(f.read_text()))
         s.use_gpu = self.gpu  # where it runs decides, not what the settings file says
+        return s
+
+    def prepare(self, resume: bool) -> Path:
+        s = self.settings(resume)
         a, _ = self._alignment()
         self._rename(s, a)
         if a.renamed:
             _write_json(self.path / "renamed_taxa.json", a.renamed)
         if s.use_modelfinder and not s.partitions and not resume:
             self._modelfinder(a, s)
+        if not resume:  # what a later continuation must use, model and taxon names included
             _write_json(self.path / "settings.used.json", s.to_dict())
-        elif resume and (self.path / "settings.used.json").exists():
-            s = AnalysisSettings.from_dict(json.loads((self.path / "settings.used.json").read_text()))
-            s.use_gpu = self.gpu
         tree = (self.path / "start_tree.nwk").read_text() if s.start_tree == "user" else None
         text = nexus.to_nexus(a, s.data_type) + "\n" + build(s, run_name=RUN, start_tree_newick=tree, append=resume, alignment=a)
         f = self.path / "job.nex"
@@ -200,14 +332,35 @@ class Job:
         return f
 
     def run(self, poll: float = 2.0) -> str:
-        # Interrupted mid-run (power cut, reboot) with a checkpoint: continue it.
-        resume = self.status.get("state") == "running" and _usable_checkpoint(self.path / f"{RUN}.ckp")
+        # Interrupted mid-run (power cut, reboot, MrBayes killed) with a checkpoint: continue it.
+        # Only when MrBayes really can continue, which it checks strictly; see resume_problem.
+        resume, note = self.status.get("state") == "running", None
+        if resume:
+            try:
+                why = resume_problem(self.path, self.settings(True))
+            except Exception as e:
+                why = f"its settings could not be read ({e})"
+            if why and int(self.status.get("fresh_restarts") or 0) >= MAX_FRESH_RESTARTS:
+                self.save(state="failed", finished=time.time(),
+                          error="The analysis could not be continued and starting it again did not help: "
+                                f"{why}. Please send an error report.")
+                return "failed"
+            if why:
+                resume = False
+                kept = set_aside(self.path)
+                note = (f"The earlier attempt in this folder could not be continued, because {why}. "
+                        f"DILAS started the analysis again from the beginning; the earlier files are "
+                        f"kept in {kept.name}.")
+                log.warning("job %s: %s", self.path.name, note)
+                self.status["fresh_restarts"] = int(self.status.get("fresh_restarts") or 0) + 1
         try:
             nex = self.prepare(resume)
         except Exception as e:  # shown to the user and included in an error report
             self.save(state="failed", error=str(e))
             return "failed"
-        self.save(state="running", resumed=bool(resume), started=self.status.get("started") or time.time())
+        self.save(state="running", resumed=bool(resume), note=note,
+                  started=self.status.get("started") or time.time(),
+                  **({"progress": asdict(progress.Progress())} if note else {}))
         out = open(self.path / "mrbayes.out", "a" if resume else "w")
         proc = subprocess.Popen(low_priority([self.mb, nex.name]), cwd=self.path, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1, **_background())

@@ -694,6 +694,8 @@ class RunningPage(Page):
         self.lay.addWidget(label("Stops by itself when it reaches the target set on step 3.", "help"))
         self.err = message("error")
         self.lay.addWidget(self.err)
+        self.note = message("warning")  # e.g. an earlier attempt that had to be started again
+        self.lay.addWidget(self.note)
         h = QHBoxLayout()
         self.cancel = QPushButton("Cancel")
         self.cancel.setToolTip("Cancel the run")
@@ -742,6 +744,7 @@ class RunningPage(Page):
         a = p.get("asdsf")
         self.agree.setText(f"{a:.4f} (target below {self.app.settings.stopval})" if a is not None else "Not measured yet")
         set_message(self.err, st.get("error", "") if state == "failed" else "", "error")
+        set_message(self.note, st.get("note") or "", "warning")
         self.cancel.setEnabled(bool(self.app.job_id) and state in ("queued", "modelfinder", "running"))
 
 

@@ -1,14 +1,34 @@
 #!/usr/bin/env python3
 """Stand-in for MrBayes in tests. Prints MrBayes-style progress lines."""
-import os, sys, time
+import os, re, sys, time
 nex = open(sys.argv[1]).read()
 open("seen_job.nex", "w").write(nex)
 append = "append=yes" in nex
+num = lambda k, d: int((re.search(rf"{k}=(\d+)", nex) or [0, d])[1])
+samplefreq, nruns = num("samplefreq", 1000), num("nruns", 2)
+
+
+def write_samples(upto):
+    """The .p and .t files MrBayes writes: one line per sampled generation."""
+    stems = ["drdila"] if nruns == 1 else [f"drdila.run{i}" for i in range(1, nruns + 1)]
+    for stem in stems:
+        with open(stem + ".p", "w") as f:
+            f.write("[ID: 0000000000]\nGen\tLnL\tTL\n")
+            for g in range(0, upto + 1, samplefreq):
+                f.write(f"{g}\t-5700.000\t1.000000\n")
+        with open(stem + ".t", "w") as f:
+            f.write("#NEXUS\nbegin trees;\n")
+            for g in range(0, upto + 1, samplefreq):
+                f.write(f"   tree gen.{g} = [&U] ((A:0.1,B:0.1):0.1,C:0.1,D:0.1);\n")
+
+
 print("   Chain results (100000 generations requested):", flush=True)
 start = 50000 if append else 0
 open("drdila.ckp", "w").write("#NEXUS\n[generation: 50000]\nbegin mrbayes;\nend;\n\n")
+write_samples(start)
 for g in range(start, 100001, 10000):
     print(f"      {g} -- [-5700.000] (-5710.000) * [-5701.000] (-5711.000) -- 0:00:0{min(9, (100000 - g) // 10000)}", flush=True)
+    write_samples(g)
     if g == 50000:
         print("      Average standard deviation of split frequencies: 0.009000", flush=True)
         if os.environ.get("FAKE_MB_CRASH") and (not append or os.environ["FAKE_MB_CRASH"] == "always"):
