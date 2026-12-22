@@ -213,6 +213,125 @@ def test_no_cancel_or_results_buttons_without_a_run(win):
     assert not w.pages[5].open_tree.isEnabled() and not w.pages[5].resum.isEnabled()
 
 
+def _answer(monkeypatch, press, seen=None):
+    """Answer the next message box by pressing a button (or None: close the window)."""
+    def exec_(box):
+        if seen is not None:
+            seen.append(box)
+        if press is None:
+            return QtWidgets.QMessageBox.standardButton(box, box.escapeButton())
+        return press
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
+
+
+def _running(w):
+    w.job_id = "job-1"
+    w.poll()
+    return w.pages[4]
+
+
+def test_cancel_asks_first_and_only_yes_stops_the_run(win, monkeypatch):
+    w, gpu = win
+    page, seen = _running(w), []
+    monkeypatch.setattr(w, "job_computer", lambda: gpu)
+    for press in (QtWidgets.QMessageBox.No, None):
+        _answer(monkeypatch, press, seen)
+        page.cancel.click()
+        assert gpu.cancelled == []
+    assert seen[0].defaultButton() is seen[0].button(QtWidgets.QMessageBox.No)  # Enter keeps the run
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    page.cancel.click()
+    assert gpu.cancelled == ["job-1"]
+
+
+def test_cancel_question_says_what_is_kept_and_what_is_not(win):
+    w, _ = win
+    page = _running(w)
+    w.on_status({"state": "running", "progress": {"generation": 5000, "total": 100000}})
+    text = page.cancel_text()
+    assert "5,000 of 100,000 steps" in text and "Nothing is deleted" in text and "no button to continue" in text
+    w.on_status({"state": "queued"})
+    assert "No trees have been saved yet" in page.cancel_text()
+
+
+def test_cancel_does_nothing_if_the_run_finished_while_asking(win, monkeypatch):
+    w, gpu = win
+    page = _running(w)
+
+    def exec_(box):
+        page.show_status({"state": "done"})
+        return QtWidgets.QMessageBox.Yes
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
+    page.cancel.click()
+    assert gpu.cancelled == []
+
+
+def test_start_is_off_while_a_run_is_going_and_on_again_after(win):
+    w, gpu = win
+    start = w.pages[3].start
+    start.click()
+    assert len(gpu.submitted) == 1 and not start.isEnabled()
+    assert "already going" in w.pages[3].start_msg.text()
+    w.poll()
+    w.start_run()  # not even if it is called some other way
+    assert len(gpu.submitted) == 1 and w.job_id == "job-1"
+    for ended in ("done", "stopped_early", "cancelled", "failed"):
+        w.results_dir = "x"  # nothing to fetch in this test
+        w.on_status({"state": "running"})
+        assert not start.isEnabled()
+        w.on_status({"state": ended})
+        assert start.isEnabled() and w.pages[3].start_msg.text() == "", ended
+
+
+def test_start_is_off_while_a_run_is_being_sent(win, monkeypatch):
+    w, gpu = win
+    waiting = []
+    monkeypatch.setattr(w, "bg", lambda fn, cb: waiting.append((fn, cb)))
+    w.start_run()
+    assert not w.pages[3].start.isEnabled()
+    w.start_run()
+    assert len(waiting) == 1
+    monkeypatch.setattr(M.QMessageBox, "critical", lambda *a: None)
+    waiting[0][1](None, RuntimeError("copy failed"))
+    assert w.pages[3].start.isEnabled()  # it failed, so she can try again
+
+
+def test_start_asks_when_the_earlier_run_cannot_be_checked(win, monkeypatch):
+    """A GPU run, then Connect GPU off with the GPU computer unreachable: don't lock Start, but ask."""
+    from drdila.client.connection import Unreachable
+    w, gpu = win
+    w.start_run()
+    local = FakeGpu()
+    w.local = local
+    w.gpu_switch.setChecked(False)
+
+    def gone(job):
+        raise Unreachable()
+    monkeypatch.setattr(gpu, "status", gone)
+    w.poll()
+    assert w.pages[3].start.isEnabled()
+    _answer(monkeypatch, QtWidgets.QMessageBox.No)
+    w.pages[3].start.click()
+    assert not local.submitted and w.job_on_gpu
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    w.pages[3].start.click()
+    assert len(local.submitted) == 1 and not w.job_on_gpu
+
+
+def test_cancel_that_fails_says_so(win, monkeypatch):
+    from drdila.client.connection import Unreachable
+    w, gpu = win
+    _running(w)
+
+    def gone(job):
+        raise Unreachable()
+    monkeypatch.setattr(gpu, "cancel", gone)
+    said = []
+    monkeypatch.setattr(M.QMessageBox, "warning", lambda *a: said.append(a[2]))
+    w.cancel_run()
+    assert len(said) == 1 and "could not be cancelled" in said[0]
+
+
 def test_stepping_stone_summary_has_no_early_stop(win):
     w, _ = win
     w.settings.stepping_stone = True

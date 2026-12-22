@@ -21,13 +21,13 @@ from PyQt5.QtWidgets import (
 from .. import citation, clockrate, credits, nexus, reports, updates
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
-from ..client.local import LocalComputer
+from ..client.local import ACTIVE, LocalComputer
 from .treeview import open_tree_file
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import ACCENT, STYLE, StepButton, Switch, label
+from .widgets import ACCENT, STYLE, StepButton, Switch, ask_yes_no, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
@@ -76,6 +76,8 @@ class MainWindow(QMainWindow):
         self.reachable = True
         self.job_id: str | None = None
         self.job_status: dict = {}
+        self.job_seen: bool | None = None  # did the last look at the current run work? None: not looked yet
+        self.sending = False  # a new run is on its way to its computer
         self.results_dir: str | None = None
         self.seen = {0}
         self._loading = False
@@ -445,7 +447,8 @@ class MainWindow(QMainWindow):
         for p in self.pages:
             p.refresh()
             p.show_issues(issues)
-        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable or not self.use_gpu, self.use_gpu)
+        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable or not self.use_gpu, self.use_gpu,
+                                  self.start_blocked())
 
     def summary(self) -> list[tuple[str, str, int]]:
         s, a = self.settings, self.alignment
@@ -533,24 +536,54 @@ class MainWindow(QMainWindow):
 
         def done(res, err):
             if err or res is None:
+                self.job_seen = False
                 self.set_reachable(False)
                 return
             ok, st, why = res
+            self.job_seen = st is not None
             self.set_reachable(ok, why)
             if st is not None:
                 self.on_status(st)
         self.bg(work, done)
 
+    def run_active(self) -> bool:
+        """The current run hasn't ended, as far as DILAS knows (a run it hasn't looked at yet counts as going)."""
+        return bool(self.job_id) and self.job_status.get("state", "queued") in ACTIVE
+
+    def start_blocked(self) -> str:
+        """Why Start is off: DILAS follows one run, so a second Start would hide the first. Empty if it may start.
+        When the run's computer can't be reached, Start stays on and start_run asks first."""
+        if self.sending:
+            return "The run is being sent."
+        if self.run_active() and self.job_seen is not False:
+            where = "the GPU computer" if self.job_on_gpu else "this computer"
+            return (f"A run is already going on {where}, so a new one can't start yet. Wait until it finishes, "
+                    "or cancel it on the Running screen.")
+        return ""
+
+    def confirm_leave_run(self) -> bool:
+        where = "the GPU computer" if self.job_on_gpu else "this computer"
+        return ask_yes_no(self, "Start", "Are you sure you want to start a new run?",
+                          f"DILAS can't check your earlier run on {where}. It may still be going.\n\nIf you start a new "
+                          "run, DILAS will show only the new one. The progress and results of the earlier run will no "
+                          "longer appear here.")
+
     def start_run(self) -> None:
         self.refresh()
-        if not self.alignment_path:
+        if not self.alignment_path or self.start_blocked():
+            return
+        if self.run_active() and not (self.confirm_leave_run() and not self.start_blocked()):
             return
         path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
         on_gpu, computer = self.use_gpu, self.gpu
         self.results_dir = None  # a new run: its results replace the last run's
         self.pages[5].show_results(None)
+        self.sending = True
+        self.refresh()
 
         def done(job_id, err):
+            self.sending = False
+            self.refresh()
             if isinstance(err, (Unreachable, NotReady)):
                 QMessageBox.warning(self, "DILAS", str(err))
                 if isinstance(err, Unreachable):
@@ -580,14 +613,24 @@ class MainWindow(QMainWindow):
             pass
 
     def on_status(self, st: dict) -> None:
-        self.job_status = st
+        was = self.start_blocked()
+        self.job_status, self.job_seen = st, True
         self.pages[4].show_status(st)
+        if self.start_blocked() != was:
+            self.refresh()  # Start goes off when a run begins, and on again when it ends
         if st.get("state") in ("done", "stopped_early") and not self.results_dir:
             self.fetch_results()
 
     def cancel_run(self) -> None:
-        if self.job_id:
-            self.bg(lambda: self.job_computer().cancel(self.job_id), lambda r, e: self.poll())
+        if not self.job_id:
+            return
+
+        def done(_, err):
+            if err:
+                QMessageBox.warning(self, "Cancel run", "The run could not be cancelled, so it may still be going. "
+                                    f"Try again in a few minutes.\n\nReason: {err}")
+            self.poll()
+        self.bg(lambda: self.job_computer().cancel(self.job_id), done)
 
     def fetch_results(self) -> None:
         job = self.job_id
