@@ -78,3 +78,89 @@ def test_a_bad_saved_size_means_normal(tmp_path, text):
     f = tmp_path / "display.json"
     f.write_text(text)
     assert D.TextSize(f).scale == 1.0
+
+
+# ---- resizing ----
+def _cut_or_overlapping(w):
+    """Buttons and labels in the window that are cut off, cover each other, or need sideways scrolling."""
+    W = QtWidgets
+    bad = []
+    for x in w.findChildren(W.QWidget):
+        if not x.isVisible():
+            continue
+        if isinstance(x, (W.QPushButton, W.QCheckBox, W.QRadioButton)):
+            if x.width() < x.sizeHint().width() - 1 or x.height() < x.sizeHint().height() - 2:
+                bad.append(("cut", x.text(), x.width(), x.sizeHint().width()))
+        if isinstance(x, W.QLabel) and x.wordWrap() and x.height() < x.heightForWidth(x.width()) - 2:
+            bad.append(("cut", x.text(), x.height()))
+        if isinstance(x, W.QScrollArea) and x.horizontalScrollBar().maximum() > 0:
+            bad.append(("sideways", x.horizontalScrollBar().maximum()))
+        kids = [k for k in x.children() if isinstance(k, W.QWidget) and k.isVisible() and not k.isWindow()]
+        if x.layout() and not isinstance(x, W.QStackedWidget):
+            for i, a in enumerate(kids):
+                for b in kids[i + 1:]:
+                    r = a.geometry() & b.geometry()
+                    if r.width() > 1 and r.height() > 1:
+                        bad.append(("overlap", type(a).__name__, type(b).__name__))
+    return bad
+
+
+@pytest.fixture
+def main_window(qapp, tmp_path, monkeypatch):
+    import drdila.app.main as M
+    from test_app import FakeGpu
+    monkeypatch.setattr(M, "HOME", tmp_path / "home")
+    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    w = M.MainWindow(FakeGpu(), run_async=False)
+    w.timer.stop()
+    w.show()
+    qapp.processEvents()
+    return w
+
+
+@pytest.mark.parametrize("scale", [D.NORMAL, D.STEPS[-1]])
+@pytest.mark.parametrize("size", [(100, 100), (640, 632), (960, 1000), (1366, 688), (1920, 1000)])
+def test_every_step_stays_tidy_at_any_window_size(qapp, main_window, scale, size):
+    w = main_window
+    w.text_size._set(scale)
+    qapp.processEvents()
+    w.resize(*size)
+    for i, page in enumerate(w.pages):
+        w.show_step(i)
+        for c, _ in page.groups:
+            c.set_open(True)
+        QTest.qWait(20)  # a scroll bar that appears makes the text wrap once more
+        assert _cut_or_overlapping(w) == [], f"step {i + 1} at {w.width()} x {w.height()}"
+
+
+def test_smallest_window_fits_half_a_laptop_screen(qapp, main_window):
+    # Half of a 1920 x 1080 screen at 150% is 640 wide; a 1366 x 768 one at 150% has about 424 of height free.
+    main_window.resize(1, 1)
+    qapp.processEvents()
+    assert main_window.width() <= 640 and main_window.height() <= 424
+
+
+def test_settings_stay_readable_in_a_wide_window(qapp, main_window):
+    import drdila.app.main as M
+    w = main_window
+    w.resize(1920, 1000)
+    qapp.processEvents()
+    c = w.findChild(QtWidgets.QWidget, "column")
+    assert c.width() == M.COLUMN and abs(c.geometry().center().x() - w.width() // 2) <= 2
+
+
+def test_tree_viewer_buttons_wrap_and_the_tree_follows_the_window(qapp, tmp_path):
+    from drdila import tree as T
+    from drdila.app.treeview import TreeViewer
+    t = D.TextSize(tmp_path / "display.json")
+    v = TreeViewer(T.parse_newick("((A:1,B:1):1,(C:1,D:1):2);"), text_size=t)
+    v.show()
+    for scale in (1.0, 1.4):
+        t._set(scale)
+        for size in ((100, 100), (640, 632), (1920, 1000)):
+            v.resize(*size)
+            for _ in range(3):
+                qapp.processEvents()
+            assert _cut_or_overlapping(v) == [], f"{size} at {scale}"
+            seen = v.view.mapToScene(v.view.viewport().rect()).boundingRect()
+            assert seen.contains(v.scene.sceneRect()), "the whole tree is in sight"

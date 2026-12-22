@@ -147,6 +147,10 @@ already visited are light blue.
 larger or smaller, hold **Ctrl** and press **+** or **-**. **Ctrl** and **0** puts back the normal size.
 DILAS remembers your choice.
 
+**Window size.** Make the window as large or small as you like. The buttons stay in their places, and
+longer steps scroll. In a wide window the settings stay in a column in the middle. The window stops
+shrinking when the buttons would no longer fit.
+
 ## 5. Step 1: Data
 
 **Start from saved settings.** Choose settings you saved earlier on step 4. This fills in
@@ -237,7 +241,7 @@ the name. It must be one of the sequences in your file.
 
 **Advanced: compare models**
 
-- **Estimate the marginal likelihood (stepping-stone) to compare models**: runs MrBayes's
+- **Estimate the marginal likelihood**: runs MrBayes's
   stepping-stone analysis (`ss`). Use it to compare two models by running each one. It takes
   longer and doesn't make a summary tree.
 

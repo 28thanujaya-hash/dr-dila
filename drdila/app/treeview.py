@@ -13,12 +13,12 @@ from PyQt5.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PyQt5.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPdfWriter, QPen, QPageSize
 from PyQt5.QtWidgets import (
     QCheckBox, QColorDialog, QComboBox, QFileDialog, QGraphicsEllipseItem, QGraphicsScene, QGraphicsView,
-    QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSpinBox, QToolBar, QVBoxLayout, QWidget,
+    QLabel, QMainWindow, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from .. import tree as T
 from .display import TextSize, resize_to_fit
-from .widgets import STYLE
+from .widgets import STYLE, FlowLayout
 
 ROW = 22  # pixels between tips
 WIDTH = 640  # pixels for the deepest tip
@@ -42,14 +42,21 @@ class _View(QGraphicsView):
         if e.modifiers() & Qt.ControlModifier:
             f = 1.15 if e.angleDelta().y() > 0 else 1 / 1.15
             self.scale(f, f)
+            self.viewer.fitted = False
         else:
             super().wheelEvent(e)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.viewer.fitted:  # keep the whole tree in sight, unless the user zoomed
+            self.viewer.fit()
 
 
 class TreeViewer(QMainWindow):
     def __init__(self, root: T.Node, title: str = "Tree", parent=None, text_size: TextSize | None = None):
         super().__init__(parent)
         self.root = root
+        self.fitted = True  # the view shows the whole tree; zooming turns this off
         self.selected: T.Node | None = None
         self.setWindowTitle(f"DILAS tree viewer: {title}")
         if text_size:
@@ -58,16 +65,16 @@ class TreeViewer(QMainWindow):
             self.setStyleSheet(STYLE)
         resize_to_fit(self, 980, 760)
 
-        bar = QToolBar()
-        bar.setMovable(False)
-        self.addToolBar(bar)
+        self.setMinimumSize(560, 420)  # room for the tree under the buttons, also with large text
+
+        bar = FlowLayout()  # goes on to a second line in a narrow window, so no button is hidden
         self.layout_box = QComboBox()
         for text, key in (("Rectangular, branch lengths", "phylogram"), ("Rectangular, tips aligned", "cladogram"),
                           ("Circular", "circular")):
             self.layout_box.addItem(text, key)
         self.layout_box.setAccessibleName("Layout")
         self.layout_box.currentIndexChanged.connect(lambda *_: (self.draw(), self.fit()))
-        bar.addWidget(QLabel(" Layout "))
+        bar.addWidget(QLabel("Layout"))
         bar.addWidget(self.layout_box)
         self.show_support = QCheckBox("Support values")
         self.show_support.setChecked(True)
@@ -86,22 +93,24 @@ class TreeViewer(QMainWindow):
         self.font_size.setPrefix("Text ")
         self.font_size.valueChanged.connect(self.draw)
         bar.addWidget(self.font_size)
-        bar.addSeparator()
         for text, fn in (("Export…", self.export), ("Newick…", self.save_newick)):
             b = QPushButton(text)
             b.setToolTip("Export as a picture (PNG, PDF or SVG)" if fn == self.export else "Save the tree as it is now as a Newick file")
+            b.setProperty("role", "small")
             b.clicked.connect(fn)
             bar.addWidget(b)
 
         central = QWidget()
         v = QVBoxLayout(central)
+        v.addLayout(bar)
         self.view = _View(self)
         self.scene = QGraphicsScene()
         self.view.setScene(self.scene)
         v.addWidget(self.view, 1)
-        h = QHBoxLayout()
         self.hint = QLabel("Click a branch point or a name to choose a clade.")
-        h.addWidget(self.hint, 1)
+        self.hint.setWordWrap(True)
+        v.addWidget(self.hint)
+        h = FlowLayout()
         self.btn_reroot = QPushButton("Root")
         self.btn_collapse = QPushButton("Collapse")
         self.btn_colour = QPushButton("Colour…")
@@ -115,6 +124,7 @@ class TreeViewer(QMainWindow):
         self.btn_clear.clicked.connect(self.clear_colours)
         self.btn_ladder.clicked.connect(lambda: (T.ladderize(self.root), self.draw()))
         for b in (self.btn_reroot, self.btn_collapse, self.btn_colour, self.btn_clear, self.btn_ladder):
+            b.setProperty("role", "small")
             h.addWidget(b)
         v.addLayout(h)
         self.setCentralWidget(central)
@@ -122,11 +132,12 @@ class TreeViewer(QMainWindow):
 
     def fit(self) -> None:
         """Show the whole tree, without enlarging small trees too much."""
+        self.fitted = True
         self.view.resetTransform()
         r = self.scene.sceneRect()
         vp = self.view.viewport().rect()
         if r.width() > 0 and r.height() > 0:
-            f = min(vp.width() / r.width(), vp.height() / r.height(), 1.3)
+            f = min(vp.width() / r.width(), vp.height() / r.height(), 1.3) * 0.98  # a little less, so no scroll bars
             self.view.scale(f, f)
         self.view.centerOn(r.center())
 

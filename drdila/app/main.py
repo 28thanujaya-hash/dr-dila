@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from PyQt5.QtCore import QMimeData, QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices, QIcon, QPixmap
+from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
     QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
@@ -28,13 +28,15 @@ from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import ACCENT, StepButton, Switch, ask_yes_no, label
+from .widgets import ACCENT, Artwork, StepButton, Switch, ask_yes_no, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
 CURRENT = HOME / "current_job.json"
 RESULTS = Path.home() / "DILAS results"
 STEPS = ["Data", "Model", "Settings", "Review", "Running", "Results"]
+MIN_HEIGHT = 420  # below this there is no room left for the settings
+COLUMN = 1000  # the widest the settings get
 ICON = Path(__file__).parent / "assets"  # drdila.png and drdila.ico (scripts/make_icon.py)
 
 
@@ -85,9 +87,10 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("DILAS")
         resize_to_fit(self, 900, 820)
+        self.setMinimumHeight(MIN_HEIGHT)  # the smallest width follows from the buttons, at any text size
         root = QWidget()
         self.setCentralWidget(root)
-        v = QVBoxLayout(root)
+        outer = QVBoxLayout(root)
         # The top bar: DILAS's blue, with white name and tagline; Connect GPU and About are white with blue text.
         topbar = QWidget()
         topbar.setObjectName("topbar")
@@ -97,12 +100,8 @@ class MainWindow(QMainWindow):
         head.setContentsMargins(4, 2, 10, 2)
         banner = ICON / "header.png"  # the artwork's ribbon: icon + DILAS + tagline, when it is supplied
         if banner.exists():
-            art = QLabel()
+            art = Artwork(str(banner), 70, smallest=50)
             art.setObjectName("banner_art")
-            dpr = self.devicePixelRatioF()
-            pm = QPixmap(str(banner)).scaledToHeight(int(70 * dpr), Qt.SmoothTransformation)
-            pm.setDevicePixelRatio(dpr)
-            art.setPixmap(pm)
             art.setToolTip(f"DILAS: {credits.TAGLINE}")
             head.addWidget(art)
             self.tagline = art
@@ -132,7 +131,19 @@ class MainWindow(QMainWindow):
         about.setToolTip("Credits, licence and what to cite")
         about.clicked.connect(self.about)
         head.addWidget(about)
-        v.addWidget(topbar)
+        outer.addWidget(topbar)
+        # Everything below the top bar is one column. In a wide window it stays readable, in the middle, instead
+        # of stretching the fields and pulling the buttons away from what they belong to.
+        column = QWidget()
+        column.setObjectName("column")
+        column.setMaximumWidth(COLUMN)
+        middle = QHBoxLayout()
+        middle.addStretch(1)
+        middle.addWidget(column, 1000)
+        middle.addStretch(1)
+        outer.addLayout(middle, 1)
+        v = QVBoxLayout(column)
+        v.setContentsMargins(0, 0, 0, 0)
         self.banner = label(UNREACHABLE, "banner")
         self.banner.hide()
         v.addWidget(self.banner)

@@ -502,7 +502,7 @@ def test_branding_icon_and_name(qapp):
 def test_tagline_on_every_screen_but_not_the_brand(win):
     """The tagline shows in the header above every screen, apart from the name (person, 21 December)."""
     w, _ = win
-    assert M.credits.TAGLINE in (w.tagline.text() or w.tagline.toolTip())
+    assert M.credits.TAGLINE in w.tagline.toolTip()
     assert M.credits.TAGLINE not in w.windowTitle()
 
 
@@ -516,7 +516,7 @@ def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
     w = M.MainWindow(FakeGpu(), run_async=False)
     w.timer.stop()
-    assert not w.tagline.pixmap().isNull() and M.credits.TAGLINE in w.tagline.toolTip()
+    assert not w.tagline.pm.isNull() and M.credits.TAGLINE in w.tagline.toolTip()
 
 
 def test_citation_matches_the_run(win, tmp_path, monkeypatch):
