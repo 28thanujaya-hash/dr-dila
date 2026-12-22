@@ -399,8 +399,8 @@ class ModelPage(Page):
         self.end_advanced()
 
         self.advanced("Advanced: compare models")
-        ss = QCheckBox("Estimate the marginal likelihood (stepping-stone) to compare models")
-        self.row(None, ss, cmd="MrBayes: ss, sumss", bind=self.bind(ss, "stepping_stone", default=False))
+        ss = QCheckBox("Estimate the marginal likelihood")
+        self.row(None, ss, help="Stepping-stone sampling, to compare models.", cmd="MrBayes: ss, sumss", bind=self.bind(ss, "stepping_stone", default=False))
         self.end_advanced()
         self.finish()
 

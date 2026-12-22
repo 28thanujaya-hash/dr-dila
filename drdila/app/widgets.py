@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PyQt5.QtCore import QRectF, QSize, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QPainter
+from PyQt5.QtCore import QPoint, QRect, QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QPainter, QPixmap
 from PyQt5.QtWidgets import (
-    QAbstractButton, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget,
+    QAbstractButton, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit,
+    QMessageBox, QPushButton, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
 ACCENT = "#1f6a8a"
@@ -24,17 +24,24 @@ QLabel[role="warning"] {{ background: #fff4dc; color: #8a5a00; border: 1px solid
 QLabel[role="note"] {{ background: #eef3f6; color: #3b5563; border: 1px solid #d3dde2; border-radius: 6px; padding: 6px; }}
 QLabel[role="banner"] {{ background: #fdecea; color: #b3261e; border: 1px solid #b3261e; border-radius: 8px; padding: 10px; font-weight: 600; }}
 QPushButton {{ min-height: 36px; max-height: 36px; min-width: 112px; padding: 0 14px; }}
+QPushButton[role="small"] {{ min-width: 70px; }}
 QPushButton[role="primary"] {{ background: {ACCENT}; color: white; font-weight: 600; border-radius: 6px; }}
 QPushButton[role="primary"]:disabled {{ background: #9fb6c2; }}
-QPushButton[role="step"] {{ min-height: 44px; max-height: 44px; min-width: 0px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
+QPushButton[role="step"] {{ min-height: 44px; max-height: 44px; min-width: 82px; padding: 0 6px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
 QPushButton[role="step"][state="cur"] {{ background: {ACCENT}; color: white; }}
 QPushButton[role="step"][state="done"] {{ background: #e2eff5; border-color: {ACCENT}; }}
 QPushButton[role="step"][bad="true"] {{ border-bottom: 3px solid #b3261e; }}
 """
 
 
+class _Text(QLabel):
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self.updateGeometry()  # Qt remembers the height from before a change of text size made while hidden
+
+
 def label(text: str = "", role: str | None = None, wrap: bool = True) -> QLabel:
-    w = QLabel(text)
+    w = _Text(text)
     w.setWordWrap(wrap)
     w.setTextInteractionFlags(Qt.TextSelectableByMouse)
     if role:
@@ -70,6 +77,99 @@ def set_message(w: QLabel, text: str, role: str | None = None) -> None:
 def restyle(w: QWidget) -> None:
     w.style().unpolish(w)
     w.style().polish(w)
+
+
+class Artwork(QWidget):
+    """A picture that keeps its shape and gets smaller when the window is too narrow for it."""
+
+    def __init__(self, path: str, height: int, smallest: int):
+        super().__init__()
+        self.pm = QPixmap(path)
+        self.full, self.smallest = height, smallest
+        self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+
+    def _at(self, height: int) -> int:
+        return round(self.pm.width() * height / max(self.pm.height(), 1))
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._at(self.full), self.full)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self._at(self.smallest), self.full)
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        size = self.pm.size().scaled(self.size(), Qt.KeepAspectRatio)
+        dpr = self.devicePixelRatioF()
+        pm = self.pm.scaled(size * dpr, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        p.drawPixmap(QRect(QPoint(0, (self.height() - size.height()) // 2), size), pm)
+
+
+class FlowLayout(QLayout):
+    """Puts widgets side by side and continues on a new line when the window is too narrow."""
+
+    def __init__(self, gap: int = 6):
+        super().__init__()
+        self.items: list = []
+        self.setSpacing(gap)
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item) -> None:
+        self.items.append(item)
+
+    def count(self) -> int:
+        return len(self.items)
+
+    def itemAt(self, i: int):
+        return self.items[i] if 0 <= i < len(self.items) else None
+
+    def takeAt(self, i: int):
+        return self.items.pop(i) if 0 <= i < len(self.items) else None
+
+    def expandingDirections(self):
+        return Qt.Orientations(Qt.Orientation(0))
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._place(QRect(0, 0, width, 0), move=False)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:
+        size = QSize()
+        for item in self.items:
+            size = size.expandedTo(item.minimumSize())
+        return size
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        self._place(rect, move=True)
+
+    def _place(self, rect: QRect, move: bool) -> int:
+        """Lay the widgets out in lines, each centred in its line. Returns the height used."""
+        lines: list[list] = [[]]
+        x = 0
+        for item in self.items:
+            w = item.sizeHint().width()
+            if lines[-1] and x + w > rect.width():
+                lines.append([])
+                x = 0
+            lines[-1].append(item)
+            x += w + self.spacing()
+        y = rect.y()
+        for line in lines:
+            tall = max((i.sizeHint().height() for i in line), default=0)
+            x = rect.x()
+            for item in line:
+                s = item.sizeHint()
+                if move:
+                    item.setGeometry(QRect(QPoint(x, y + (tall - s.height()) // 2), s))
+                x += s.width() + self.spacing()
+            y += tall + self.spacing()
+        return y - self.spacing() - rect.y()
 
 
 class Collapsible(QWidget):
