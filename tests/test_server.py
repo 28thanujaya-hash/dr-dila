@@ -406,3 +406,18 @@ def test_recover_refuses_when_there_is_nothing_to_put_back(tmp_path):
     j = interrupted(tmp_path)
     with pytest.raises(SystemExit):
         recover(j)
+
+
+def test_recover_picks_the_attempt_that_got_furthest(tmp_path):
+    """Restarted twice: previous-attempt-2 may hold minutes, previous-attempt-1 days."""
+    from drdila.server.recover import best_attempt, recover
+    j = interrupted(tmp_path)
+    for n, gen in ((1, 1354000), (2, 12000)):
+        d = j / f"previous-attempt-{n}"
+        d.mkdir()
+        (d / "drdila.ckp").write_text(f"#NEXUS\n[generation: {gen}]\nbegin mrbayes;\nend;\n\n")
+        (d / "drdila.run1.p").write_text(f"[ID: 0]\nGen\tLnL\n{gen}\t-1.0\n")
+    assert best_attempt(j).name == "previous-attempt-1"
+    assert "step 1,354,000" in recover(j)
+    assert "[generation: 1354000]" in (j / "drdila.ckp").read_text()
+    assert (j / "previous-attempt-2").is_dir()  # the lesser one is left where it is
