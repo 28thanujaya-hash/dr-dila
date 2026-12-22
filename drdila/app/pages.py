@@ -713,8 +713,32 @@ class RunningPage(Page):
         self.lay.addWidget(rep, 0, Qt.AlignLeft)
         self.finish()
 
+    def cancel_text(self) -> str:
+        """What cancelling costs, in plain words. Every line must be true: nothing is deleted when a run is cancelled."""
+        st = self.app.job_status
+        if st.get("state") in ("queued", "modelfinder"):
+            return ("No trees have been saved yet. If you stop now, you will have to start the run again from "
+                    "the beginning.")
+        p = st.get("progress") or {}
+        g, t = p.get("generation"), p.get("total")
+        done = f"It has done {g:,} of {t:,} steps.\n\n" if g and t else ""
+        where = "the GPU computer" if self.app.job_on_gpu else "this computer"
+        return (f"{done}If you stop now, there will be no final tree. DILAS has no button to continue a cancelled "
+                "run, so you would have to start again from the beginning, or get help to continue it.\n\n"
+                f"The trees saved so far are kept on {where}. Nothing is deleted.")
+
+    def confirm_cancel(self) -> bool:
+        """True only if Yes is pressed. Enter, Escape and closing the window all keep the run going."""
+        box = QMessageBox(QMessageBox.Warning, "Cancel run", "Are you sure you want to stop this run?",
+                          QMessageBox.Yes | QMessageBox.No, self)
+        box.setInformativeText(self.cancel_text())
+        box.setDefaultButton(QMessageBox.No)
+        box.setEscapeButton(QMessageBox.No)
+        return box.exec_() == QMessageBox.Yes
+
     def _cancel(self) -> None:
-        if QMessageBox.question(self, "Cancel run", "Stop this run? It can't be continued afterwards.") == QMessageBox.Yes:
+        # The run may have finished while the question was open; then there is nothing left to cancel.
+        if self.confirm_cancel() and self.cancel.isEnabled():
             self.app.cancel_run()
 
     def show_status(self, st: dict) -> None:

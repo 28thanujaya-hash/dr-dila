@@ -213,6 +213,59 @@ def test_no_cancel_or_results_buttons_without_a_run(win):
     assert not w.pages[5].open_tree.isEnabled() and not w.pages[5].resum.isEnabled()
 
 
+def _answer(monkeypatch, press, seen=None):
+    """Answer the next message box by pressing a button (or None: close the window)."""
+    def exec_(box):
+        if seen is not None:
+            seen.append(box)
+        if press is None:
+            return QtWidgets.QMessageBox.standardButton(box, box.escapeButton())
+        return press
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
+
+
+def _running(w):
+    w.job_id = "job-1"
+    w.poll()
+    return w.pages[4]
+
+
+def test_cancel_asks_first_and_only_yes_stops_the_run(win, monkeypatch):
+    w, gpu = win
+    page, seen = _running(w), []
+    monkeypatch.setattr(w, "job_computer", lambda: gpu)
+    for press in (QtWidgets.QMessageBox.No, None):
+        _answer(monkeypatch, press, seen)
+        page.cancel.click()
+        assert gpu.cancelled == []
+    assert seen[0].defaultButton() is seen[0].button(QtWidgets.QMessageBox.No)  # Enter keeps the run
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    page.cancel.click()
+    assert gpu.cancelled == ["job-1"]
+
+
+def test_cancel_question_says_what_is_kept_and_what_is_not(win):
+    w, _ = win
+    page = _running(w)
+    w.on_status({"state": "running", "progress": {"generation": 5000, "total": 100000}})
+    text = page.cancel_text()
+    assert "5,000 of 100,000 steps" in text and "Nothing is deleted" in text and "no button to continue" in text
+    w.on_status({"state": "queued"})
+    assert "No trees have been saved yet" in page.cancel_text()
+
+
+def test_cancel_does_nothing_if_the_run_finished_while_asking(win, monkeypatch):
+    w, gpu = win
+    page = _running(w)
+
+    def exec_(box):
+        page.show_status({"state": "done"})
+        return QtWidgets.QMessageBox.Yes
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
+    page.cancel.click()
+    assert gpu.cancelled == []
+
+
 def test_stepping_stone_summary_has_no_early_stop(win):
     w, _ = win
     w.settings.stepping_stone = True

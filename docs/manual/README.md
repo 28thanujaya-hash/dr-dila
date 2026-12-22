@@ -323,8 +323,10 @@ You can close DILAS now. The run carries on, and the app picks it up again when 
 - **The progress bar**, **Step … of …** and **Estimated time left**.
 - **Agreement between runs**: the current average standard deviation of split frequencies, and
   the target. The run stops by itself when it goes below the target.
-- **Cancel**: stops the run for good, after asking you to confirm. A cancelled run can't be
-  continued. (Switching a computer off does not cancel a run; it continues later.)
+- **Cancel**: asks "Are you sure you want to stop this run?" and stops it only if you press
+  **Yes**. The trees saved so far are kept on the computer that ran it, but there is no final
+  tree, and DILAS has no button to continue a cancelled run. (Switching a computer off does not
+  cancel a run; it continues later.)
 - **Report…**: see [section 12](#12-sending-an-error-report).
 
 When the run finishes, the results are copied to your **DILAS results** folder and step 6 opens.
