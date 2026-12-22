@@ -24,8 +24,9 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          # The commit this build is made from, so the app can tell when a newer one is published.
-          python -c "open('drdila/_build.py', 'w').write('COMMIT = %r\n' % '${{ github.sha }}')"
+          # The commit and build number, so the app can tell when a newer build is published. The number
+          # goes up with every build, also while the version stays the same.
+          python -c "open('drdila/_build.py', 'w').write('COMMIT = %r\nBUILD = %d\n' % ('${{ github.sha }}', ${{ github.run_number }}))"
           pip install ".[app]" pyinstaller
       - name: Quick check that the app starts
         env:
@@ -98,7 +99,7 @@ jobs:
       - name: Version file for the app's Update check
         shell: pwsh
         run: |
-          python -c "import json, drdila; json.dump({'version': drdila.__version__, 'commit': '${{ github.sha }}'}, open('dist/latest.json', 'w'))"
+          python -c "import json, drdila; json.dump({'version': drdila.__version__, 'build': ${{ github.run_number }}, 'commit': '${{ github.sha }}'}, open('dist/latest.json', 'w'))"
       - name: Zip the GPU computer installer
         shell: pwsh
         run: Compress-Archive -Path installer/gpu-pc/* -DestinationPath dist/Dilas-GPU-Computer-Setup.zip -Force

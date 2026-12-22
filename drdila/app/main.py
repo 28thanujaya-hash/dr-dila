@@ -260,11 +260,17 @@ class MainWindow(QMainWindow):
     # ---- updates ----
     def check_updates(self, quiet: bool) -> None:
         """Look for a newer DILAS. quiet: the check at start, which says nothing unless there is one."""
-        gpu_on = self.use_gpu and self.reachable and hasattr(self.remote, "code_commit")
+        gpu_on = self.use_gpu and self.reachable and hasattr(self.remote, "needs_update")
 
         def work():
             latest = updates.fetch_latest()
-            return latest, (self.remote.code_commit() if gpu_on else "")
+            there = False
+            if gpu_on:
+                try:
+                    there = self.remote.needs_update(str(latest.get("commit", "")))
+                except (Unreachable, RuntimeError):
+                    pass  # the GPU computer went away: this computer can still update
+            return latest, there
 
         def done(res, err):
             if err or not res:
@@ -272,21 +278,37 @@ class MainWindow(QMainWindow):
                     QMessageBox.information(self, "Update", "DILAS couldn't check for updates. Check the internet "
                                                             "connection and try again.")
                 return
-            latest, gpu_commit = res
+            latest, there = res
             here = updates.newer(latest)
-            there = bool(gpu_on and latest.get("commit") and gpu_commit != latest["commit"])
             if not here and not there:
                 if not quiet:
                     mine = updates.current_commit()
                     QMessageBox.information(self, "Update", "DILAS is up to date." if mine else
                                             "This copy of DILAS runs from its source code, so it updates with git.")
                 return
-            what = " and ".join(w for w, n in (("this computer", here), ("the GPU computer", there)) if n)
-            if QMessageBox.question(self, "Update", f"A newer DILAS (version {latest.get('version', '')}) is ready for "
-                                    f"{what}. Update now?") != QMessageBox.Yes:
+            if quiet and updates.snoozed(latest, HOME / "updates.json"):
                 return
-            self.do_update(here, there)
+            what = " and ".join(w for w, n in (("this computer", here), ("the GPU computer", there)) if n)
+            answer = self.ask_update(f"A newer DILAS, version {updates.latest_text(latest)}, is ready for {what}. "
+                                     "Update now?")
+            if answer == "update":
+                self.do_update(here, there)
+            else:
+                updates.snooze(latest, HOME / "updates.json", skip=answer == "skip")
         self.bg(work, done)
+
+    def ask_update(self, text: str) -> str:
+        """Returns "update", "later" or "skip". Closing the window means later."""
+        box = QMessageBox(QMessageBox.Question, "Update", text, QMessageBox.NoButton, self)
+        box.setInformativeText(f"Later asks again in {updates.LATER_DAYS} days. Skip doesn't ask again for this "
+                               "version.")
+        yes = box.addButton("Update", QMessageBox.AcceptRole)
+        later = box.addButton("Later", QMessageBox.RejectRole)
+        skip = box.addButton("Skip", QMessageBox.DestructiveRole)
+        box.setDefaultButton(yes)
+        box.setEscapeButton(later)
+        box.exec_()
+        return {yes: "update", skip: "skip"}.get(box.clickedButton(), "later")
 
     def do_update(self, here: bool, there: bool) -> None:
         busy = self.job_status.get("state") in ("queued", "modelfinder", "running")
