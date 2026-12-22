@@ -241,7 +241,6 @@ def interrupted(tmp_path, name="job1", **settings) -> Path:
     ("missing_p", "missing"),
     ("few_samples", "enough samples"),
     ("wrong_samplefreq", "do not match the checkpoint"),
-    ("odd_generation", "not a step where a tree was saved"),
 ])
 def test_output_that_mrbayes_could_not_append_to_starts_again(tmp_path, broken, why):
     """Instead of MrBayes's "Error appending to previous run", DILAS starts the run again."""
@@ -252,10 +251,8 @@ def test_output_that_mrbayes_could_not_append_to_starts_again(tmp_path, broken, 
     elif broken == "few_samples":
         for n in (1, 2):
             (j / f"drdila.run{n}.p").write_text("[ID: 0]\nGen\tLnL\n0\t-5700.0\n")
-    elif broken == "wrong_samplefreq":  # the user changed "save a tree every" between attempts
+    else:  # the user changed "save a tree every" between attempts
         previous_samples(j, samplefreq=5000)
-    else:
-        (j / "drdila.ckp").write_text("#NEXUS\n[generation: 50500]\nbegin mrbayes;\nend;\n\n")
     assert why in resume_problem(j, AnalysisSettings(ngen=100000, samplefreq=1000))
     assert Job(j, MB, IQ).run(poll=0) == "done"
     nex = (j / "seen_job.nex").read_text()
@@ -353,3 +350,74 @@ def test_repair_leaves_a_sound_run_alone(tmp_path):
     assert repair_previous(j, AnalysisSettings(ngen=100000, samplefreq=1000)) == 50000
     assert (j / "drdila.run1.t").read_text() == before
     assert "[generation: 50000]" in (j / "drdila.ckp").read_text()
+
+
+# ---------- putting an earlier attempt back ----------
+
+def test_repair_winds_back_to_the_last_saved_tree(tmp_path):
+    """The real case: the checkpoint sits between two saved trees (checkfreq is not samplefreq)."""
+    from drdila.server.runner import repair_previous, resume_problem
+    j = interrupted(tmp_path, samplefreq=5000)
+    previous_samples(j, gen=50000, samplefreq=5000)
+    (j / "drdila.ckp").write_text("#NEXUS\n[generation: 54000]\nbegin mrbayes;\nend;\n\n")
+    s = AnalysisSettings(ngen=100000, samplefreq=5000)
+    assert resume_problem(j, s).startswith("the checkpoint is at step 54,000")
+    assert repair_previous(j, s) == 50000
+    assert "[generation: 50000]" in (j / "drdila.ckp").read_text()
+    assert resume_problem(j, s) is None
+
+
+def test_recover_puts_the_previous_attempt_back(tmp_path):
+    from drdila.server.recover import recover
+    j = interrupted(tmp_path)
+    (j / "drdila.run1.p").unlink()                     # cannot be continued: it starts again
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert (j / "previous-attempt-1").is_dir()
+    restarted = (j / "drdila.run1.t").read_text()
+
+    out = recover(j)
+    assert "previous-attempt-1 is back" in out and not (j / "previous-attempt-1").exists()
+    assert (j / "restarted-1" / "drdila.run1.t").read_text() == restarted  # kept, not deleted
+    assert (j / "drdila.ckp").read_text() == CKP and (j / "drdila.run2.p").exists()
+    st = read_status(j)
+    assert st["state"] == "running" and "error" not in st
+
+    # the service picks the job up again, with the earlier attempt in front of it
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+
+
+def test_recover_then_continue(tmp_path):
+    """Put back an attempt that can be continued, and the run goes on from its checkpoint."""
+    from drdila.server.recover import recover
+    j = interrupted(tmp_path)
+    kept = j / "previous-attempt-1"  # as a restart would have left it
+    kept.mkdir()
+    for f in sorted(j.iterdir()):
+        if f.is_file() and f.name.startswith("drdila."):
+            f.rename(kept / f.name)
+    recover(j)
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "append=yes" in (j / "seen_job.nex").read_text()
+    assert read_status(j)["resumed"] is True
+
+
+def test_recover_refuses_when_there_is_nothing_to_put_back(tmp_path):
+    from drdila.server.recover import recover
+    j = interrupted(tmp_path)
+    with pytest.raises(SystemExit):
+        recover(j)
+
+
+def test_recover_picks_the_attempt_that_got_furthest(tmp_path):
+    """Restarted twice: previous-attempt-2 may hold minutes, previous-attempt-1 days."""
+    from drdila.server.recover import best_attempt, recover
+    j = interrupted(tmp_path)
+    for n, gen in ((1, 1354000), (2, 12000)):
+        d = j / f"previous-attempt-{n}"
+        d.mkdir()
+        (d / "drdila.ckp").write_text(f"#NEXUS\n[generation: {gen}]\nbegin mrbayes;\nend;\n\n")
+        (d / "drdila.run1.p").write_text(f"[ID: 0]\nGen\tLnL\n{gen}\t-1.0\n")
+    assert best_attempt(j).name == "previous-attempt-1"
+    assert "step 1,354,000" in recover(j)
+    assert "[generation: 1354000]" in (j / "drdila.ckp").read_text()
+    assert (j / "previous-attempt-2").is_dir()  # the lesser one is left where it is
