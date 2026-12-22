@@ -22,12 +22,13 @@ from .. import citation, clockrate, credits, nexus, reports, updates
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from ..client.local import ACTIVE, LocalComputer
+from .display import TextSize, follow_display_scaling, resize_to_fit
 from .treeview import open_tree_file
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import ACCENT, STYLE, StepButton, Switch, ask_yes_no, label
+from .widgets import ACCENT, StepButton, Switch, ask_yes_no, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
@@ -83,7 +84,7 @@ class MainWindow(QMainWindow):
         self._loading = False
 
         self.setWindowTitle("DILAS")
-        self.resize(900, 820)
+        resize_to_fit(self, 900, 820)
         root = QWidget()
         self.setCentralWidget(root)
         v = QVBoxLayout(root)
@@ -155,7 +156,8 @@ class MainWindow(QMainWindow):
         nav.addStretch()
         nav.addWidget(self.next)
         v.addLayout(nav)
-        self.setStyleSheet(STYLE)
+        self.text_size = TextSize(HOME / "display.json")
+        self.text_size.attach(self)
 
         self.load_settings(self.settings)
         self.pages[0].set_presets(self.preset_names())
@@ -255,7 +257,7 @@ class MainWindow(QMainWindow):
         h.addStretch()
         h.addWidget(close)
         v.addLayout(h)
-        d.resize(680, 560)
+        resize_to_fit(d, 680, 560)
         d.exec_()
 
     # ---- background work ----
@@ -658,7 +660,7 @@ class MainWindow(QMainWindow):
     def show_citation(self) -> None:
         d = QDialog(self)
         d.setWindowTitle("Citation")
-        d.resize(680, 520)
+        resize_to_fit(d, 680, 520)
         v = QVBoxLayout(d)
         v.addWidget(label("For your paper: a methods paragraph and the references for this run. "
                           "Check it against your own analysis before you use it.", "help"))
@@ -695,7 +697,7 @@ class MainWindow(QMainWindow):
             if tre is None:
                 QMessageBox.information(self, "DILAS", "This run has no summary tree (model comparison runs don't make one).")
                 return
-            self.tree_window = open_tree_file(str(tre), self)  # DILAS's own viewer
+            self.tree_window = open_tree_file(str(tre), self, self.text_size)  # DILAS's own viewer
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
@@ -761,7 +763,7 @@ class MainWindow(QMainWindow):
         h.addStretch()
         h.addWidget(send)
         v.addLayout(h)
-        d.resize(640, 480)
+        resize_to_fit(d, 640, 480)
         d.exec_()
 
 
@@ -810,6 +812,7 @@ def brand(app: QApplication) -> None:
 
 
 def main() -> None:
+    follow_display_scaling()
     app = QApplication(sys.argv)
     brand(app)
     _log_errors()

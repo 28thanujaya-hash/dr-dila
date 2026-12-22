@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .. import tree as T
+from .display import TextSize, resize_to_fit
 from .widgets import STYLE
 
 ROW = 22  # pixels between tips
@@ -46,13 +47,16 @@ class _View(QGraphicsView):
 
 
 class TreeViewer(QMainWindow):
-    def __init__(self, root: T.Node, title: str = "Tree", parent=None):
+    def __init__(self, root: T.Node, title: str = "Tree", parent=None, text_size: TextSize | None = None):
         super().__init__(parent)
         self.root = root
         self.selected: T.Node | None = None
         self.setWindowTitle(f"DILAS tree viewer: {title}")
-        self.setStyleSheet(STYLE)
-        self.resize(980, 760)
+        if text_size:
+            text_size.attach(self)
+        else:
+            self.setStyleSheet(STYLE)
+        resize_to_fit(self, 980, 760)
 
         bar = QToolBar()
         bar.setMovable(False)
@@ -384,13 +388,13 @@ class TreeViewer(QMainWindow):
             Path(path).write_text(T.to_newick(self.root) + "\n")
 
 
-def open_tree_file(path: str, parent=None) -> TreeViewer | None:
+def open_tree_file(path: str, parent=None, text_size: TextSize | None = None) -> TreeViewer | None:
     try:
         root = T.read_nexus_tree(Path(path).read_text(errors="replace"))
     except (OSError, T.TreeError) as e:
         QMessageBox.warning(parent, "DILAS", f"The tree could not be opened: {e}")
         return None
-    w = TreeViewer(root, Path(path).name, parent)
+    w = TreeViewer(root, Path(path).name, parent, text_size)
     w.draw()
     w.show()
     return w
