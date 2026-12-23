@@ -47,7 +47,7 @@ CPU or a GPU; Connect GPU is only the choice of where to run.
 | `modelfinder.py` | Turns a ModelFinder result such as `GTR+F+I+G4` into MrBayes settings |
 | `mrbayes_block.py` | Writes the `begin mrbayes; ... end;` commands for a run |
 | `progress.py` | Reads MrBayes output for the Running screen |
-| `nexus.py` | Reads FASTA or NEXUS alignments and writes the NEXUS file MrBayes needs |
+| `nexus.py` | Reads FASTA, NEXUS or PHYLIP alignments and writes the NEXUS file MrBayes needs |
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `local.py` runs jobs on this computer; `pairing.py` finds the GPU computer for Connect GPU |
 | `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; reroot, collapse, colour, layouts, export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |

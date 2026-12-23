@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from .. import __version__
+from .. import __version__, nexus
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
 from .connection import RESULT_GLOBS, NotReady, new_job_id
@@ -99,11 +99,11 @@ class LocalComputer:
             raise NotReady("Fix the problems marked 'Must fix' on the Review step first.")
         if settings.start_tree == "user" and not start_tree:
             raise NotReady("A start tree was chosen but none was given.")
+        name, content = nexus.job_file(alignment)
         job_id = new_job_id()
         d = self._job(job_id)
         d.mkdir(parents=True)
-        ext = ".nex" if alignment.read_text(errors="ignore").lstrip().upper().startswith("#NEXUS") else ".fasta"
-        (d / f"alignment{ext}").write_bytes(alignment.read_bytes())
+        (d / name).write_bytes(content)
         (d / "settings.json").write_text(json.dumps(settings.to_dict(), indent=1))
         (d / "job.json").write_text(json.dumps({"name": alignment.name, "submitted": time.time(),
                                                 "app_version": __version__, "where": "this computer"}))

@@ -164,12 +164,14 @@ shrinking when the buttons would no longer fit.
 steps 2 and 3 for you. **None, use defaults** starts fresh. Saved settings never contain your
 sequences or results.
 
-**Sequence file (FASTA or NEXUS, already aligned)**
+**Sequence file (FASTA, NEXUS or PHYLIP, already aligned)**
 
-- **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`). DILAS does
+- **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`, `.phy`,
+  `.phylip`). PHYLIP files can be sequential or interleaved, with short or long names. DILAS does
   not align sequences; align them first (for example in MEGA, MAFFT or PhyloSuite).
 - After choosing, it shows for example **✓ 12 sequences · 898 sites · aligned**. If something is
-  wrong with the file, a red message says what (for example, sequences of different lengths).
+  wrong with the file, a red message says what. If a sequence has the wrong length, it names the sequence and
+  says how many sites it has too few or too many.
 - Sequence names with symbols MrBayes can't read are changed to safe names automatically.
   The list of original and changed names is saved with the results (`renamed_taxa.json`).
 
@@ -477,7 +479,7 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | Connect GPU stopped working after months without use | Tailscale signs computers out after a while (180 days by default). Open Tailscale on each computer and sign in again. |
 | The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
 | **Start** is greyed out | Read the message above it. If a run is going, wait until it finishes. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
-| The file check says the sequences are not aligned | All sequences must have the same length. Align them first, then choose the file again. |
+| The file check says the sequences are not aligned | All sequences must have the same length. The message names the ones that don't, and by how much. Align them first, then choose the file again. |
 | A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
 | The computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is on again (on this computer, when you open DILAS). |
