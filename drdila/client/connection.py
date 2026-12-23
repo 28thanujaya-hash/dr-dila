@@ -19,7 +19,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .. import __version__, nexus
+from .. import __version__, names, nexus
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
 
@@ -184,7 +184,7 @@ class GpuComputer:
         r = self._ssh(f"cat {shlex.quote(self._job(job_id))}/status.json", check_ok=False)
         if r.returncode != 0 or not r.stdout.strip():
             return {"state": "queued"}
-        return json.loads(r.stdout)
+        return names.shown(json.loads(r.stdout))
 
     def cancel(self, job_id: str) -> None:
         self._ssh(f"touch {shlex.quote(self._job(job_id))}/CANCEL")
@@ -193,10 +193,13 @@ class GpuComputer:
         dest.mkdir(parents=True, exist_ok=True)
         j = self._job(job_id)
         listing = self._ssh(f"cd {shlex.quote(j)} && ls -1 {' '.join(RESULT_GLOBS)} 2>/dev/null", check_ok=False)
-        names = [n for n in listing.stdout.split() if n]
-        for n in names:
-            self._scp(f"{self.cfg.target}:{j}/{n}", str(dest / n))
-        return [dest / n for n in names]
+        out = []
+        for n in listing.stdout.split():
+            f = names.result_path(dest, n)
+            self._scp(f"{self.cfg.target}:{j}/{n}", str(f))
+            names.relabel(f)
+            out.append(f)
+        return out
 
     def resummarise(self, job_id: str, s: AnalysisSettings) -> None:
         """Run sump and sumt again on finished results, for example with another burn-in."""

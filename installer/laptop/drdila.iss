@@ -14,6 +14,8 @@ AppPublisher=DILAS
 DefaultDirName={autopf}\Dilas
 DefaultGroupName=DILAS
 DisableProgramGroupPage=yes
+; An update of a copy first installed as "Dr. Dila" must not go back into that Start menu folder.
+UsePreviousGroup=no
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\..\dist
@@ -38,6 +40,17 @@ Name: "tailscale"; Description: "Open the Tailscale download page (only needed f
 Source: "..\..\dist\Dilas\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "..\..\CREDITS.md"; DestDir: "{app}"; DestName: "CREDITS.txt"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
+; The program was called Dr. Dila until 21 December 2026. Its old shortcuts and old .exe are not replaced by
+; the new ones, so without this they stay behind, and the old icon still opens the old program.
+[InstallDelete]
+Type: files; Name: "{userdesktop}\Dr. Dila.lnk"
+Type: files; Name: "{autoprograms}\Dr. Dila\Dr. Dila.lnk"
+Type: files; Name: "{autoprograms}\Dr. Dila\Dr. Dila credits and licences.lnk"
+Type: files; Name: "{autoprograms}\Dr. Dila\Dilas.lnk"
+Type: files; Name: "{autoprograms}\Dr. Dila\Dilas credits and licences.lnk"
+Type: dirifempty; Name: "{autoprograms}\Dr. Dila"
+Type: files; Name: "{app}\Dr Dila.exe"
 
 [Icons]
 Name: "{group}\Dilas"; Filename: "{app}\Dilas.exe"; IconFilename: "{app}\Dilas.exe"; AppUserModelID: "Dilas.App"

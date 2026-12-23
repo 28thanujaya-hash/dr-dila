@@ -51,7 +51,7 @@ CPU or a GPU; Connect GPU is only the choice of where to run.
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `local.py` runs jobs on this computer; `pairing.py` finds the GPU computer for Connect GPU |
 | `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; reroot, collapse, colour, layouts, export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
-| `app/` | The six-step desktop app (PyQt5). Screenshots in `docs/screenshots` |
+| `app/` | The six-step desktop app (PyQt5). Screenshots in `docs/manual/images` |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume. `courtesy.py` gives way to the PC's user |
 | `installer/` | The GPU computer installer (Windows + WSL) and the laptop installer (built by GitHub Actions) |
 
