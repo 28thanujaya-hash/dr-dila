@@ -108,8 +108,8 @@ The first time you turn it on, DILAS looks for the GPU computer in your Tailscal
 - If **Tailscale isn't signed in**, DILAS opens Tailscale's own sign-in page in your
   browser. Sign in with the same account as the GPU computer. DILAS connects by itself once
   you're signed in.
-- Otherwise it finds the GPU computer (its setup named it `gpu-pc`) and shows **● GPU computer
-  connected** in green. Error reports are set up at the same time.
+- Otherwise it finds the GPU computer (its setup named it `gpu-pc`) and shows **GPU
+  connected**, with a green knob in the switch. Error reports are set up at the same time.
 
 After the first time, nothing is asked again. Turning the switch on or off is all anyone does.
 A run that has already started stays where it is: if you turn the switch off during a GPU run,
@@ -123,7 +123,7 @@ that run carries on on the GPU computer and DILAS still shows its progress.
 
 - **Connect GPU**: one switch that shows its own state. Off, it reads **Connect GPU** and runs
   happen on this computer. Switched on, it reads **Connecting…** (amber), then **GPU connected**
-  (green) or **GPU offline** (red; a banner explains why, for example "The GPU computer can't be
+  (the round knob turns green) or **GPU offline** (red; a banner explains why, for example "The GPU computer can't be
   reached. Check that it is switched on, or turn off Connect GPU to run on this computer"). It
   checks every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
 - **About**: who made DILAS and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).

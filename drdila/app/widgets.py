@@ -298,16 +298,17 @@ class StepButton(QPushButton):
 
 class Switch(QCheckBox):
     """The Connect GPU control: a white button holding a sliding pill, which shows its own state
-    in its label and colour, like a VPN or Bluetooth toggle. States: off, connecting, connected, offline."""
+    in its label and colour, like a VPN or Bluetooth toggle. States: off, connecting, connected, offline.
+    Connected looks like off, except that the round knob is green."""
 
     PAD = 10
-    LOOK = {  # state: (label, button colour, text colour, pill colour, tooltip)
-        "off": ("Connect GPU", "white", ACCENT, "#b8c2c8",
+    LOOK = {  # state: (label, text colour, pill colour, knob colour, tooltip)
+        "off": ("Connect GPU", ACCENT, "#b8c2c8", "white",
                 "Runs happen on this computer. Switch on to send them to the GPU computer, through Tailscale."),
-        "connecting": ("Connecting…", "white", ACCENT, "#e0a100", "Looking for the GPU computer."),
-        "connected": ("GPU connected", "#1d7a3a", "white", "#4caf6e",
+        "connecting": ("Connecting…", ACCENT, "#e0a100", "white", "Looking for the GPU computer."),
+        "connected": ("GPU connected", ACCENT, "#b8c2c8", "#1d9a46",
                       "New runs go to the GPU computer. Switch off to run on this computer."),
-        "offline": ("GPU offline", "white", "#b3261e", "#d9534f",
+        "offline": ("GPU offline", "#b3261e", "#d9534f", "white",
                     "The GPU computer can't be reached. Check that it is switched on, or switch off to run on this computer."),
     }
 
@@ -336,11 +337,11 @@ class Switch(QCheckBox):
         return self.rect().contains(pos)
 
     def paintEvent(self, _e) -> None:
-        _, face, ink, pill, _ = self.LOOK[self.state]
+        _, ink, pill, knob, _ = self.LOOK[self.state]
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(face))
+        p.setBrush(QColor("white"))
         p.drawRoundedRect(QRectF(self.rect()), 6, 6)
         h = 20
         top = (self.height() - h) / 2
@@ -348,7 +349,7 @@ class Switch(QCheckBox):
         x = self.PAD
         p.setBrush(QColor(pill if on else "#b8c2c8"))
         p.drawRoundedRect(QRectF(x, top, 40, h), h / 2, h / 2)
-        p.setBrush(QColor("white"))
+        p.setBrush(QColor(knob if on else "white"))
         p.drawEllipse(QRectF(x + (22 if on else 2), top + 2, h - 4, h - 4))
         p.setPen(QColor(ink))
         f = self.font()

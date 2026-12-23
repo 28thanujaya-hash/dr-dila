@@ -484,6 +484,21 @@ def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
     assert w.job_computer() is gpu and w.gpu is local
 
 
+def test_only_the_knob_is_green_when_connected(qapp):
+    from drdila.app.widgets import Switch
+    b = Switch("Connect GPU")
+    b.resize(b.sizeHint())
+    y, knob_x = b.height() // 2, b.PAD + 30
+    off = b.grab().toImage()
+    b.setChecked(True)
+    b.set_state("connected")
+    on = b.grab().toImage()
+    knob = on.pixelColor(knob_x, y)
+    assert knob.green() > knob.red() + 50 and knob.green() > knob.blue() + 50
+    for x in (4, b.PAD + 8, b.width() - 4):  # the button and the pill stay as when off
+        assert on.pixelColor(x, y) == off.pixelColor(b.PAD + 30 if x == b.PAD + 8 else x, y)
+
+
 def test_connect_gpu_when_unreachable_shows_banner(here):
     w, gpu, _ = here
     gpu.up = False
