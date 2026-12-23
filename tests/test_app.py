@@ -536,6 +536,15 @@ def test_citation_matches_the_run(win, tmp_path, monkeypatch):
     assert "with the BEAGLE library (Ayres et al., 2012, 2019), using its GPU implementation, run via DILAS v" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
     cpu = citation.citation_text(s, "cpu")
     assert "using its CPU implementation, run via" in cpu and "GPU" not in cpu and "10.1093/sysbio/syz020" in cpu
+    # BEAGLE and its hardware come from the commands the run was given, not from the Connect GPU switch.
+    from drdila.mrbayes_block import build
+    (tmp_path / "job.nex").write_text("begin mrbayes;\n  set usebeagle=yes beagledevice=cpu;\nend;\n")
+    w.results_dir = str(tmp_path)
+    assert "using its CPU implementation" in w.run_citation()
+    s.use_gpu = True
+    assert citation.beagle_used(build(s)) == "gpu"
+    s.use_gpu = False
+    assert citation.beagle_used(build(s)) is None
     s.use_modelfinder = False
     assert "IQ-TREE" not in citation.citation_text(s, None)
     shown = {}

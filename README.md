@@ -5,8 +5,9 @@
 DILAS is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
 It's made for a researcher who doesn't want to use the command line. Runs happen on the
 computer DILAS is installed on. With the **Connect GPU** switch on, they go instead to a
-GPU computer (any PC with a recent NVIDIA graphics card) that runs MrBayes with
-the BEAGLE library, using its GPU (CUDA) implementation, so runs that take days on a laptop finish much faster.
+GPU computer (any PC with a recent NVIDIA graphics card), so runs that take days on a laptop
+finish much faster. **BEAGLE** is the library that calculates the likelihoods for MrBayes, on a
+CPU or a GPU; Connect GPU is only the choice of where to run.
 
 ## How it fits together
 

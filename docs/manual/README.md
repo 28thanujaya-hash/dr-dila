@@ -11,9 +11,9 @@ small blue text under each choice shows the exact command it sets.
 
 DILAS relies on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
 the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
-is the high-performance library that calculates the likelihoods, on a processor or a graphics
-card (DILAS uses it for runs with Connect GPU), and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,
-Robert Lanfear and colleagues) chooses the model. Please cite them; see
+is the high-performance library that calculates the likelihoods, on a processor (CPU) or a
+graphics card (GPU), and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert
+Lanfear and colleagues) chooses the model. Please cite them; see
 [About and citing](#13-about-and-citing).
 
 The pictures in this manual use MrBayes's own example file, `primates.nex` (12 primate
@@ -46,10 +46,13 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
   happens in the background on your computer's processor, at low priority, so you can keep
   working. You can close DILAS while it runs; it carries on.
 - **On a GPU computer (optional).** Turn on **Connect GPU** at the top right. Runs then go to
-  the GPU computer, where MrBayes runs with the BEAGLE library, using its GPU implementation. You can
-  start runs, watch them and get the results from anywhere (home, office, phone hotspot),
+  the GPU computer and use its graphics card. You can start runs, watch them and get the results from anywhere (home, office, phone hotspot),
   because the two computers are linked privately through **Tailscale**. You can switch your own
   computer off while a GPU run is going.
+- **BEAGLE, on either.** BEAGLE calculates the likelihoods for MrBayes, on a CPU or a GPU.
+  **Connect GPU** only chooses where a run happens. In version 0.1.0, runs on this computer
+  still use MrBayes's own calculations; BEAGLE on the CPU is planned for a later version. The
+  **Citation** button always says what a run really used.
 - **Sharing the GPU computer.** When nobody has touched its keyboard or mouse for 5 minutes,
   DILAS uses the graphics card fully. While someone is using it, DILAS uses about half, so
   the computer stays usable. The person at the computer always comes first.
@@ -357,8 +360,8 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
 - **Citation**: a methods paragraph and the reference list for this run, ready to paste into a
   paper, with a **Copy** button. It names MrBayes first and DILAS last, and only what the run
-  used: BEAGLE if the run used it (runs with Connect GPU do), and ModelFinder and IQ-TREE only
-  if they chose the model. Check it against your analysis before you use it.
+  used: BEAGLE if the run used it, on the CPU or the GPU, and ModelFinder and IQ-TREE
+  only if they chose the model. Check it against your analysis before you use it.
 
   ![Citation](images/citation.png)
 
@@ -451,12 +454,13 @@ new version is downloaded; nothing about your computer or your data is sent.
 
 - **DILAS and MrBayes 3.2**: always.
 - **ModelFinder and IQ-TREE 2**: when **Choose the best model for me** was used.
-- **BEAGLE**: whenever the run used it. Runs with Connect GPU do; runs on this computer use
-  MrBayes's own calculations, without BEAGLE. BEAGLE's authors ask for both of its papers.
+- **BEAGLE**: whenever the run used it, on a CPU or a GPU. BEAGLE's authors ask for both of its papers.
 
 In the methods section, name the engine first and DILAS last, for example: "Bayesian analyses
 were performed in MrBayes 3.2.10 with the BEAGLE library, using its GPU implementation, run via
-DILAS v0.1.0." PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite itself.
+DILAS v0.1.0." For a run on a processor, the hardware part is "using its CPU implementation".
+
+PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite itself.
 
 The easiest way is the **Citation** button on the Results screen: it gives the methods
 paragraph and reference list for that run, and **Copy** keeps the italics when pasted into Word.

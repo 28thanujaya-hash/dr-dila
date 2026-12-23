@@ -15,7 +15,7 @@ programs that did the analysis (below), not only DILAS.
 | Program | What it does in DILAS | Licence | Cite |
 | --- | --- | --- | --- |
 | **MrBayes 3.2.10** (Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team), included in `third_party/mrbayes`; the laptop installer includes MrBayes's own Windows build (`mb_3.2.10_win_x64.exe` from the MrBayes release) | All Bayesian analyses | GPL-3.0 | Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space. *Systematic Biology* 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029 |
-| **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | A high-performance library for phylogenetic likelihood calculation, on CPUs or GPUs. DILAS uses its GPU implementation, for runs with Connect GPU on | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 — and the original BEAGLE paper, which MrBayes and BEAGLE also ask you to cite: Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics. *Systematic Biology* 61(1): 170–173. https://doi.org/10.1093/sysbio/syr100 |
+| **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | A high-performance library for phylogenetic likelihood calculation, on CPUs or GPUs. Connect GPU chooses the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 — and the original BEAGLE paper, which MrBayes and BEAGLE also ask you to cite: Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics. *Systematic Biology* 61(1): 170–173. https://doi.org/10.1093/sysbio/syr100 |
 | **IQ-TREE 2 and ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues), included in the laptop installer (IQ-TREE 2.4.0 for Windows) and installed on the GPU computer | "Choose the best model for me" | GPL-2.0 | Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution* 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015 — and Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. ModelFinder: fast model selection for accurate phylogenetic estimates. *Nature Methods* 14(6): 587–589. https://doi.org/10.1038/nmeth.4285 |
 
 Cite DILAS itself as software (APA 7th edition): Dayananda, D. (2026). *DILAS: Divergence
@@ -23,12 +23,13 @@ Inference of Lineages And Species* (Version 0.1.0) [Computer software].
 https://github.com/28thanujaya-hash/dr-dila
 
 Cite IQ-TREE 2 and ModelFinder only if "Choose the best model for me" was used. Cite BEAGLE
-whenever the run used it, on a GPU or on a processor. Today that means runs with Connect GPU
-on: runs on this computer use MrBayes's own calculations, without BEAGLE.
+whenever the run used it, on a CPU or a GPU.
 
 In a methods section, name the engine first and DILAS last, for example: "Bayesian analyses
 were performed in MrBayes 3.2.10 with the BEAGLE library, using its GPU implementation, run via
-DILAS v0.1.0." The **Citation** button on the Results screen writes this for each run.
+DILAS v0.1.0." The hardware is the part that changes: "using its CPU implementation" for a run on a
+processor. The **Citation** button on the Results screen writes the sentence from what each run
+really used.
 
 ## The design
 

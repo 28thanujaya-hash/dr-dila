@@ -2,10 +2,12 @@
 
 Only what the run really used is cited: BEAGLE only if the run used it, and IQ-TREE/ModelFinder
 only if ModelFinder chose the model. `beagle` says where BEAGLE ran: "gpu", "cpu", or None for
-MrBayes's own calculations without BEAGLE (runs on this computer today).
+MrBayes's own calculations without BEAGLE. beagle_used() reads it from the run's own commands.
 """
 
 from __future__ import annotations
+
+import re
 
 from . import __version__
 from .credits import (BEAGLE3_REF, BEAGLE_REF, DILAS_REF, DOI, IQTREE_REF, MODELFINDER_REF, MRBAYES_REF,
@@ -39,6 +41,15 @@ def model_name(m: SiteModel, data_type: str) -> str:
 
 def _count(n: int) -> str:
     return NUMBERS.get(n, str(n))
+
+
+def beagle_used(job_nex: str) -> str | None:
+    """Where BEAGLE ran, from the commands the run was given (job.nex): "gpu", "cpu" or None."""
+    commands = job_nex[job_nex.rfind("begin mrbayes;"):]
+    line = re.search(r"^\s*set\b[^;]*\busebeagle=yes\b[^;]*;", commands, re.M)
+    if not line:
+        return None
+    return "gpu" if "beagledevice=gpu" in line.group() else "cpu"
 
 
 def engine_sentence(beagle: str | None) -> str:

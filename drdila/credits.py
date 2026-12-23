@@ -40,7 +40,7 @@ BEAGLE_REF = ("Ayres, D. L., Darling, A., Zwickl, D. J., Beerli, P., Holder, M. 
 CITATIONS = [
     ("For every analysis", [DILAS_REF, MRBAYES_REF]),
     ("Also, when ModelFinder chose the model", [MODELFINDER_REF, IQTREE_REF]),
-    ("Also, when the run used BEAGLE, as Connect GPU runs do (BEAGLE asks for both papers)", [BEAGLE3_REF, BEAGLE_REF]),
+    ("Also, when the run used BEAGLE, on a CPU or a GPU (BEAGLE asks for both papers)", [BEAGLE3_REF, BEAGLE_REF]),
 ]
 
 
