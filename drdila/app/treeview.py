@@ -1,4 +1,4 @@
-"""DILAS's own tree viewer, so no other program (FigTree) is needed.
+"""DILAS's own tree viewer.
 
 Shows MrBayes's summary tree with posterior probabilities, and lets the user
 reroot, collapse and colour clades, switch layouts, and export PNG, SVG or PDF.
@@ -22,6 +22,8 @@ from .widgets import STYLE, FlowLayout
 
 ROW = 22  # pixels between tips
 WIDTH = 640  # pixels for the deepest tip
+PNG_MAX = 32000  # Qt draws nothing beyond pixel 32,767, so a long tree is exported a little smaller
+PDF_MAX = 14400  # points; the largest page the PDF format allows
 SELECT = QColor("#1f6a8a")
 
 
@@ -53,9 +55,12 @@ class _View(QGraphicsView):
 
 
 class TreeViewer(QMainWindow):
-    def __init__(self, root: T.Node, title: str = "Tree", parent=None, text_size: TextSize | None = None):
+    def __init__(self, root: T.Node, title: str = "Tree", parent=None, text_size: TextSize | None = None,
+                 dated: bool = False):
+        """dated: the branch lengths are time, in the units of the calibrations."""
         super().__init__(parent)
         self.root = root
+        self.dated = dated
         self.fitted = True  # the view shows the whole tree; zooming turns this off
         self.selected: T.Node | None = None
         self.setWindowTitle(f"DILAS tree viewer: {title}")
@@ -347,7 +352,7 @@ class TreeViewer(QMainWindow):
         self.scene.addLine(0, ypos, w, ypos, pen)
         self.scene.addLine(0, ypos - 4, 0, ypos + 4, pen)
         self.scene.addLine(w, ypos - 4, w, ypos + 4, pen)
-        t = self.scene.addText(f"{val:g} expected changes per site", font)
+        t = self.scene.addText(f"{val:g} time units" if self.dated else f"{val:g} expected changes per site", font)
         t.setPos(0, ypos + 4)
 
     # ---------------------------------------------------------------- export
@@ -369,14 +374,16 @@ class TreeViewer(QMainWindow):
                 p.end()
             elif ext == ".pdf":
                 pdf = QPdfWriter(path)
-                pdf.setPageSize(QPageSize(QSizeF(rect.width() * 0.75, rect.height() * 0.75), QPageSize.Point))
+                f = min(0.75, PDF_MAX / max(rect.width(), rect.height()))
+                pdf.setPageSize(QPageSize(QSizeF(rect.width() * f, rect.height() * f), QPageSize.Point))
                 pdf.setPageMargins(QMarginsF(0, 0, 0, 0))
                 pdf.setResolution(96)
                 p = QPainter(pdf)
                 self.scene.render(p, QRectF(0, 0, pdf.width(), pdf.height()), rect)
                 p.end()
             else:
-                img = QImage((rect.size() * 3).toSize(), QImage.Format_ARGB32)  # 3x for print quality
+                f = min(3.0, PNG_MAX / max(rect.width(), rect.height()))  # 3x for print quality
+                img = QImage((rect.size() * f).toSize(), QImage.Format_ARGB32)
                 img.fill(Qt.white)
                 p = QPainter(img)
                 p.setRenderHint(QPainter.Antialiasing)
@@ -401,11 +408,12 @@ class TreeViewer(QMainWindow):
 
 def open_tree_file(path: str, parent=None, text_size: TextSize | None = None) -> TreeViewer | None:
     try:
-        root = T.read_nexus_tree(Path(path).read_text(errors="replace"))
+        text = Path(path).read_text(errors="replace")
+        root = T.read_nexus_tree(text)
     except (OSError, T.TreeError) as e:
         QMessageBox.warning(parent, "DILAS", f"The tree could not be opened: {e}")
         return None
-    w = TreeViewer(root, Path(path).name, parent, text_size)
+    w = TreeViewer(root, Path(path).name, parent, text_size, dated="age_mean=" in text)  # MrBayes gives ages only with calibrations
     w.draw()
     w.show()
     return w

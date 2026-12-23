@@ -2,12 +2,24 @@
 
 *Divergence Inference of Lineages And Species*
 
-DILAS is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
+DILAS is a simple desktop app for building Bayesian phylogenetic trees with MrBayes, and for
+drawing them.
 It's made for a researcher who doesn't want to use the command line. Runs happen on the
 computer DILAS is installed on. With the **Connect GPU** switch on, they go instead to a
 GPU computer (any PC with a recent NVIDIA graphics card), so runs that take days on a laptop
 finish much faster. **BEAGLE** is the library that calculates the likelihoods for MrBayes, on a
 CPU or a GPU; Connect GPU is only the choice of where to run.
+
+## Drawing the tree
+
+When a run finishes, press **Tree** to open its summary tree in DILAS's own tree viewer. There you can:
+
+- draw it with branch lengths, with the tips aligned, or as a circle;
+- show the support values (posterior probabilities), all of them or only those above a limit you set;
+- re-root the tree on any branch, order its groups by size, and collapse or colour any group;
+- export the picture as PDF, SVG or PNG, and save the tree as a Newick file.
+
+![A tree of twelve primates in the DILAS tree viewer](docs/manual/images/tree-viewer.png)
 
 ## How it fits together
 
@@ -49,7 +61,7 @@ CPU or a GPU; Connect GPU is only the choice of where to run.
 | `progress.py` | Reads MrBayes output for the Running screen |
 | `nexus.py` | Reads FASTA, NEXUS or PHYLIP alignments and writes the NEXUS file MrBayes needs |
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `local.py` runs jobs on this computer; `pairing.py` finds the GPU computer for Connect GPU |
-| `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; reroot, collapse, colour, layouts, export |
+| `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; support values, reroot, ladderize, collapse, colour, three layouts, PDF/SVG/PNG and Newick export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
 | `app/` | The six-step desktop app (PyQt5). Screenshots in `docs/manual/images` |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume. `courtesy.py` gives way to the PC's user |

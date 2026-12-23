@@ -3,7 +3,8 @@
 *Divergence Inference of Lineages And Species*
 
 DILAS runs Bayesian phylogenetic analyses with MrBayes. You choose your file and settings,
-and DILAS runs MrBayes and shows the results. By default the run happens on the computer
+and DILAS runs MrBayes, shows the results and [draws the tree](#11-the-tree-viewer), ready to export as a
+picture. By default the run happens on the computer
 DILAS is installed on. If you also have a computer with an NVIDIA graphics card (a **GPU
 computer**), the **Connect GPU** switch sends runs there instead, which is much faster.
 You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
@@ -150,7 +151,7 @@ already visited are light blue.
   **Reset** button that puts back the default.
 - Red messages under a setting mean it must be fixed before the run can start.
 
-**Text size.** DILAS follows the display scaling set in Windows, like other programs. To make the text
+**Text size.** DILAS follows the display scaling set in Windows. To make the text
 larger or smaller, hold **Ctrl** and press **+** or **-**. **Ctrl** and **0** puts back the normal size.
 DILAS remembers your choice.
 
@@ -168,7 +169,7 @@ sequences or results.
 
 - **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`, `.phy`,
   `.phylip`). PHYLIP files can be sequential or interleaved, with short or long names. DILAS does
-  not align sequences; align them first (for example in MEGA, MAFFT or PhyloSuite).
+  not align sequences; align them first.
 - After choosing, it shows for example **✓ 12 sequences · 898 sites · aligned**. If something is
   wrong with the file, a red message says what. If a sequence has the wrong length, it names the sequence and
   says how many sites it has too few or too many.
@@ -372,8 +373,8 @@ When the run finishes, the results are copied to your **DILAS results** folder a
 
 - **Burn-in**: the share of early samples to throw away, taken before the runs settled. Default
   25%. Move the slider, then press **Re-summarise**.
-- **Tree file format**: **With support values (FigTree format)** (default; opens in FigTree and
-  most tree programs) or **Simple Newick**.
+- **Tree file format**: **With support values** (default; a NEXUS tree file with the posterior
+  probabilities and their ranges) or **Simple Newick**.
 - **Advanced: consensus**
   - **Consensus type**: **Majority rule (50%)** (default) shows groups found in more than half
     of the trees. **All compatible groups** also adds smaller groups that fit.
@@ -388,10 +389,16 @@ above 200. If not, run longer.
 
 ## 11. The tree viewer
 
+DILAS draws the summary tree itself. Press **Tree** on the Results screen to open it.
+
 ![The tree viewer](images/tree-viewer.png)
 
-*This picture shows a quick example tree made from `primates.nex` only to show the viewer. It
-is not a MrBayes result, so it has no support values.*
+A short MrBayes run on the example file `primates.nex`, rooted on *Lemur catta*, with two groups
+coloured. The numbers are posterior probabilities.
+
+The same tree as a circle:
+
+![The circular layout](images/tree-viewer-circular.png)
 
 **Toolbar**
 
@@ -401,8 +408,10 @@ is not a MrBayes result, so it has no support values.*
 - **… % and above**: only show support values at or above this, for example 95.
 - **Text**: the size of names and numbers.
 - **Export…**: save the picture as **PDF**, **SVG** (for editing in Inkscape or Illustrator) or
-  **PNG**.
-- **Newick…**: save the tree as it is now (re-rooted, for example) as a Newick file.
+  **PNG**. The whole tree is exported, not only the part on the screen. PDF and SVG stay sharp at
+  any size, so they suit large trees best.
+- **Newick…**: save the tree as it is now (re-rooted, for example) as a Newick file, with
+  its branch lengths and support values. Colours and collapsed groups are not kept in it.
 
 **Choosing a group (clade).** Click a branch point (grey dot) or a name. The hint at the bottom
 says what you chose. Then:
@@ -412,6 +421,11 @@ says what you chose. Then:
 - **Colour…**: colours the group's branches and names.
 - **Clear**: removes all colours.
 - **Ladderize**: tidies the tree so larger groups are on one side. Works without choosing.
+
+**Scale bar.** The bar under **Rectangular, branch lengths** shows expected changes per site. For a dated tree with calibrations it shows time, in the units of your calibrations.
+
+**Keep your drawing.** Colours, collapsed groups and a new root last until you close the viewer.
+Export the picture before you close it.
 
 **Zoom.** Hold **Ctrl** and turn the mouse wheel. Use the scroll bars or the wheel to move.
 

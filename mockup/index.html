@@ -142,13 +142,13 @@ MrBayes 3.2.10 · BEAGLE 4.0.1 · CUDA</pre></div><button class="pri" id="repS">
 <div class="row"><div class="box">Consensus tree with posterior support on each branch (drawn here: root, collapse, recolour)</div><div class="n">MrBayes: <code>sumt</code></div></div>
 <div class="row"><label class="lab" for="bi">Burn-in: discard the first <b id="biv">25</b>% of samples</label><input type="range" id="bi" min="5" max="50" step="5" value="25" data-k><div class="help">Early samples, taken before the runs settled, are discarded.</div><div class="n" id="bin"></div></div>
 <div class="row"><span class="lab">Run check</span><div class="box ok">✓ PSRF ≈ 1.00 · ESS above 200 for all parameters</div><div class="n">MrBayes: <code>sump</code></div></div>
-<div class="row"><label class="lab" for="cf">Tree file format</label><select id="cf" data-k><option value="figtree">FigTree (with support values)</option><option value="simple">Simple Newick</option></select><div class="n" id="cfn"></div></div>
+<div class="row"><label class="lab" for="cf">Tree file format</label><select id="cf" data-k><option value="figtree">With support values</option><option value="simple">Simple Newick</option></select><div class="n" id="cfn"></div></div>
 <details data-g="Results"><summary>Advanced: consensus <span class="cnt hide"></span></summary>
 <div class="row"><label class="lab" for="ct">Consensus type</label><select id="ct" data-k data-def="halfcompat"><option value="halfcompat">Majority rule (50%)</option><option value="allcompat">All compatible groups</option></select><div class="n">MrBayes: <code>sumt contype</code></div></div>
 <div class="row"><label class="ck"><input type="checkbox" id="ctp" data-k data-def="false"> List the most probable trees (credible set)</label><div class="n">MrBayes: <code>sumt calctreeprobs=yes</code></div></div>
 </details>
 <div class="msg inf">Saved with these results: the settings, the exact MrBayes commands and the random seeds, so the run can be repeated.</div>
-<div class="nav"><button>Export tree (PNG · PDF · Newick)</button><button>Methods paragraph</button><button>Open in FigTree</button></div></section>
+<div class="nav"><button>Export tree (PNG · PDF · Newick)</button><button>Methods paragraph</button><button>Tree viewer</button></div></section>
 <p class="ft">Sample file, taxa and numbers are for illustration only.</p>
 </main><script>{
 const $=i=>document.getElementById(i),S=[...document.querySelectorAll('section')],ol=$('steps'),seen=new Set([0]);let cur=0,off=false;

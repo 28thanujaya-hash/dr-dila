@@ -4,7 +4,7 @@ message: >-
   MrBayes always, BEAGLE if the run used it (GPU or CPU), and IQ-TREE/ModelFinder
   if they chose the model. See CREDITS.md.
 title: "DILAS"
-abstract: "Divergence Inference of Lineages And Species. A simple desktop app for Bayesian phylogenetics with MrBayes."
+abstract: "Divergence Inference of Lineages And Species. A simple desktop app for Bayesian phylogenetics with MrBayes, with a built-in tree viewer for drawing and exporting the trees."
 type: software
 license: GPL-3.0-or-later
 authors:
