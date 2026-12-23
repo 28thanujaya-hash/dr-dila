@@ -9,10 +9,11 @@ computer**), the **Connect GPU** switch sends runs there instead, which is much 
 You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
 small blue text under each choice shows the exact command it sets.
 
-DILAS is built on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
+DILAS relies on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
 the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
-runs it on a graphics card, and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,
-Robert Lanfear and colleagues) chooses the model. Please cite them; see
+is the high-performance library that calculates the likelihoods, on a processor (CPU) or a
+graphics card (GPU), and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert
+Lanfear and colleagues) chooses the model. Please cite them; see
 [About and citing](#13-about-and-citing).
 
 The pictures in this manual use MrBayes's own example file, `primates.nex` (12 primate
@@ -45,10 +46,13 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
   happens in the background on your computer's processor, at low priority, so you can keep
   working. You can close DILAS while it runs; it carries on.
 - **On a GPU computer (optional).** Turn on **Connect GPU** at the top right. Runs then go to
-  the GPU computer, where MrBayes uses the graphics card through the BEAGLE library. You can
-  start runs, watch them and get the results from anywhere (home, office, phone hotspot),
+  the GPU computer and use its graphics card. You can start runs, watch them and get the results from anywhere (home, office, phone hotspot),
   because the two computers are linked privately through **Tailscale**. You can switch your own
   computer off while a GPU run is going.
+- **BEAGLE, on either.** BEAGLE calculates the likelihoods for MrBayes, on a CPU or a GPU.
+  **Connect GPU** only chooses where a run happens. In version 0.1.0, runs on this computer
+  still use MrBayes's own calculations; BEAGLE on the CPU is planned for a later version. The
+  **Citation** button always says what a run really used.
 - **Sharing the GPU computer.** When nobody has touched its keyboard or mouse for 5 minutes,
   DILAS uses the graphics card fully. While someone is using it, DILAS uses about half, so
   the computer stays usable. The person at the computer always comes first.
@@ -104,8 +108,8 @@ The first time you turn it on, DILAS looks for the GPU computer in your Tailscal
 - If **Tailscale isn't signed in**, DILAS opens Tailscale's own sign-in page in your
   browser. Sign in with the same account as the GPU computer. DILAS connects by itself once
   you're signed in.
-- Otherwise it finds the GPU computer (its setup named it `gpu-pc`) and shows **● GPU computer
-  connected** in green. Error reports are set up at the same time.
+- Otherwise it finds the GPU computer (its setup named it `gpu-pc`) and shows **GPU
+  connected**, with a green knob in the switch. Error reports are set up at the same time.
 
 After the first time, nothing is asked again. Turning the switch on or off is all anyone does.
 A run that has already started stays where it is: if you turn the switch off during a GPU run,
@@ -118,10 +122,13 @@ that run carries on on the GPU computer and DILAS still shows its progress.
 **Along the top**
 
 - **Connect GPU**: one switch that shows its own state. Off, it reads **Connect GPU** and runs
-  happen on this computer. Switched on, it reads **Connecting…** (amber), then **GPU connected**
-  (green) or **GPU offline** (red; a banner explains why, for example "The GPU computer can't be
+  happen on this computer. Switched on, it reads **Connecting…** (amber knob), then **GPU connected**
+  (green knob) or **GPU offline** (red knob; a banner explains why, for example "The GPU computer can't be
   reached. Check that it is switched on, or turn off Connect GPU to run on this computer"). It
   checks every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
+
+  ![Connect GPU: off, connecting, connected and offline](images/connect-gpu-states.png)
+
 - **About**: who made DILAS and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).
 
 **The six step buttons** (1 Data, 2 Model, 3 Settings, 4 Review, 5 Running, 6 Results): click
@@ -157,12 +164,14 @@ shrinking when the buttons would no longer fit.
 steps 2 and 3 for you. **None, use defaults** starts fresh. Saved settings never contain your
 sequences or results.
 
-**Sequence file (FASTA or NEXUS, already aligned)**
+**Sequence file (FASTA, NEXUS or PHYLIP, already aligned)**
 
-- **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`). DILAS does
+- **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`, `.phy`,
+  `.phylip`). PHYLIP files can be sequential or interleaved, with short or long names. DILAS does
   not align sequences; align them first (for example in MEGA, MAFFT or PhyloSuite).
 - After choosing, it shows for example **✓ 12 sequences · 898 sites · aligned**. If something is
-  wrong with the file, a red message says what (for example, sequences of different lengths).
+  wrong with the file, a red message says what. If a sequence has the wrong length, it names the sequence and
+  says how many sites it has too few or too many.
 - Sequence names with symbols MrBayes can't read are changed to safe names automatically.
   The list of original and changed names is saved with the results (`renamed_taxa.json`).
 
@@ -355,9 +364,9 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
   commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
 - **Citation**: a methods paragraph and the reference list for this run, ready to paste into a
-  paper, with a **Copy** button. It names only what the run used: BEAGLE only if the run used
-  Connect GPU, and ModelFinder and IQ-TREE only if they chose the model. Check it against
-  your analysis before you use it.
+  paper, with a **Copy** button. It names MrBayes first and DILAS last, and only what the run
+  used: BEAGLE if the run used it, on the CPU or the GPU, and ModelFinder and IQ-TREE
+  only if they chose the model. Check it against your analysis before you use it.
 
   ![Citation](images/citation.png)
 
@@ -450,7 +459,13 @@ new version is downloaded; nothing about your computer or your data is sent.
 
 - **DILAS and MrBayes 3.2**: always.
 - **ModelFinder and IQ-TREE 2**: when **Choose the best model for me** was used.
-- **BEAGLE**: when the run used Connect GPU. BEAGLE's authors ask for both of its papers.
+- **BEAGLE**: whenever the run used it, on a CPU or a GPU. BEAGLE's authors ask for both of its papers.
+
+In the methods section, name the engine first and DILAS last, for example: "Bayesian analyses
+were performed in MrBayes 3.2.10 with the BEAGLE library, using its GPU implementation, run via
+DILAS v0.1.0." For a run on a processor, the hardware part is "using its CPU implementation".
+
+PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite itself.
 
 The easiest way is the **Citation** button on the Results screen: it gives the methods
 paragraph and reference list for that run, and **Copy** keeps the italics when pasted into Word.
@@ -464,7 +479,7 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | Connect GPU stopped working after months without use | Tailscale signs computers out after a while (180 days by default). Open Tailscale on each computer and sign in again. |
 | The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
 | **Start** is greyed out | Read the message above it. If a run is going, wait until it finishes. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
-| The file check says the sequences are not aligned | All sequences must have the same length. Align them first, then choose the file again. |
+| The file check says the sequences are not aligned | All sequences must have the same length. The message names the ones that don't, and by how much. Align them first, then choose the file again. |
 | A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
 | The computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is on again (on this computer, when you open DILAS). |

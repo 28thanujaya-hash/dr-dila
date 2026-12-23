@@ -8,7 +8,7 @@ authors = [{name = "Dilakshini Dayananda"}]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
-app = ["PyQt5>=5.15"]
+app = ["PyQt5>=5.15,!=5.15.12"]  # 5.15.12 crashes when the app starts (seen on Linux)
 
 [project.scripts]
 drdila-server = "drdila.server.__main__:main"

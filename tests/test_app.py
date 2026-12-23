@@ -484,6 +484,24 @@ def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
     assert w.job_computer() is gpu and w.gpu is local
 
 
+def test_only_the_knob_changes_colour(qapp):
+    from PyQt5.QtGui import QColor
+    from drdila.app.widgets import ACCENT, Switch
+    b = Switch("Connect GPU")
+    b.resize(b.sizeHint())
+    y = b.height() // 2
+    for state in Switch.LOOK:
+        b.setChecked(state != "off")
+        b.set_state(state)
+        im = b.grab().toImage()
+        knob_x, pill_x = (b.PAD + 10, b.PAD + 30) if state == "off" else (b.PAD + 30, b.PAD + 10)
+        assert im.pixelColor(knob_x, y) == QColor(Switch.LOOK[state][1]), state
+        assert im.pixelColor(pill_x, y) == QColor(Switch.PILL), state
+        assert im.pixelColor(4, y) == im.pixelColor(b.width() - 4, y) == QColor("white"), state
+        label = {im.pixelColor(x, yy).name() for x in range(b.PAD + 50, b.width()) for yy in range(b.height())}
+        assert QColor(ACCENT).name() in label, state
+
+
 def test_connect_gpu_when_unreachable_shows_banner(here):
     w, gpu, _ = here
     gpu.up = False
@@ -520,21 +538,33 @@ def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
 
 
 def test_citation_matches_the_run(win, tmp_path, monkeypatch):
-    """The Citation button: BEAGLE only for GPU runs, ModelFinder only when it chose the model."""
+    """The Citation button: the engine first, BEAGLE only when the run used it, ModelFinder only when it chose the model."""
     from drdila import citation
     w, _ = win
     s = w.settings
     s.use_modelfinder, s.stoprule, s.stopval, s.ngen = True, True, 0.01, 1_000_000
     s.model.dna_model, s.model.rates = "HKY", "invgamma"
-    local = citation.citation_text(s, False, 400_000, 0.0081)
+    local = citation.citation_text(s, None, 400_000, 0.0081)
     assert "HKY+I+G" in local and "ModelFinder" in local and "Kalyaanamoorthy" in local
-    assert "BEAGLE" not in local, local
+    assert "BEAGLE" not in local and "GPU" not in local, local
+    assert "performed in MrBayes 3.2.10 (Ronquist et al., 2012), run via DILAS v" in local
     assert "stopped when the average standard deviation of split frequencies fell below 0.01 (final value 0.0081)" in local
     assert "400,000 generations" in local and "Two independent runs of 4 chains" in local
-    gpu = citation.citation_text(s, True)
-    assert "BEAGLE library (Ayres et al., 2012, 2019)" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    gpu = citation.citation_text(s, "gpu")
+    assert "with the BEAGLE library (Ayres et al., 2012, 2019), using its GPU implementation, run via DILAS v" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    cpu = citation.citation_text(s, "cpu")
+    assert "using its CPU implementation, run via" in cpu and "GPU" not in cpu and "10.1093/sysbio/syz020" in cpu
+    # BEAGLE and its hardware come from the commands the run was given, not from the Connect GPU switch.
+    from drdila.mrbayes_block import build
+    (tmp_path / "job.nex").write_text("begin mrbayes;\n  set usebeagle=yes beagledevice=cpu;\nend;\n")
+    w.results_dir = str(tmp_path)
+    assert "using its CPU implementation" in w.run_citation()
+    s.use_gpu = True
+    assert citation.beagle_used(build(s)) == "gpu"
+    s.use_gpu = False
+    assert citation.beagle_used(build(s)) is None
     s.use_modelfinder = False
-    assert "IQ-TREE" not in citation.citation_text(s, False)
+    assert "IQ-TREE" not in citation.citation_text(s, None)
     shown = {}
     monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("t", d.windowTitle()))
     w.pages[5].show_results(str(tmp_path))

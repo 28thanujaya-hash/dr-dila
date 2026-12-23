@@ -666,7 +666,12 @@ class MainWindow(QMainWindow):
             s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype  # as summarised on this screen
         p = (self.job_status or {}).get("progress") or {}
         make = citation.citation_html if as_html else citation.citation_text
-        return make(s, self.job_on_gpu, p.get("generation") or None, p.get("asdsf"))
+        nex = Path(self.results_dir or "") / "job.nex"
+        if self.results_dir and nex.exists():
+            beagle = citation.beagle_used(nex.read_text(errors="replace"))
+        else:
+            beagle = "gpu" if self.job_on_gpu else None
+        return make(s, beagle, p.get("generation") or None, p.get("asdsf"))
 
     def show_citation(self) -> None:
         d = QDialog(self)

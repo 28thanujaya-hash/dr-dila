@@ -19,7 +19,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .. import __version__
+from .. import __version__, nexus
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
 
@@ -163,11 +163,11 @@ class GpuComputer:
         if settings.start_tree == "user" and not start_tree:
             raise NotReady("A start tree was chosen but none was given.")
         job_id = new_job_id()
-        ext = ".nex" if alignment.read_text(errors="ignore").lstrip().upper().startswith("#NEXUS") else ".fasta"
+        name, content = nexus.job_file(alignment)
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp) / f"{job_id}.partial"
             d.mkdir()
-            (d / f"alignment{ext}").write_bytes(alignment.read_bytes())
+            (d / name).write_bytes(content)
             (d / "settings.json").write_text(json.dumps(settings.to_dict(), indent=1))
             (d / "job.json").write_text(json.dumps({"name": alignment.name, "submitted": time.time(),
                                                     "app_version": __version__}))

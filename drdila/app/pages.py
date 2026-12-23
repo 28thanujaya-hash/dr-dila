@@ -196,7 +196,7 @@ class DataPage(Page):
         h.addWidget(self.path)
         h.addWidget(b)
         self.info = message("note")
-        box = self.row("Sequence file (FASTA or NEXUS, already aligned)", pick, field="alignment")
+        box = self.row("Sequence file (FASTA, NEXUS or PHYLIP, already aligned)", pick, field="alignment")
         box.layout().insertWidget(2, self.info)
         self.dtype = combo([("DNA", "dna"), ("Protein (amino acids)", "protein"), ("Morphology", "standard")])
         self.row("Data type", self.dtype, help="Detected from the file. Change it only if detection is wrong.",
@@ -224,7 +224,7 @@ class DataPage(Page):
         self.finish()
 
     def choose(self) -> None:
-        f, _ = QFileDialog.getOpenFileName(self, "Choose aligned sequences", "", "Alignments (*.fasta *.fas *.fa *.nex *.nexus);;All files (*)")
+        f, _ = QFileDialog.getOpenFileName(self, "Choose aligned sequences", "", "Alignments (*.fasta *.fas *.fa *.nex *.nexus *.phy *.phylip);;All files (*)")
         if f:
             self.app.set_alignment(f)
 
