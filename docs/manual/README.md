@@ -122,10 +122,13 @@ that run carries on on the GPU computer and DILAS still shows its progress.
 **Along the top**
 
 - **Connect GPU**: one switch that shows its own state. Off, it reads **Connect GPU** and runs
-  happen on this computer. Switched on, it reads **Connecting…** (amber), then **GPU connected**
-  (the round knob turns green) or **GPU offline** (red; a banner explains why, for example "The GPU computer can't be
+  happen on this computer. Switched on, it reads **Connecting…** (amber knob), then **GPU connected**
+  (green knob) or **GPU offline** (red knob; a banner explains why, for example "The GPU computer can't be
   reached. Check that it is switched on, or turn off Connect GPU to run on this computer"). It
   checks every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
+
+  ![Connect GPU: off, connecting, connected and offline](images/connect-gpu-states.png)
+
 - **About**: who made DILAS and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).
 
 **The six step buttons** (1 Data, 2 Model, 3 Settings, 4 Review, 5 Running, 6 Results): click

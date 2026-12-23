@@ -141,6 +141,23 @@ def main() -> None:
     print("saved connect-gpu.png")
     w.gpu_switch.setChecked(False)
 
+    # The switch in each of its four states, on the header's blue.
+    from PyQt5.QtWidgets import QVBoxLayout, QWidget
+    from drdila.app.widgets import ACCENT, Switch
+    box = QWidget()
+    box.setStyleSheet(f"background: {ACCENT};")
+    col = QVBoxLayout(box)
+    for state in Switch.LOOK:
+        b = Switch("")
+        b.setChecked(state != "off")
+        b.set_state(state)
+        col.addWidget(b)
+    box.show()
+    QApplication.processEvents()
+    box.grab().save(str(OUT / "connect-gpu-states.png"))
+    print("saved connect-gpu-states.png")
+    box.close()
+
     # About and error report: open, grab, close.
     def grab_dialog(open_fn, name, width, height):
         def later():

@@ -484,19 +484,22 @@ def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
     assert w.job_computer() is gpu and w.gpu is local
 
 
-def test_only_the_knob_is_green_when_connected(qapp):
-    from drdila.app.widgets import Switch
+def test_only_the_knob_changes_colour(qapp):
+    from PyQt5.QtGui import QColor
+    from drdila.app.widgets import ACCENT, Switch
     b = Switch("Connect GPU")
     b.resize(b.sizeHint())
-    y, knob_x = b.height() // 2, b.PAD + 30
-    off = b.grab().toImage()
-    b.setChecked(True)
-    b.set_state("connected")
-    on = b.grab().toImage()
-    knob = on.pixelColor(knob_x, y)
-    assert knob.green() > knob.red() + 50 and knob.green() > knob.blue() + 50
-    for x in (4, b.PAD + 8, b.width() - 4):  # the button and the pill stay as when off
-        assert on.pixelColor(x, y) == off.pixelColor(b.PAD + 30 if x == b.PAD + 8 else x, y)
+    y = b.height() // 2
+    for state in Switch.LOOK:
+        b.setChecked(state != "off")
+        b.set_state(state)
+        im = b.grab().toImage()
+        knob_x, pill_x = (b.PAD + 10, b.PAD + 30) if state == "off" else (b.PAD + 30, b.PAD + 10)
+        assert im.pixelColor(knob_x, y) == QColor(Switch.LOOK[state][1]), state
+        assert im.pixelColor(pill_x, y) == QColor(Switch.PILL), state
+        assert im.pixelColor(4, y) == im.pixelColor(b.width() - 4, y) == QColor("white"), state
+        label = {im.pixelColor(x, yy).name() for x in range(b.PAD + 50, b.width()) for yy in range(b.height())}
+        assert QColor(ACCENT).name() in label, state
 
 
 def test_connect_gpu_when_unreachable_shows_banner(here):
