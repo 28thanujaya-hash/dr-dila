@@ -1,7 +1,8 @@
 cff-version: 1.2.0
 message: >-
-  If you use DILAS, please cite the programs that did the analysis
-  (MrBayes, BEAGLE, and IQ-TREE/ModelFinder if used). See CREDITS.md.
+  If you use DILAS, please cite DILAS and the programs that did the analysis:
+  MrBayes always, BEAGLE if the run used it (GPU or CPU), and IQ-TREE/ModelFinder
+  if they chose the model. See CREDITS.md.
 title: "DILAS"
 abstract: "Divergence Inference of Lineages And Species. A simple desktop app for Bayesian phylogenetics with MrBayes."
 type: software

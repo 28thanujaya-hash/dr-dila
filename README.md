@@ -13,8 +13,8 @@ that take days on a laptop finish much faster.
 - **Engine:** MrBayes 3.2.10. The source is pinned in `third_party/mrbayes`. On the GPU
   computer it is built with BEAGLE (CUDA); on this computer the app uses MrBayes's own
   Windows build (processor only), which the laptop installer includes with IQ-TREE 2.
-- **Interface:** a fork of [PhyloSuite](https://github.com/dongzhang0725/PhyloSuite)
-  with simpler six-step screens: Data, Model, Settings, Review, Running and Results.
+- **Interface:** written from scratch in Python and PyQt5, with six simple steps: Data,
+  Model, Settings, Review, Running and Results.
   `mockup/index.html` is the clickable mockup.
 - **Runs:** by default on this computer, in the background, so the app can be closed.
   With **Connect GPU** on, the app sends each job to the GPU computer over Tailscale, shows
@@ -50,7 +50,7 @@ that take days on a laptop finish much faster.
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `local.py` runs jobs on this computer; `pairing.py` finds the GPU computer for Connect GPU |
 | `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; reroot, collapse, colour, layouts, export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
-| `app/` | The six-step desktop app (PyQt5, the same toolkit as PhyloSuite). Screenshots in `docs/screenshots` |
+| `app/` | The six-step desktop app (PyQt5). Screenshots in `docs/screenshots` |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume. `courtesy.py` gives way to the PC's user |
 | `installer/` | The GPU computer installer (Windows + WSL) and the laptop installer (built by GitHub Actions) |
 
@@ -81,7 +81,7 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 
 - [x] MrBayes 3.2.10 source added
 - [x] Core engine: settings, checks, command writer, progress reader
-- [x] The six DILAS screens (standalone PyQt5 app; can later be added to a PhyloSuite fork as a window)
+- [x] The six DILAS screens (standalone PyQt5 app)
 - [x] Background run service on the GPU computer that starts at boot and gives way to the PC's user
 - [x] Job sending, progress and results from the laptop; Connect screen for the link
 - [x] Error reports to the private reports repository (button on the laptop, automatic on the GPU computer)
@@ -97,7 +97,8 @@ Sri Jayewardenepura, Sri Lanka). Software development: Claude (Anthropic), AI so
 engineer. DILAS is a front end: the science is done by **MrBayes** (Ronquist,
 Huelsenbeck and colleagues), **BEAGLE** (Ayres, Suchard and colleagues) and, when it
 chooses the model, **IQ-TREE 2 / ModelFinder** (Minh, Jermiin, Lanfear and colleagues).
-Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues).
+Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues); DILAS contains no
+PhyloSuite code.
 
 If you publish results, cite those programs. The full references are in
 [CREDITS.md](CREDITS.md), in [CITATION.cff](CITATION.cff), and in the app under **About**
@@ -106,8 +107,8 @@ If you publish results, cite those programs. The full references are in
 ## Licence
 
 DILAS is free software under the GNU General Public License, version 3 (see `LICENSE`).
-It has to be: it includes MrBayes, which is GPL-3.0. Anyone may use, study, change and share
-it. Changed versions that are shared must also be GPL-3.0, with their source.
+That is DILAS's own choice of licence, and it fits MrBayes and PyQt5, which are GPL-3.0 too.
+Anyone may use, study, change and share it. Changed versions that are shared must also be GPL-3.0, with their source.
 `third_party/mrbayes` is an unmodified copy of MrBayes tag `v3.2.10` from
 https://github.com/NBISweden/MrBayes (licence in `third_party/mrbayes/COPYING`). BEAGLE is
 not included; the GPU computer installer builds it from source (MIT licence). Other

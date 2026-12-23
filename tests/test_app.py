@@ -520,21 +520,24 @@ def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
 
 
 def test_citation_matches_the_run(win, tmp_path, monkeypatch):
-    """The Citation button: BEAGLE only for GPU runs, ModelFinder only when it chose the model."""
+    """The Citation button: the engine first, BEAGLE only when the run used it, ModelFinder only when it chose the model."""
     from drdila import citation
     w, _ = win
     s = w.settings
     s.use_modelfinder, s.stoprule, s.stopval, s.ngen = True, True, 0.01, 1_000_000
     s.model.dna_model, s.model.rates = "HKY", "invgamma"
-    local = citation.citation_text(s, False, 400_000, 0.0081)
+    local = citation.citation_text(s, None, 400_000, 0.0081)
     assert "HKY+I+G" in local and "ModelFinder" in local and "Kalyaanamoorthy" in local
-    assert "BEAGLE" not in local, local
+    assert "BEAGLE" not in local and "GPU" not in local, local
+    assert "performed in MrBayes 3.2.10 (Ronquist et al., 2012), run via DILAS v" in local
     assert "stopped when the average standard deviation of split frequencies fell below 0.01 (final value 0.0081)" in local
     assert "400,000 generations" in local and "Two independent runs of 4 chains" in local
-    gpu = citation.citation_text(s, True)
-    assert "BEAGLE library (Ayres et al., 2012, 2019)" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    gpu = citation.citation_text(s, "gpu")
+    assert "with the BEAGLE library (GPU acceleration; Ayres et al., 2012, 2019), run via DILAS v" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    cpu = citation.citation_text(s, "cpu")
+    assert "BEAGLE library (on CPU;" in cpu and "GPU" not in cpu and "10.1093/sysbio/syz020" in cpu
     s.use_modelfinder = False
-    assert "IQ-TREE" not in citation.citation_text(s, False)
+    assert "IQ-TREE" not in citation.citation_text(s, None)
     shown = {}
     monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("t", d.windowTitle()))
     w.pages[5].show_results(str(tmp_path))

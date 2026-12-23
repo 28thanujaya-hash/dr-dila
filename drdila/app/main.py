@@ -666,7 +666,8 @@ class MainWindow(QMainWindow):
             s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype  # as summarised on this screen
         p = (self.job_status or {}).get("progress") or {}
         make = citation.citation_html if as_html else citation.citation_text
-        return make(s, self.job_on_gpu, p.get("generation") or None, p.get("asdsf"))
+        # Runs on this computer use MrBayes's own calculations, without BEAGLE (see mrbayes_block.py).
+        return make(s, "gpu" if self.job_on_gpu else None, p.get("generation") or None, p.get("asdsf"))
 
     def show_citation(self) -> None:
         d = QDialog(self)

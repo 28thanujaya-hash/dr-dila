@@ -1,13 +1,14 @@
 """The Citation button on the Results screen: a methods paragraph and the references for one run.
 
-Only what the run really used is cited: BEAGLE only if the run used the GPU computer, and
-IQ-TREE/ModelFinder only if ModelFinder chose the model.
+Only what the run really used is cited: BEAGLE only if the run used it, and IQ-TREE/ModelFinder
+only if ModelFinder chose the model. `beagle` says where BEAGLE ran: "gpu", "cpu", or None for
+MrBayes's own calculations without BEAGLE (runs on this computer today).
 """
 
 from __future__ import annotations
 
 from . import __version__
-from .credits import (BEAGLE3_REF, BEAGLE_REF, DILAS_REF, IQTREE_REF, MODELFINDER_REF, MRBAYES_REF,
+from .credits import (BEAGLE3_REF, BEAGLE_REF, DILAS_REF, DOI, IQTREE_REF, MODELFINDER_REF, MRBAYES_REF,
                       apa_sorted, html_ref, plain)
 from .settings import AnalysisSettings, SiteModel
 
@@ -40,10 +41,18 @@ def _count(n: int) -> str:
     return NUMBERS.get(n, str(n))
 
 
-def methods(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
+def engine_sentence(beagle: str | None) -> str:
+    """The opening sentence: the engine that did the analysis first, DILAS last."""
+    how = {"gpu": "GPU acceleration", "cpu": "on CPU"}
+    lib = f" with the BEAGLE library ({how[beagle]}; Ayres et al., 2012, 2019)" if beagle else ""
+    return (f"Bayesian analyses were performed in MrBayes 3.2.10 (Ronquist et al., 2012){lib}, "
+            f"run via DILAS v{__version__} (Dayananda, 2026{'; ' + DOI if DOI else ''}).")
+
+
+def methods(s: AnalysisSettings, beagle: str | None, generations: int | None = None, asdsf: float | None = None) -> str:
     """A methods paragraph for this run, in plain words, matching its real settings."""
     used_mf = s.use_modelfinder and not s.partitions
-    out = [f"Bayesian phylogenetic analysis was carried out in MrBayes 3.2.10 (Ronquist et al., 2012), run with DILAS {__version__} (Dayananda, 2026)."]
+    out = [engine_sentence(beagle)]
     if s.partitions:
         out.append(f"The alignment was divided into {len(s.partitions)} partitions, each with its own model: "
                    + "; ".join(f"{p.name}, {model_name(p.model, s.data_type)}" for p in s.partitions) + ".")
@@ -72,28 +81,26 @@ def methods(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, a
         kind = "50% majority-rule" if s.contype == "halfcompat" else "all-compatible"
         out.append(f"The first {round(s.burninfrac * 100)}% of samples were discarded as burn-in, and a {kind} "
                    "consensus tree with posterior probabilities was made from the remaining trees.")
-    if on_gpu:
-        out.append("Likelihood calculations used GPU acceleration with the BEAGLE library (Ayres et al., 2012, 2019).")
     return " ".join(out)
 
 
-def references(s: AnalysisSettings, on_gpu: bool) -> list[str]:
+def references(s: AnalysisSettings, beagle: str | None) -> list[str]:
     """The run's reference list, APA 7th edition, alphabetical; *...* marks italics."""
     refs = [DILAS_REF, MRBAYES_REF]
     if s.use_modelfinder and not s.partitions:
         refs += [MODELFINDER_REF, IQTREE_REF]
-    if on_gpu:
+    if beagle:
         refs += [BEAGLE3_REF, BEAGLE_REF]
     return apa_sorted(refs)
 
 
-def citation_text(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
-    return ("Methods\n\n" + methods(s, on_gpu, generations, asdsf) + "\n\nReferences\n\n"
-            + "\n\n".join(plain(r) for r in references(s, on_gpu)))
+def citation_text(s: AnalysisSettings, beagle: str | None, generations: int | None = None, asdsf: float | None = None) -> str:
+    return ("Methods\n\n" + methods(s, beagle, generations, asdsf) + "\n\nReferences\n\n"
+            + "\n\n".join(plain(r) for r in references(s, beagle)))
 
 
-def citation_html(s: AnalysisSettings, on_gpu: bool, generations: int | None = None, asdsf: float | None = None) -> str:
+def citation_html(s: AnalysisSettings, beagle: str | None, generations: int | None = None, asdsf: float | None = None) -> str:
     """The same, with italics, for pasting into Word."""
     import html
-    return (f"<h3>Methods</h3><p>{html.escape(methods(s, on_gpu, generations, asdsf), quote=False)}</p><h3>References</h3>"
-            + "".join(f"<p>{html_ref(r)}</p>" for r in references(s, on_gpu)))
+    return (f"<h3>Methods</h3><p>{html.escape(methods(s, beagle, generations, asdsf), quote=False)}</p><h3>References</h3>"
+            + "".join(f"<p>{html_ref(r)}</p>" for r in references(s, beagle)))

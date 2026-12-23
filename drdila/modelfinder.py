@@ -1,6 +1,6 @@
 """Turn a ModelFinder (IQ-TREE) model name into DILAS model settings.
 
-PhyloSuite runs ModelFinder restricted to the models MrBayes has
+DILAS runs ModelFinder restricted to the models MrBayes has
 (`-mset mrbayes`). This maps the names it reports, such as "GTR+F+I+G4",
 "HKY+F+G4", "K2P+I" or "WAG+G4", to a SiteModel. Anything MrBayes can't run on
 the GPU, such as FreeRate (+R) models, raises ValueError.

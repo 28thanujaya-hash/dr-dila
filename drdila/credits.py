@@ -14,8 +14,9 @@ REPO = "https://github.com/28thanujaya-hash/dr-dila"
 
 # References in APA 7th edition style. *...* marks italics (journal, volume, software title):
 # plain text drops the marks, and the copied HTML (pasted into Word) keeps the italics.
+DOI = ""  # DILAS's own DOI, as https://doi.org/..., once a release is registered (Zenodo)
 DILAS_REF = (f"Dayananda, D. (2026). *DILAS: Divergence Inference of Lineages And Species* "
-             f"(Version {__version__}) [Computer software]. {REPO}")
+             f"(Version {__version__}) [Computer software]. {DOI or REPO}")
 MRBAYES_REF = ("Ronquist, F., Teslenko, M., van der Mark, P., Ayres, D. L., Darling, A., Höhna, S., Larget, B., Liu, L., "
                "Suchard, M. A., & Huelsenbeck, J. P. (2012). MrBayes 3.2: Efficient Bayesian phylogenetic inference and "
                "model choice across a large model space. *Systematic Biology, 61*(3), 539–542. "
@@ -39,7 +40,7 @@ BEAGLE_REF = ("Ayres, D. L., Darling, A., Zwickl, D. J., Beerli, P., Holder, M. 
 CITATIONS = [
     ("For every analysis", [DILAS_REF, MRBAYES_REF]),
     ("Also, when ModelFinder chose the model", [MODELFINDER_REF, IQTREE_REF]),
-    ("Also, when the run used Connect GPU (BEAGLE asks for both papers)", [BEAGLE3_REF, BEAGLE_REF]),
+    ("Also, when the run used BEAGLE, as Connect GPU runs do (BEAGLE asks for both papers)", [BEAGLE3_REF, BEAGLE_REF]),
 ]
 
 
@@ -80,7 +81,7 @@ THANKS = [
     "MrBayes: Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team (GPL-3.0)",
     "BEAGLE: Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group (MIT)",
     "IQ-TREE 2 and ModelFinder: Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues (GPL-2.0)",
-    "PhyloSuite, which inspired the design: Dong Zhang and colleagues (GPL-3.0)",
+    "PhyloSuite: Dong Zhang and colleagues (design inspiration only; DILAS contains no PhyloSuite code)",
     "PyQt5 (Riverbank Computing) and Qt (The Qt Company), Python, NVIDIA CUDA, Tailscale, Ubuntu and WSL, "
     "PyInstaller and Inno Setup",
     "Software development: Claude (Anthropic), AI software engineer",

@@ -9,7 +9,7 @@ computer**), the **Connect GPU** switch sends runs there instead, which is much 
 You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
 small blue text under each choice shows the exact command it sets.
 
-DILAS is built on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
+DILAS relies on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
 the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
 runs it on a graphics card, and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,
 Robert Lanfear and colleagues) chooses the model. Please cite them; see
@@ -355,9 +355,9 @@ When the run finishes, the results are copied to your **DILAS results** folder a
   the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
   commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
 - **Citation**: a methods paragraph and the reference list for this run, ready to paste into a
-  paper, with a **Copy** button. It names only what the run used: BEAGLE only if the run used
-  Connect GPU, and ModelFinder and IQ-TREE only if they chose the model. Check it against
-  your analysis before you use it.
+  paper, with a **Copy** button. It names MrBayes first and DILAS last, and only what the run
+  used: BEAGLE if the run used it (runs with Connect GPU do), and ModelFinder and IQ-TREE only
+  if they chose the model. Check it against your analysis before you use it.
 
   ![Citation](images/citation.png)
 
@@ -450,7 +450,12 @@ new version is downloaded; nothing about your computer or your data is sent.
 
 - **DILAS and MrBayes 3.2**: always.
 - **ModelFinder and IQ-TREE 2**: when **Choose the best model for me** was used.
-- **BEAGLE**: when the run used Connect GPU. BEAGLE's authors ask for both of its papers.
+- **BEAGLE**: whenever the run used it. Runs with Connect GPU do; runs on this computer use
+  MrBayes's own calculations, without BEAGLE. BEAGLE's authors ask for both of its papers.
+
+In the methods section, name the engine first and DILAS last, for example: "Bayesian analyses
+were performed in MrBayes 3.2.10 with the BEAGLE library (GPU acceleration), run via DILAS
+v0.1.0." PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite itself.
 
 The easiest way is the **Citation** button on the Results screen: it gives the methods
 paragraph and reference list for that run, and **Copy** keeps the italics when pasted into Word.
