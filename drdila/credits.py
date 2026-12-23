@@ -79,7 +79,8 @@ NOTICES = [
 
 THANKS = [
     "MrBayes: Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team (GPL-3.0)",
-    "BEAGLE: Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group (MIT)",
+    "BEAGLE, the high-performance library for phylogenetic likelihood calculation, on CPUs or GPUs: Daniel L. Ayres, "
+    "Marc A. Suchard and the Phylogenetic Likelihood Working Group (MIT)",
     "IQ-TREE 2 and ModelFinder: Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues (GPL-2.0)",
     "PhyloSuite: Dong Zhang and colleagues (design inspiration only; DILAS contains no PhyloSuite code)",
     "PyQt5 (Riverbank Computing) and Qt (The Qt Company), Python, NVIDIA CUDA, Tailscale, Ubuntu and WSL, "

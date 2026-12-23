@@ -43,8 +43,8 @@ def _count(n: int) -> str:
 
 def engine_sentence(beagle: str | None) -> str:
     """The opening sentence: the engine that did the analysis first, DILAS last."""
-    how = {"gpu": "GPU acceleration", "cpu": "on CPU"}
-    lib = f" with the BEAGLE library ({how[beagle]}; Ayres et al., 2012, 2019)" if beagle else ""
+    # BEAGLE is a likelihood library for CPUs and GPUs, so the hardware is named separately.
+    lib = f" with the BEAGLE library (Ayres et al., 2012, 2019), using its {beagle.upper()} implementation" if beagle else ""
     return (f"Bayesian analyses were performed in MrBayes 3.2.10 (Ronquist et al., 2012){lib}, "
             f"run via DILAS v{__version__} (Dayananda, 2026{'; ' + DOI if DOI else ''}).")
 

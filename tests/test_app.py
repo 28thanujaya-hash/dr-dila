@@ -533,9 +533,9 @@ def test_citation_matches_the_run(win, tmp_path, monkeypatch):
     assert "stopped when the average standard deviation of split frequencies fell below 0.01 (final value 0.0081)" in local
     assert "400,000 generations" in local and "Two independent runs of 4 chains" in local
     gpu = citation.citation_text(s, "gpu")
-    assert "with the BEAGLE library (GPU acceleration; Ayres et al., 2012, 2019), run via DILAS v" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
+    assert "with the BEAGLE library (Ayres et al., 2012, 2019), using its GPU implementation, run via DILAS v" in gpu and "(Dayananda, 2026)" in gpu and "10.1093/sysbio/syr100" in gpu and "10.1093/sysbio/syz020" in gpu
     cpu = citation.citation_text(s, "cpu")
-    assert "BEAGLE library (on CPU;" in cpu and "GPU" not in cpu and "10.1093/sysbio/syz020" in cpu
+    assert "using its CPU implementation, run via" in cpu and "GPU" not in cpu and "10.1093/sysbio/syz020" in cpu
     s.use_modelfinder = False
     assert "IQ-TREE" not in citation.citation_text(s, None)
     shown = {}

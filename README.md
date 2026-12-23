@@ -5,8 +5,8 @@
 DILAS is a simple desktop app for building Bayesian phylogenetic trees with MrBayes.
 It's made for a researcher who doesn't want to use the command line. Runs happen on the
 computer DILAS is installed on. With the **Connect GPU** switch on, they go instead to a
-GPU computer (any PC with a recent NVIDIA graphics card) that uses BEAGLE and CUDA, so runs
-that take days on a laptop finish much faster.
+GPU computer (any PC with a recent NVIDIA graphics card) that runs MrBayes with
+the BEAGLE library, using its GPU (CUDA) implementation, so runs that take days on a laptop finish much faster.
 
 ## How it fits together
 
@@ -95,7 +95,7 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 Created by Dr. Dilakshini Dayananda (Genetics and Molecular Biology Unit, University of
 Sri Jayewardenepura, Sri Lanka). Software development: Claude (Anthropic), AI software
 engineer. DILAS is a front end: the science is done by **MrBayes** (Ronquist,
-Huelsenbeck and colleagues), **BEAGLE** (Ayres, Suchard and colleagues) and, when it
+Huelsenbeck and colleagues), **BEAGLE** (the likelihood library, for CPUs or GPUs; Ayres, Suchard and colleagues) and, when it
 chooses the model, **IQ-TREE 2 / ModelFinder** (Minh, Jermiin, Lanfear and colleagues).
 Its design was inspired by **PhyloSuite** (Dong Zhang and colleagues); DILAS contains no
 PhyloSuite code.

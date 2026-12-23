@@ -11,7 +11,8 @@ small blue text under each choice shows the exact command it sets.
 
 DILAS relies on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
 the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
-runs it on a graphics card, and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,
+is the high-performance library that calculates the likelihoods, on a processor or a graphics
+card (DILAS uses it for runs with Connect GPU), and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin,
 Robert Lanfear and colleagues) chooses the model. Please cite them; see
 [About and citing](#13-about-and-citing).
 
@@ -45,7 +46,7 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
   happens in the background on your computer's processor, at low priority, so you can keep
   working. You can close DILAS while it runs; it carries on.
 - **On a GPU computer (optional).** Turn on **Connect GPU** at the top right. Runs then go to
-  the GPU computer, where MrBayes uses the graphics card through the BEAGLE library. You can
+  the GPU computer, where MrBayes runs with the BEAGLE library, using its GPU implementation. You can
   start runs, watch them and get the results from anywhere (home, office, phone hotspot),
   because the two computers are linked privately through **Tailscale**. You can switch your own
   computer off while a GPU run is going.
@@ -454,8 +455,8 @@ new version is downloaded; nothing about your computer or your data is sent.
   MrBayes's own calculations, without BEAGLE. BEAGLE's authors ask for both of its papers.
 
 In the methods section, name the engine first and DILAS last, for example: "Bayesian analyses
-were performed in MrBayes 3.2.10 with the BEAGLE library (GPU acceleration), run via DILAS
-v0.1.0." PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite itself.
+were performed in MrBayes 3.2.10 with the BEAGLE library, using its GPU implementation, run via
+DILAS v0.1.0." PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite itself.
 
 The easiest way is the **Citation** button on the Results screen: it gives the methods
 paragraph and reference list for that run, and **Copy** keeps the italics when pasted into Word.
