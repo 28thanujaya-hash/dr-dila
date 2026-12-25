@@ -141,6 +141,43 @@ def _samples_upto(p: Path, gen: int) -> int:
     return n
 
 
+def trim_damaged_ends(job: Path, nruns: int) -> list[str]:
+    """Cut the zero bytes a power cut leaves in MrBayes's output files. Returns the files changed.
+
+    After a power cut a file can have its new length but not its new contents, so it ends in zero
+    bytes. MrBayes crashes (exit code -11) when it copies such a file to continue a run, and that
+    includes the .mcmc file, which resume_problem does not look at. Each damaged file is cut back
+    to the last whole line before the first zero byte; the original is kept as <name>.damaged-N.
+    If samples are lost this way, resume_problem and repair_previous then deal with it as usual.
+    """
+    changed = []
+    for p in [*sample_files(job, nruns), *tree_files(job, nruns), job / f"{RUN}.mcmc"]:
+        if not p.exists():
+            continue
+        keep = pos = 0  # keep: the end of the last whole line before any zero byte
+        damaged = False
+        with open(p, "rb") as f:
+            for line in f:
+                if b"\0" in line:
+                    damaged = True
+                    break
+                pos += len(line)
+                if line.endswith(b"\n"):
+                    keep = pos
+        if not damaged:
+            continue
+        n = 1
+        while (kept := p.with_name(f"{p.name}.damaged-{n}")).exists():
+            n += 1
+        shutil.copy2(p, kept)
+        with open(p, "r+b") as f:
+            f.truncate(keep)
+        changed.append(p.name)
+        log.warning("job %s: %s held zero bytes, as after a power cut; cut back to its last whole "
+                    "line (the original is kept as %s)", job.name, p.name, kept.name)
+    return changed
+
+
 def resume_problem(job: Path, s: AnalysisSettings) -> str | None:
     """Why the output already in this folder cannot be continued, or None if it can.
 
@@ -411,7 +448,9 @@ class Job:
         resume, note = self.status.get("state") == "running", None
         if resume:
             try:
-                why = resume_problem(self.path, self.settings(True))
+                s = self.settings(True)
+                trim_damaged_ends(self.path, s.nruns)
+                why = resume_problem(self.path, s)
             except Exception as e:
                 why = f"its settings could not be read ({e})"
             if why:
