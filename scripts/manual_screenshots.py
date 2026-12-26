@@ -107,6 +107,14 @@ def main() -> None:
     w.show_run_window()
     shot(w.run_window, "2-run.png", width=820, height=360)
     shot(w, "2-home-locked.png", width=1200, height=400)
+    w.history.save(M.Run(job_id="example-ml", file=str(SAMPLE), settings=M.AnalysisSettings(method="ml").to_dict(),
+                         state="running", started=1798270000, model="TPM2u+F+G4"))
+    w.job_id = "example-ml"
+    w.run_window.show_status({"state": "running", "modelfinder_model": "TPM2u+F+G4", "progress": {
+        "stage": "search", "search_rounds": 60, "best_score": -5721.663, "seconds_left": 25}})
+    shot(w.run_window, "2-run-ml.png", width=820, height=360)
+    w.history.update("example-ml", state="done")
+    w.job_id = "example"
     w.run_window.close()
 
     # The results of a run that finished, in the main window.
@@ -118,7 +126,7 @@ def main() -> None:
     w.job_status = {"state": "done", "finished": 0,
                     "progress": {"generation": 1000000, "total": 1000000, "asdsf": 0.0082}}
     w.history.save(M.Run(job_id="example", on_gpu=False, file=str(SAMPLE), settings=w.settings.to_dict(),
-                         state="done", started=0, finished=0, results_dir=str(results)))
+                         state="done", started=1798280000, finished=0, results_dir=str(results)))
     w.show_results_screen()
     shot(w, "3-results.png", width=1200, height=820)
 
@@ -130,7 +138,7 @@ def main() -> None:
     # The list of earlier runs.
     runs = M.EarlierRuns(w, w.history.all())
     runs.show()
-    shot(runs, "5-earlier-runs.png", width=760, height=320)
+    shot(runs, "5-earlier-runs.png", width=960, height=320)
     runs.reject()
     w.go_home(keep=True)
 

@@ -123,3 +123,46 @@ def test_the_support_tick_box_keeps_the_spelling_of_sh_alrt():
     assert words(percent=True, support_names=("SH-aLRT", "ultrafast bootstrap")) == "SH-aLRT and ultrafast bootstrap"
     assert words(percent=True, support_names=("ultrafast bootstrap",)) == "Ultrafast bootstrap"
     assert words() == "Support values"
+
+
+@pytest.mark.parametrize("layout", ["phylogram", "cladogram", "circular"])
+@pytest.mark.parametrize("tips", [2, 12, 89, 900])
+def test_the_tree_uses_the_window_with_readable_names(tips, layout):
+    from PyQt5.QtWidgets import QApplication
+    root = T.Node()
+    for i in range(tips // 2):
+        pair = T.Node(length=0.1 + i % 5 / 10, support=0.9)
+        for k in "ab":
+            pair.add(T.Node(name=f"Species_number_{i}{k}", length=0.2))
+        root.add(pair)
+    w = _viewer(root)
+    w.show()
+    w.layout_box.setCurrentIndex(w.layout_box.findData(layout))
+    for size in ((980, 760), (1900, 1000)):
+        w.resize(*size)
+        for _ in range(4):
+            QApplication.processEvents()
+        view, scene, drawn = w.view.maximumViewportSize(), w.scene.sceneRect(), w.scene.itemsBoundingRect()
+        zoom = w.view.transform().m11()
+        assert w.font_size.value() >= 7 and scene.contains(drawn)
+        if layout == "circular":  # the whole circle is in sight, up to the window's edges
+            assert max(scene.width() * zoom / view.width(), scene.height() * zoom / view.height()) <= 1
+            assert drawn.height() * zoom > view.height() * 0.6 or drawn.width() * zoom > view.width() * 0.6
+        else:  # full width at full size; only a long tree scrolls, and never sideways
+            assert zoom == 1 and drawn.width() > view.width() * 0.9
+            assert w.view.horizontalScrollBar().maximum() == 0
+            assert w.view.verticalScrollBar().maximum() == 0 or tips > 50
+    w.close()
+
+
+def test_a_chosen_text_size_stays_until_fit(tmp_path):
+    w = _viewer(T.read_nexus_tree(CON_TRE))
+    w.show()
+    auto = w.font_size.value()
+    w.font_size.setValue(20)
+    w.resize(1200, 800)
+    w.layout_box.setCurrentIndex(1)
+    assert w.font_size.value() == 20
+    w.btn_fit.click()
+    assert w.font_size.value() == auto and w.fitted
+    w.close()

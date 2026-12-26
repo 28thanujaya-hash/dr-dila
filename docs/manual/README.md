@@ -312,9 +312,18 @@ it.
   it also says **full speed** (nobody is using the GPU computer) or **half speed** (someone is).
 - **The progress bar** slides until the first step is reported, then shows how far along the run
   is. Under it: **Step … of …**, **Time left**, **Model** and **Agreement**.
+- **A maximum likelihood run** shows what IQ-TREE reports instead. The line under the title names the
+  stage. Under the bar are the models tested, the bootstrap replicate or the search round it has
+  reached, then **Time left**, **Model** and the **Best score** so far (the log likelihood of the best
+  tree; closer to zero is better). IQ-TREE can't say beforehand how many rounds a search will take,
+  so during the search the bar slides.
+
+![A maximum likelihood run](images/2-run-ml.png)
+
 - **Cancel**: asks "Are you sure you want to stop this run?" and stops it only if you press
-  **Yes**. The line changes to **Stopping the run…** at once. Everything saved so far is kept,
-  and the results screen then offers **Continue** to carry on from that point.
+  **Yes**. The line changes to **Stopping the run…** at once. For a Bayesian run, everything saved
+  so far is kept, and the results screen then offers **Continue** to carry on from that point. A
+  maximum likelihood run has no tree until it finishes, so a cancelled one starts from the beginning.
 
 When the run ends, its window closes itself and the results take over the main window.
 
@@ -387,9 +396,12 @@ switching a computer off does not cancel a run — it continues later.
 
 ![Earlier runs](images/5-earlier-runs.png)
 
-Each line says the file, the method and model, and how the run ended. **Open** brings that run
+Each line says the file, when the run was started, the method and model, and how it ended. **Open** brings that run
 back: its results if it has finished, its run window if it is still going. The Home screen is
 left as you had it.
+
+**Remove** takes a run off the list, after asking. Its files are kept, but you will not be able to
+open the run from DILAS again. A run that is still going can't be removed.
 
 ## 12. The tree viewer
 
@@ -410,7 +422,7 @@ The same tree as a circle:
   cladogram) or **Circular**.
 - **Support values**: tick to show posterior probabilities on the branches.
 - **… % and above**: only show support values at or above this, for example 95.
-- **Text**: the size of names and numbers.
+- **Text**: the size of names and numbers. DILAS picks a size to suit the window until you change it.
 - **Export…**: save the picture as **PDF**, **SVG** (for editing in Inkscape or Illustrator) or
   **PNG**. The whole tree is exported, not only the part on the screen. PDF and SVG stay sharp at
   any size, so they suit large trees best.
@@ -431,7 +443,11 @@ says what you chose. Then:
 **Keep your drawing.** Colours, collapsed groups and a new root last until you close the viewer.
 Export the picture before you close it.
 
-**Zoom.** Hold **Ctrl** and turn the mouse wheel. Use the scroll bars or the wheel to move.
+**Size and zoom.** The tree fills the window, and follows it when you change its size. A tree with too
+many names to fit is drawn at a readable size, and you scroll down through it. A circle is always
+shown whole, so zoom in to read the names of a large one: hold **Ctrl** and turn the mouse wheel. Use
+the scroll bars or the wheel to move. **Fit** undoes the zooming and lets DILAS pick the text size
+again.
 
 ## 13. Bug reports
 

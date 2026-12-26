@@ -7,9 +7,10 @@ from .updates import version_text
 
 # Tagline: shown near the name, but never part of the brand name or logo.
 TAGLINE = "Divergence Inference of Lineages And Species"
-WHAT = ("DILAS runs Bayesian phylogenetic analyses with MrBayes and draws the trees. In the tree viewer you can show "
-        "support values, re-root the tree, collapse or colour groups, choose a rectangular or circular layout, and "
-        "export the picture as PDF, SVG or PNG or the tree as Newick.")
+WHAT = ("DILAS builds phylogenetic trees by two methods, Bayesian inference with MrBayes and maximum likelihood with "
+        "IQ-TREE, and draws them. In the tree viewer you can show support values, re-root the tree, collapse or colour "
+        "groups, choose a rectangular or circular layout, and export the picture as PDF, SVG or PNG or the tree as "
+        "Newick.")
 COPYRIGHT = "Copyright © 2026 Dr. Dilakshini Dayananda"
 CREATOR = "Dr. Dilakshini Dayananda, Genetics and Molecular Biology Unit, University of Sri Jayewardenepura, Sri Lanka"
 

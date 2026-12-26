@@ -2,8 +2,8 @@
 
 *Divergence Inference of Lineages And Species*
 
-DILAS is a simple desktop app for building Bayesian phylogenetic trees with MrBayes, and for
-drawing them.
+DILAS is a simple desktop app for building phylogenetic trees, by Bayesian inference with MrBayes
+or by maximum likelihood with IQ-TREE, and for drawing them.
 It's made for a researcher who doesn't want to use the command line. Runs happen on the
 computer DILAS is installed on. With the **Connect GPU** switch on, they go instead to a
 GPU computer (any PC with a recent NVIDIA graphics card), so runs that take days on a laptop
@@ -15,7 +15,7 @@ CPU or a GPU; Connect GPU is only the choice of where to run.
 When a run finishes, press **Tree** to open its summary tree in DILAS's own tree viewer. There you can:
 
 - draw it with branch lengths, with the tips aligned, or as a circle;
-- show the support values (posterior probabilities), all of them or only those above a limit you set;
+- show the support values (posterior probabilities or bootstrap percentages), all of them or only those above a limit you set;
 - re-root the tree on any branch, order its groups by size, and collapse or colour any group;
 - export the picture as PDF, SVG or PNG, and save the tree as a Newick file.
 

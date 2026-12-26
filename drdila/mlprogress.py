@@ -8,6 +8,8 @@ A maximum likelihood run has no generations to count. IQ-TREE works in stages an
     Best-fit model: TPM2u+F+G4 chosen according to BIC
     ---> START RUN NUMBER 2 (seed: 397683)
     Iteration 30 / LogL: -5721.696 / Time: 0h:0m:13s (0h:0m:0s left)
+    ===> START BOOTSTRAP REPLICATE NUMBER 1
+    ===> START ANALYSIS ON THE ORIGINAL ALIGNMENT
     TREE SEARCH COMPLETED AFTER 102 ITERATIONS / Time: 0h:0m:13s
     BEST SCORE FOUND : -5721.650
     Analysis results written to:
@@ -15,6 +17,10 @@ A maximum likelihood run has no generations to count. IQ-TREE works in stages an
 The tree search has no fixed length: it stops after `--nstop` rounds that found nothing better.
 So there is no percentage, only the round it has reached, the best score so far and IQ-TREE's own
 estimate of the time left.
+
+The standard bootstrap (-b) comes first and is a whole tree search for each replicate, on resampled
+sequences. Those searches' rounds and scores say nothing about the user's own tree, so only the
+replicate's number is kept.
 """
 
 from __future__ import annotations
@@ -44,7 +50,8 @@ _LEFT = re.compile(r"\((\d+)h:(\d+)m:(\d+)s left\)")
 _BEST_FOUND = re.compile(r"(?:BEST SCORE FOUND\s*:|Run \d+ gave best log-likelihood:)\s*(-?\d+(?:\.\d+)?)")
 _SCORE = re.compile(r"(?:Current best tree score|UPDATE BEST LOG-LIKELIHOOD)\s*:?\s*(-?\d+(?:\.\d+)?)")
 _SEARCH_DONE = re.compile(r"TREE SEARCH COMPLETED AFTER (\d+) ITERATIONS")
-_REPLICATE = re.compile(r"BOOTSTRAP REPLICATE (\d+)")
+_REPLICATE = re.compile(r"BOOTSTRAP REPLICATE (?:NUMBER )?(\d+)")
+_ORIGINAL = re.compile(r"START ANALYSIS ON THE ORIGINAL ALIGNMENT")  # after the last replicate
 _WRITTEN = re.compile(r"Analysis results written to")
 _RUN = re.compile(r"-+> START RUN NUMBER (\d+)")  # IQ-TREE's heading for each --runs search
 
@@ -61,6 +68,7 @@ class MLProgress:
     best_score: float | None = None  # log likelihood of the best tree so far
     seconds_left: int | None = None
     replicate: int = 0  # standard bootstrap (-b) only
+    resampling: bool = False  # a bootstrap replicate is being searched, not the user's own sequences
     run: int = 0  # with --runs, which whole search this is
     finished: bool = False
     scores: list[tuple[int, float]] = field(default_factory=list)  # (round, best score), the last KEEP_SCORES
@@ -73,6 +81,15 @@ class MLProgress:
 def feed(p: MLProgress, line: str) -> MLProgress:
     """Update `p` with one line of IQ-TREE output. Returns `p`."""
     line = line.rstrip()
+    if m := _REPLICATE.search(line):
+        p.stage, p.replicate, p.resampling = "bootstrap", int(m.group(1)), True
+        p.search_rounds, p.best_score, p.seconds_left, p.scores = 0, None, None, []
+        return p
+    if _ORIGINAL.search(line):
+        p.stage, p.resampling = "search", False
+        return p
+    if p.resampling:
+        return p
     if m := _MODELS_TOTAL.search(line):
         p.stage, p.models_total = "model", int(m.group(1))
     elif p.stage == "model" and (m := _MODEL_ROW.match(line)):
@@ -88,8 +105,6 @@ def feed(p: MLProgress, line: str) -> MLProgress:
         p.scores = (p.scores + [(p.search_rounds, p.best_score)])[-KEEP_SCORES:]
         t = _LEFT.search(line)
         p.seconds_left = (int(t.group(1)) * 3600 + int(t.group(2)) * 60 + int(t.group(3))) if t else None
-    elif m := _REPLICATE.search(line):
-        p.stage, p.replicate = "bootstrap", int(m.group(1))
     elif m := _SEARCH_DONE.search(line):
         p.stage, p.search_rounds = "finishing", max(p.search_rounds, int(m.group(1)))
         p.seconds_left = None

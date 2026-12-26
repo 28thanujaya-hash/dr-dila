@@ -350,8 +350,68 @@ def test_earlier_runs_lists_what_happened(win, monkeypatch):
     assert len(runs) == 1 and runs[0].name == "aln.fasta" and runs[0].state == "done"
     d = M.EarlierRuns(w, runs)
     assert d.table.rowCount() == 1
-    assert d.table.item(0, 0).text().startswith("aln.fasta")
-    assert "Finished" in d.table.item(0, 2).text()
+    assert d.table.item(0, 1).text() == "aln.fasta"
+    assert ":" in d.table.item(0, 2).text()  # when it started, so that two runs of one file can be told apart
+    assert "Finished" in d.table.item(0, 5).text()
+
+
+def test_earlier_runs_shows_every_cell_in_full(win):
+    w, _ = win
+    for i in range(3):
+        w.history.save(M.Run(job_id=f"job-{i}", file="/data/a_rather_long_name_for_an_alignment.nexus", state="stopped_early",
+                             settings={"method": "ml"}, model="TPM2u+F+I+G4", started=1.7e9 + 90 * i))
+    d = M.EarlierRuns(w, w.history.all())
+    d.show()
+    d.resize(1300, 460)
+    QtWidgets.QApplication.processEvents()
+    t = d.table
+    for c in range(t.columnCount()):
+        assert t.columnWidth(c) >= t.sizeHintForColumn(c)
+    assert t.horizontalScrollBar().maximum() == 0
+    d.close()
+
+
+def test_a_run_is_removed_from_the_list_only_after_yes(win, monkeypatch, tmp_path):
+    w, _ = win
+    kept = tmp_path / "results-a"
+    kept.mkdir()
+    w.history.save(M.Run(job_id="a", file="a.nex", state="done", started=1.7e9, results_dir=str(kept)))
+    w.history.save(M.Run(job_id="b", file="b.nex", state="running", started=1.7e9))
+    d = M.EarlierRuns(w, w.history.all())
+
+    def remove(row):
+        return next(b for b in d.table.cellWidget(row, 6).findChildren(QtWidgets.QPushButton))
+    assert not remove(0).isEnabled()  # still going: its results could not be found again
+    _answer(monkeypatch, QtWidgets.QMessageBox.No)
+    remove(1).click()
+    assert d.table.rowCount() == 2
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    remove(1).click()
+    assert [r.job_id for r in w.history.all()] == ["b"] and d.table.rowCount() == 1
+    assert kept.is_dir()
+
+
+def test_the_run_window_shows_what_iqtree_reports(win):
+    w, _ = win
+    w.job_id = "job-1"
+    s = M.AnalysisSettings(method="ml", ml_bootstrap="standard", ml_replicates=200)
+    w.history.save(M.Run(job_id="job-1", file="a.nex", settings=s.to_dict(), state="running"))
+    w.show_run_window()
+    r = w.run_window
+
+    def shows(state="running", **progress):
+        w.on_status({"state": state, "progress": progress})
+        return r.headings["step"].text(), r.values["step"].text()
+    assert shows("modelfinder", stage="model", models_tested=121, models_total=484) == ("Models tested", "121 of 484")
+    assert r.bar.value() == 250 and "Choosing the best model" in r.where.text()
+    assert shows(stage="bootstrap", replicate=51) == ("Bootstrap replicate", "51 of 200") and r.bar.value() == 250
+    assert shows(stage="search", search_rounds=30, best_score=-5721.65, seconds_left=4000) == ("Search round", "30")
+    assert r.values["agree"].text() == "-5,721.650" and "score" in r.headings["agree"].text()
+    assert r.values["left"].text() == "about 1 h 6 min"
+    assert "Continue" not in r.cancel_text()  # a stopped maximum likelihood run can't be continued
+    w.history.save(M.Run(job_id="job-1", file="a.nex", settings=M.AnalysisSettings().to_dict(), state="running"))
+    assert shows(generation=5000, total=100000) == ("Step", "5,000 of 100,000")
+    assert r.headings["agree"].text() == "Agreement"
 
 
 # ---- bug reports ----
@@ -683,6 +743,7 @@ def test_clock_rate_is_automatic_and_can_be_changed(win):
 def test_about_credits_everyone():
     from drdila import credits
     t = credits.about_text()
+    assert "maximum likelihood" in credits.WHAT and "IQ-TREE" in credits.WHAT and "MrBayes" in credits.WHAT
     for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
         assert who in t
     assert credits.citations_text().count("https://doi.org/") >= 5

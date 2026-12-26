@@ -70,6 +70,10 @@ class History:
         self.save(run)
         return run
 
+    def remove(self, job_id: str) -> None:
+        """Take a run off the list. The run's own files and its results stay where they are."""
+        self._write([r for r in self.all() if r.job_id != job_id])
+
     def _write(self, runs: list[Run]) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
