@@ -416,9 +416,10 @@ def test_clock_rate_is_automatic_and_can_be_changed(win):
 def test_about_credits_everyone():
     from drdila import credits
     t = credits.about_text()
-    for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
+    for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "Hoang", "Guindon", "PhyloSuite",
+                "Anthropic", "GNU GPL version 3"):
         assert who in t
-    assert credits.citations_text().count("https://doi.org/") == 5
+    assert credits.citations_text().count("https://doi.org/") == 7  # each paper once, not once per group
     assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
     assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
     assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()

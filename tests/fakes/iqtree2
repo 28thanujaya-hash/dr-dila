@@ -1,3 +1,69 @@
 #!/usr/bin/env python3
-"""Stand-in for IQ-TREE ModelFinder in tests."""
-open("modelfinder.iqtree", "w").write("Best-fit model according to BIC: HKY+F+G4\n")
+"""Stand-in for IQ-TREE in tests: ModelFinder for a Bayesian run, and a whole maximum likelihood run.
+
+It prints the lines DILAS reads (mlprogress.py) and writes the files it looks for, copying the
+shape of IQ-TREE 2.4.0's own output. DRDILA_FAKE_IQ changes what it does:
+    fail        stop with an error, as a run that cannot go on
+    halfway     print part of the run and stop, leaving a checkpoint to continue from
+    badckp      stop complaining about its checkpoint, so DILAS starts the run again
+"""
+import os
+import sys
+import time
+from pathlib import Path
+
+args = sys.argv[1:]
+
+
+def opt(name, default=None):
+    return args[args.index(name) + 1] if name in args else default
+
+
+mode = os.environ.get("DRDILA_FAKE_IQ", "")
+prefix = opt("--prefix", "modelfinder")
+model = opt("-m", "MFP")
+
+if model == "MF":  # ModelFinder only: what a Bayesian run asks for before MrBayes starts
+    Path("modelfinder.iqtree").write_text("Best-fit model according to BIC: HKY+F+G4\n")
+    sys.exit(0)
+
+print("IQ-TREE multicore version 2.4.0 for Linux x86 64-bit built Feb  7 2025")
+print(f"Command: iqtree2 {' '.join(args)}")
+print("Reading alignment file ... Fasta format detected")
+sys.stdout.flush()
+if mode == "fail":
+    print("ERROR: Some sequences (see below) are problematic")
+    sys.exit(2)
+if mode == "badckp":
+    print("ERROR: Checkpoint file is corrupted")
+    sys.exit(2)
+if model.startswith("MF"):
+    print("ModelFinder will test up to 484 DNA models (sample size: 898 epsilon: 0.100) ...")
+    for i, name in enumerate(["GTR+F", "GTR+F+I", "HKY+F+G4"], 1):
+        print(f"  {i}  {name}         5946.153     29  11950.307    11952.311    12089.512")
+    print("Best-fit model: HKY+F+G4 chosen according to BIC")
+sys.stdout.flush()
+print("--------------------------------------------------------------------")
+print("|             INITIALIZING CANDIDATE TREE SET                      |")
+print("--------------------------------------------------------------------")
+Path(f"{prefix}.ckp.gz").write_bytes(b"fake checkpoint")
+for it in (10, 20, 30):
+    print(f"Iteration {it} / LogL: -572{it}.136 / Time: 0h:0m:12s (0h:0m:30s left)")
+    sys.stdout.flush()
+    if mode == "halfway" and it == 20:
+        time.sleep(float(os.environ.get("DRDILA_FAKE_IQ_WAIT", "0")))
+        sys.exit(1)  # killed mid-run, as by a power cut
+    time.sleep(float(os.environ.get("DRDILA_FAKE_IQ_WAIT", "0")))
+print("TREE SEARCH COMPLETED AFTER 102 ITERATIONS / Time: 0h:0m:13s")
+print("BEST SCORE FOUND : -5721.650")
+tree = ("(Mouse:0.4,Gorilla:0.3,(Homo_sapiens:0.04,Pan:0.05)90.4/91:0.02);\n"
+        if "--alrt" in args else "(Mouse:0.4,Gorilla:0.3,(Homo_sapiens:0.04,Pan:0.05)91:0.02);\n")
+Path(f"{prefix}.treefile").write_text(tree)
+Path(f"{prefix}.iqtree").write_text("Best-fit model according to BIC: HKY+F+G4\n"
+                                    f"Maximum-likelihood tree: {prefix}.treefile\n")
+Path(f"{prefix}.log").write_text("fake log\n")
+if "-B" in args:
+    Path(f"{prefix}.contree").write_text(tree)
+print("Analysis results written to: ")
+print(f"  Maximum-likelihood tree:       {prefix}.treefile")
+print("Date and Time: Sat Dec 26 05:11:53 2026")

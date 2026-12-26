@@ -15,6 +15,9 @@ off mid-run, the job is continued from its MrBayes checkpoint at the next start.
 itself stops mid-run (killed, crashed), the job is continued from the checkpoint straight away,
 up to AUTO_RESUMES times.
 
+A job whose settings say method "ml" is a maximum likelihood run and goes to mljob.py (IQ-TREE);
+everything else below is the Bayesian path (MrBayes).
+
 Status states: queued, modelfinder, running, done, stopped_early, cancelled, failed.
 While running, `gpu_share` says how the GPU is shared with the PC's own user
 (full when nobody uses the PC, half while someone does); see courtesy.py. MrBayes and IQ-TREE also run
@@ -36,7 +39,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from .. import modelfinder, nexus, progress
+from .. import iqtree_block, modelfinder, nexus, progress
 from ..reports import AutoReporter
 from .courtesy import Courtesy, Policy, idle_seconds
 from ..mrbayes_block import build
@@ -258,7 +261,7 @@ def repair_previous(job: Path, s: AnalysisSettings) -> int | None:
 
 
 def set_aside(job: Path) -> Path:
-    """Move a previous attempt's MrBayes output into a folder of its own, so a fresh run is clean.
+    """Move a previous attempt's MrBayes or IQ-TREE output into a folder of its own, so a fresh run is clean.
 
     Nothing is deleted: the earlier files stay in `previous-attempt-N` beside the new ones.
     """
@@ -268,7 +271,8 @@ def set_aside(job: Path) -> Path:
     kept = job / f"previous-attempt-{n}"
     kept.mkdir()
     for f in sorted(job.iterdir()):
-        if f.is_file() and (f.name.startswith(f"{RUN}.") or f.name in ("mrbayes.out", "job.nex")):
+        if f.is_file() and (f.name.startswith(f"{RUN}.") or
+                            f.name in ("mrbayes.out", "job.nex", "iqtree.out", iqtree_block.ALIGNMENT)):
             shutil.move(str(f), str(kept / f.name))
     return kept
 
@@ -377,6 +381,13 @@ class Job:
         for c in s.calibrations:
             c.target = fix(c.target)
 
+    def method(self) -> str:
+        """Which engine this job asks for: "bayesian" (MrBayes) or "ml" (IQ-TREE)."""
+        try:
+            return str(json.loads((self.path / "settings.json").read_text()).get("method", "bayesian"))
+        except (OSError, ValueError):
+            return "bayesian"
+
     def settings(self, resume: bool) -> AnalysisSettings:
         """The settings this run uses.
 
@@ -406,6 +417,9 @@ class Job:
         return f
 
     def run(self, poll: float = 2.0) -> str:
+        if self.method() == "ml":  # maximum likelihood: IQ-TREE, in its own file
+            from .mljob import run_ml
+            return run_ml(self, poll)
         # Interrupted mid-run (power cut, reboot, MrBayes killed) with a checkpoint: continue it.
         # Only when MrBayes really can continue, which it checks strictly; see resume_problem.
         resume, note = self.status.get("state") == "running", None
@@ -564,6 +578,9 @@ def resummarise(job: Path, s: AnalysisSettings, mb: str = "mb") -> None:
     The same steps as GpuComputer.resummarise does over SSH: reuse the run's data block and its
     taxon changes (exclude, delete, outgroup) from job.nex, then the summary commands. The MCMC
     itself is not run again."""
+    if s.method == "ml":
+        from .mljob import resummarise as ml_resummarise
+        ml_resummarise(job, s, mb)
     if not 0.01 <= s.burninfrac <= 0.5:
         raise ValueError("Burn-in must be between 1% and 50%.")
     t = f"sumt filename={RUN} burninfrac={s.burninfrac} contype={s.contype} conformat={s.conformat}"
