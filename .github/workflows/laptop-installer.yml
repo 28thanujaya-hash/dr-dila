@@ -40,8 +40,8 @@ jobs:
           python -m pytest -q tests/test_display.py
       - name: The screens work on Windows
         env:
-          QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/test_app.py tests/test_newparts.py tests/test_windows.py
+          QT_QPA_PLATFORM: windows  # the real one: Qt's offscreen stand-in crashes on message boxes here
+        run: python -m pytest -v tests/test_app.py tests/test_newparts.py tests/test_windows.py
       - name: Build the app folder
         run: pyinstaller --noconfirm --windowed --name "Dilas" --icon drdila/app/assets/drdila.ico --collect-submodules drdila --collect-data drdila --hidden-import PyQt5.QtSvg installer/laptop/drdila_app.py
       - name: Add MrBayes and IQ-TREE, for runs on this computer

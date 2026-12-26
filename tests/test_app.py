@@ -736,7 +736,8 @@ def test_update_check(win, monkeypatch):
     assert not newer("0.1.0", 64) and not newer("0.1.0", 63) and not newer("0.0.9", 99)
     assert not updates.newer({"version": "0.1.0", "commit": "b"}, "a", 64, "0.1.0")  # a release without a number
     assert not updates.newer({"version": "9", "build": 65, "commit": "a"}, "a", 64)  # the same code built again
-    assert not updates.newer({"version": "9", "build": 65, "commit": "b"}, None)  # run from source: never offered
+    monkeypatch.setattr(updates, "current_commit", lambda: None)
+    assert not updates.newer({"version": "9", "build": 65, "commit": "b"})  # run from source: never offered
     monkeypatch.setattr(updates, "current_build", lambda: 64)
     monkeypatch.setattr(updates, "fetch_latest", lambda timeout=10: {"version": "0.1.0", "build": 65, "commit": "new"})
     monkeypatch.setattr(updates, "current_commit", lambda: "new")
@@ -784,34 +785,6 @@ def test_update_question_buttons(win):
                 box.close()
         QTimer.singleShot(100, press)
         assert w.ask_update("Update now?") == want
-
-
-def test_gpu_computer_update_is_offered_only_when_it_is_older_and_free(tmp_path, monkeypatch):
-    """The real shell command, run here against a made-up /opt/drdila."""
-    import subprocess
-    from drdila.client.connection import Config, GpuComputer
-    src, jobs = tmp_path / "opt" / "src", tmp_path / "jobs"
-    src.mkdir(parents=True)
-    (jobs / "j").mkdir(parents=True)
-
-    def git(*a):
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(src), *a],
-                              check=True, capture_output=True, text=True).stdout.strip()
-    git("init", "-q")
-    git("commit", "-q", "--allow-empty", "-m", "published build")
-    built = git("rev-parse", "HEAD")
-    git("commit", "-q", "--allow-empty", "-m", "a later change that made no build")
-    (tmp_path / "opt" / "VERSION").write_text(git("rev-parse", "HEAD"))
-    g = GpuComputer(Config(jobs_dir=str(jobs)))
-    monkeypatch.setattr(g, "_ssh", lambda cmd, check_ok=True: subprocess.run(
-        ["bash", "-c", cmd.replace("/opt/drdila", str(tmp_path / "opt"))], capture_output=True, text=True))
-    assert not g.needs_update(built)  # ahead of the published build
-    assert g.needs_update("f" * 40)
-    (jobs / "j" / "status.json").write_text('{"state": "running"}')
-    assert not g.needs_update("f" * 40)  # its updater would refuse
-    (jobs / "j" / "status.json").write_text('{"state": "done"}')
-    assert g.needs_update("f" * 40)
-    assert not g.needs_update("; rm -rf x")
 
 
 # ---- a run that no longer exists ----

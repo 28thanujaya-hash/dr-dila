@@ -192,3 +192,31 @@ def test_a_run_whose_folder_is_gone_is_reported_missing(gpu, tmp_path):
     assert g.status("old-1") == here.status("old-1") == {"state": "missing"} and not launched
     (home / "drdila-jobs" / "old-1").mkdir(parents=True)
     assert g.status("old-1") == {"state": "queued"}  # there, but not started yet
+
+
+def test_gpu_computer_update_is_offered_only_when_it_is_older_and_free(tmp_path, monkeypatch):
+    """The real shell command, run here against a made-up /opt/drdila."""
+    import subprocess
+    from drdila.client.connection import Config, GpuComputer
+    src, jobs = tmp_path / "opt" / "src", tmp_path / "jobs"
+    src.mkdir(parents=True)
+    (jobs / "j").mkdir(parents=True)
+
+    def git(*a):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(src), *a],
+                              check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "published build")
+    built = git("rev-parse", "HEAD")
+    git("commit", "-q", "--allow-empty", "-m", "a later change that made no build")
+    (tmp_path / "opt" / "VERSION").write_text(git("rev-parse", "HEAD"))
+    g = GpuComputer(Config(jobs_dir=str(jobs)))
+    monkeypatch.setattr(g, "_ssh", lambda cmd, check_ok=True: subprocess.run(
+        ["bash", "-c", cmd.replace("/opt/drdila", str(tmp_path / "opt"))], capture_output=True, text=True))
+    assert not g.needs_update(built)  # ahead of the published build
+    assert g.needs_update("f" * 40)
+    (jobs / "j" / "status.json").write_text('{"state": "running"}')
+    assert not g.needs_update("f" * 40)  # its updater would refuse
+    (jobs / "j" / "status.json").write_text('{"state": "done"}')
+    assert g.needs_update("f" * 40)
+    assert not g.needs_update("; rm -rf x")
