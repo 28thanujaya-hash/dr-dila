@@ -80,9 +80,12 @@ jobs:
           set -e
           mkdir mb-mpi && tar xf mrbayes.tar -C mb-mpi && cd mb-mpi/third_party/mrbayes
           # The same source and processor extensions (SSE, AVX, FMA) as MrBayes's own Windows build.
-          ./configure --with-mpi --without-beagle --disable-doc CC=clang MPICC=clang LIBS=-lmsmpi LDFLAGS=-static || { tail -50 config.log; exit 1; }
-          grep -E "define (MPI_ENABLED|DISABLE_)" config.h
+          ./configure --with-mpi --without-beagle --disable-doc CC=clang MPICC=clang LIBS=-lmsmpi || { tail -50 config.log; exit 1; }
+          grep -E "define (MPI_ENABLED|DISABLE_)" src/config.h
           make -C src -j4
+          # It must need only Windows itself and Microsoft MPI, not a library left behind on this machine.
+          needs=$(objdump -p src/mb.exe | grep "DLL Name" | sort -u); echo "$needs"
+          ! echo "$needs" | grep -viE "kernel32|msmpi|api-ms-win-crt|ucrtbase"
           mkdir -p "$(cygpath -u "$GITHUB_WORKSPACE")/dist/Dilas/tools/mpi"
           cp src/mb.exe "$(cygpath -u "$GITHUB_WORKSPACE")/dist/Dilas/tools/mpi/mb-mpi.exe"
       - name: Add Microsoft MPI, which starts it (nothing to install separately)
