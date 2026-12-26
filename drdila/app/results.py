@@ -17,8 +17,9 @@ from PyQt5.QtWidgets import (
 )
 
 from .. import verdict
+from ..client.local import ACTIVE
 from ..history import Run
-from .widgets import FlowLayout, combo, label, message, restyle, set_message
+from .widgets import FlowLayout, ask_yes_no, combo, label, message, restyle, set_message
 
 ENDINGS = {"done": "Finished", "stopped_early": "Finished, runs agreed", "cancelled": "You stopped it",
            "failed": "Stopped by an error", "running": "Still going", "queued": "Waiting to start",
@@ -275,7 +276,8 @@ class ResultsPage(QWidget):
                    ("Method", "Maximum likelihood (IQ-TREE)" if ml else "Bayesian (MrBayes)"),
                    ("Model", model)]
         if ended:
-            figures.append(("Steps saved", f"{done:,} of {total:,}"))
+            if not ml:  # steps belong to MrBayes
+                figures.append(("Steps saved", f"{done:,} of {total:,}"))
         elif not ml:
             figures.append(("Steps", f"{done:,}"))
             figures.append((f"Agreement (below {s.stopval:g})",
@@ -350,6 +352,8 @@ class ResultsPage(QWidget):
 class EarlierRuns(QDialog):
     """The list of runs on this computer. Opening one shows its results again."""
 
+    HEADINGS = ["", "File", "Started", "Method", "Model", "How it ended", ""]  # Open first: in sight in any window
+
     def __init__(self, app, runs: list[Run]):
         super().__init__(app)
         self.app = app
@@ -357,36 +361,77 @@ class EarlierRuns(QDialog):
         if app.text_size:
             app.text_size.attach(self)
         v = QVBoxLayout(self)
-        t = QTableWidget(len(runs), 4)
-        t.setHorizontalHeaderLabels(["Run", "Method and model", "How it ended", ""])
+        t = self.table = QTableWidget(0, len(self.HEADINGS))
+        t.setHorizontalHeaderLabels(self.HEADINGS)
+        t.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         t.verticalHeader().hide()
         t.setEditTriggers(QTableWidget.NoEditTriggers)
-        t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        t.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        for r, run in enumerate(runs):
-            method = "Maximum likelihood" if run.method == "ml" else "Bayesian"
-            t.setItem(r, 0, QTableWidgetItem(f"{run.name}\n{when(run.finished or run.started)}"))
-            t.setItem(r, 1, QTableWidgetItem(f"{method}\n{run.model or '—'}"))
-            t.setItem(r, 2, QTableWidgetItem(ENDINGS.get(run.state, run.state)))
-            b = QPushButton("Open")
-            b.setProperty("role", "small")
-            b.setToolTip(f"Show the results of {run.name}")
-            b.clicked.connect(lambda _, x=run: (self.accept(), app.open_earlier_run(x)))
-            t.setCellWidget(r, 3, b)
-        t.resizeRowsToContents()
+        t.setSelectionBehavior(QTableWidget.SelectRows)
+        t.setWordWrap(False)
+        t.setHorizontalScrollMode(QTableWidget.ScrollPerPixel)
+        # Every column is as wide as its longest text, so nothing ends in dots. In a window too narrow
+        # for them all the list scrolls sideways.
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        t.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         v.addWidget(t, 1)
-        if not runs:
-            v.addWidget(label("No runs yet. Your runs appear here once you have started one.", "note"))
+        self.empty = label("No runs yet. Your runs appear here once you have started one.", "note")
+        v.addWidget(self.empty)
         h = QHBoxLayout()
         close = QPushButton("Close")
         close.clicked.connect(self.reject)
         h.addWidget(close)
         h.addWidget(label("Goes back to the Home screen as you left it.", "help"), 1)
         v.addLayout(h)
-        self.table = t
+        self._fill(runs)
         from .display import resize_to_fit
-        resize_to_fit(self, 860, 460)
+        resize_to_fit(self, max(860, self.full_width()), 460)
+
+    def full_width(self) -> int:
+        """The window width at which every column is in sight."""
+        t = self.table
+        t.ensurePolished()
+        columns = sum(max(t.sizeHintForColumn(c), t.horizontalHeader().sectionSizeHint(c)) + 1
+                      for c in range(t.columnCount()))
+        room = self.layout().contentsMargins()
+        return (columns + 2 * t.frameWidth() + t.verticalScrollBar().sizeHint().width()
+                + room.left() + room.right() + 8)
+
+    def _fill(self, runs: list[Run]) -> None:
+        t = self.table
+        t.setRowCount(0)
+        t.setRowCount(len(runs))
+        for r, run in enumerate(runs):
+            for c, text in enumerate((run.name, when(run.started or run.finished) or "—",
+                                      "Maximum likelihood" if run.method == "ml" else "Bayesian",
+                                      run.model or "—", ENDINGS.get(run.state, run.state))):
+                t.setItem(r, c + 1, QTableWidgetItem(text))
+            open_ = QPushButton("Open")
+            open_.setToolTip(f"Show the results of {run.name}")
+            open_.clicked.connect(lambda _, x=run: (self.accept(), self.app.open_earlier_run(x)))
+            remove = QPushButton("Remove")
+            going = run.state in ACTIVE
+            remove.setEnabled(not going)
+            remove.setToolTip("This run has not ended, as far as DILAS knows. Open it to check." if going else
+                              "Take this run off the list. Its files are kept.")
+            remove.clicked.connect(lambda _, x=run: self._remove(x))
+            for c, b in ((0, open_), (6, remove)):
+                b.setProperty("role", "small")
+                b.setStyleSheet("min-width: 0; padding-left: 12px; padding-right: 12px")
+                holder = QWidget()  # keeps the button its own size in a wide column
+                row = QHBoxLayout(holder)
+                row.setContentsMargins(4, 3, 4, 3)
+                row.addWidget(b)
+                row.addStretch(1)
+                t.setCellWidget(r, c, holder)
+        self.empty.setVisible(not runs)
+
+    def _remove(self, run: Run) -> None:
+        started = when(run.started or run.finished)
+        kept = f"Its files are kept in {run.results_dir}." if run.results_dir else "Its files are kept."
+        if ask_yes_no(self, "Remove a run", f"Take {run.name}{f', started {started},' if started else ''} off this list?",
+                      f"{kept} You will not be able to open the run from DILAS again."):
+            self.app.history.remove(run.job_id)
+            self._fill(self.app.history.all())
 
 
 def failure_reason(status: dict) -> str:

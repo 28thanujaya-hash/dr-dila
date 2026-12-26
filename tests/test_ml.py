@@ -457,3 +457,18 @@ def test_a_real_iqtree_run_on_real_sequences(tmp_path):
     root = T.parse_newick(text, percent=True)
     assert all(0 <= n.support <= 1 for n in root.walk() if n.support is not None)
     assert citation.model_from_report((j / "drdila.iqtree").read_text())
+
+
+def test_a_standard_bootstrap_shows_its_replicates_and_only_the_users_own_score():
+    # The headings and scores IQ-TREE 2.4.0 writes for -b, shortened. A replicate is a search on resampled data.
+    p = mlprogress.parse_text("""===> START BOOTSTRAP REPLICATE NUMBER 1
+Iteration 10 / LogL: -5336.543 / Time: 0h:0m:0s (0h:0m:3s left)
+BEST SCORE FOUND : -5336.543
+===> START BOOTSTRAP REPLICATE NUMBER 2
+Iteration 20 / LogL: -5683.361 / Time: 0h:0m:0s (0h:0m:3s left)
+""")
+    assert (p.stage, p.replicate, p.best_score, p.seconds_left) == ("bootstrap", 2, None, None)
+    for line in ("===> START ANALYSIS ON THE ORIGINAL ALIGNMENT",
+                 "Iteration 10 / LogL: -5730.100 / Time: 0h:0m:0s (0h:0m:3s left)", "BEST SCORE FOUND : -5728.066"):
+        mlprogress.feed(p, line)
+    assert (p.stage, p.best_score, p.search_rounds) == ("search", -5728.066, 10)

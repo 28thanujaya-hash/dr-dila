@@ -9,6 +9,7 @@ from __future__ import annotations
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QHBoxLayout, QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from .. import mlprogress
 from .display import resize_to_fit
 from .widgets import FlowLayout, ask_yes_no, label, message, set_message
 
@@ -62,14 +63,15 @@ class RunWindow(QDialog):
         grid = QWidget()
         g = FlowLayout(gap=18)  # the four figures wrap onto a second line in a narrow window
         grid.setLayout(g)
-        self.values = {}
+        self.values, self.headings = {}, {}
         for key, name in (("step", "Step"), ("left", "Time left"), ("model", "Model"), ("agree", "Agreement")):
             one = QWidget()
             one.setMinimumWidth(120)  # the four figures line up in even columns
             col = QVBoxLayout(one)
             col.setContentsMargins(0, 0, 0, 0)
             col.setSpacing(0)
-            col.addWidget(label(name, "help", wrap=False))
+            self.headings[key] = label(name, "help", wrap=False)
+            col.addWidget(self.headings[key])
             w = label("", "value", wrap=False)
             self.values[key] = w
             col.addWidget(w)
@@ -113,36 +115,87 @@ class RunWindow(QDialog):
                 text += f", using {st['processes']} processor threads"
         elif state in ("queued", "modelfinder"):
             text = f"{STATES[state]} on {where}"
+        p = st.get("progress") or {}
+        if ml and state in ("modelfinder", "running"):  # IQ-TREE's own stage says more than "Running"
+            text = f"{mlprogress.STAGES.get(p.get('stage') or 'reading', 'Running')} on {where}"
         self.where.setText("Can't reach the GPU computer" if lost else text)
         self.lid.setVisible(state in ("queued", "modelfinder", "running"))
         set_message(self.lid, GPU_LOST if lost else ON_GPU if on_gpu else KEEP_AWAKE, "note")
-        p = st.get("progress") or {}
+        if ml:
+            self._show_ml(p, state, lost)
+        else:
+            self._show_bayesian(p, state, lost)
+        self.values["model"].setText(st.get("modelfinder_model") or self.app.model_name())
+        set_message(self.err, st.get("error", "") if state == "failed" else "", "error")
+        set_message(self.note, st.get("note") or "", "warning")
+        self.cancel.setEnabled(bool(self.app.job_id) and state in ("queued", "modelfinder", "running") and not lost)
+        self.cancel.setToolTip("DILAS has asked the analysis to stop" if state == "stopping" else "Stop this run")
+
+    def _name_figures(self, step: str, agree: str) -> None:
+        for key, name in (("step", step), ("agree", agree)):
+            self.headings[key].setText(name)
+
+    def _show_bar(self, part: float | None) -> None:
+        """How far the run is, from 0 to 1. None: not known. A bar that slides then says "working", where
+        0% looks stuck."""
+        self.bar.setRange(0, 0 if part is None else 1000)
+        if part is not None:
+            self.bar.setValue(int(1000 * part))
+
+    def _show_ml(self, p: dict, state: str, lost: bool) -> None:
+        """What IQ-TREE reports. It counts models, bootstrap replicates and search rounds, and it can't say how
+        many rounds the search will take."""
+        going = state in ("queued", "modelfinder", "running")
+        s = self.app.job_settings() or self.app.settings
+        stage = p.get("stage") or "reading"
+        models, of_models = p.get("models_tested") or 0, p.get("models_total")
+        replicate, rounds = p.get("replicate") or 0, p.get("search_rounds") or 0
+        part = None
+        if stage == "model":
+            name, value = "Models tested", f"{models:,} of {of_models:,}" if of_models else f"{models:,}"
+            part = min(1.0, models / of_models) if of_models and models else None
+        elif stage == "bootstrap":
+            name, value = "Bootstrap replicate", f"{replicate:,} of {s.ml_replicates:,}"
+            part = min(1.0, (replicate - 1) / s.ml_replicates) if replicate else None
+        else:
+            name, value = "Search round", f"{rounds:,}" if rounds else "not started"
+            if s.ml_runs > 1 and p.get("run"):
+                value += f" (search {p['run']} of {s.ml_runs})"
+        self._name_figures(name, "Best score (log likelihood)")
+        self.values["step"].setText(value)
+        self._show_bar(part if going else 1.0 if state in ("done", "stopped_early") else 0.0)
+        left = p.get("seconds_left")
+        self.values["left"].setText("not known" if lost or not going or left is None else
+                                    "under a minute" if left < 60 else
+                                    f"about {left // 3600} h {left % 3600 // 60} min")
+        best = p.get("best_score")
+        self.values["agree"].setText(f"{best:,.3f}" if best is not None else "none yet")
+
+    def _show_bayesian(self, p: dict, state: str, lost: bool) -> None:
+        self._name_figures("Step", "Agreement")
         g, t = p.get("generation", 0), p.get("total")
         if g or state not in ("queued", "modelfinder", "running"):
-            self.bar.setRange(0, 1000)
-            self.bar.setValue(int(1000 * g / t) if t else 0)
+            self._show_bar(g / t if t else 0.0)
         else:
-            # Nothing has been reported yet: a bar that slides says "working", where 0% looks stuck.
-            self.bar.setRange(0, 0)
+            self._show_bar(None)
         self.values["step"].setText(f"{g:,} of {t:,}" if t else
                                     "starting" if state in ("queued", "modelfinder", "running") else "not started")
         s = p.get("seconds_left")
         self.values["left"].setText("not known" if lost else
                                     f"about {s // 3600} h {s % 3600 // 60} min" if s and state == "running" else
                                     "—")
-        self.values["model"].setText(st.get("modelfinder_model") or self.app.model_name())
         a = p.get("asdsf")
         target = self.app.settings.stopval
         stop = self.app.settings.stoprule
         self.values["agree"].setText(f"{a:.4f}" + (f" (stops below {target:g})" if stop else "") if a is not None
                                      else "not measured yet")
-        set_message(self.err, st.get("error", "") if state == "failed" else "", "error")
-        set_message(self.note, st.get("note") or "", "warning")
-        self.cancel.setEnabled(bool(self.app.job_id) and state in ("queued", "modelfinder", "running") and not lost)
-        self.cancel.setToolTip("DILAS has asked the analysis to stop" if state == "stopping" else "Stop this run")
 
     def cancel_text(self) -> str:
         st = self.app.job_status
+        s = self.app.job_settings()
+        if s and s.method == "ml":
+            return ("A maximum likelihood run has no tree until it finishes. If you stop now, you will have to start "
+                    "the run again from the beginning.")
         if st.get("state") in ("queued", "modelfinder"):
             return ("No trees have been saved yet. If you stop now, you will have to start the run again "
                     "from the beginning.")
