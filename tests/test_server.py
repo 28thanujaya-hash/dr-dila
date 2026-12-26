@@ -333,6 +333,41 @@ def test_a_power_cut_is_repaired_and_the_run_carries_on(tmp_path):
     assert "carried on from step 49,000" in st["note"] and not (k / "previous-attempt-1").exists()
 
 
+MCMC = "[ID: 0]\nGen\tAvgStdDev(s)\n" + "".join(f"{g}\t0.05\n" for g in range(1000, 50001, 1000))
+
+
+@pytest.mark.parametrize("name", ["drdila.mcmc", "drdila.run1.p", "drdila.run2.t"])
+def test_zero_bytes_after_a_power_cut_are_cut_off(tmp_path, name):
+    """MrBayes crashes (exit code -11) on them; no sample is lost by removing them."""
+    j = interrupted(tmp_path)
+    (j / "drdila.mcmc").write_text(MCMC)
+    whole = (j / name).read_bytes()
+    (j / name).write_bytes(whole + b"\0" * 586)
+    seen = {}
+
+    class Watch(Job):
+        def prepare(self, resume):  # what MrBayes is about to be given
+            seen.update(resume=resume, data=(j / name).read_bytes())
+            return super().prepare(resume)
+
+    assert Watch(j, MB, IQ).run(poll=0) == "done"
+    assert seen == {"resume": True, "data": whole}
+    assert (j / f"{name}.damaged-1").read_bytes() == whole + b"\0" * 586  # nothing was deleted
+    assert not (j / "previous-attempt-1").exists()
+
+
+def test_zero_bytes_inside_a_sample_wind_the_run_back(tmp_path):
+    from drdila.server.runner import trim_damaged_ends
+    j = interrupted(tmp_path)
+    p = j / "drdila.run1.p"
+    p.write_bytes(p.read_bytes()[:-6] + b"\0" * 100)
+    assert trim_damaged_ends(j, 2) == ["drdila.run1.p"]
+    assert p.read_text().endswith("1.000000\n") and "50000" not in p.read_text()
+    assert trim_damaged_ends(j, 2) == []  # and a sound file is left alone
+    assert Job(j, MB, IQ).run(poll=0) == "done"
+    assert "carried on from step 49,000" in read_status(j)["note"]
+
+
 def test_a_run_with_nothing_worth_keeping_is_not_repaired(tmp_path):
     from drdila.server.runner import repair_previous
     j = interrupted(tmp_path)
