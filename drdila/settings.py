@@ -80,14 +80,14 @@ class AnalysisSettings:
     # the MCMC, prior, clock and GPU settings belong to the Bayesian method alone.
     method: str = "bayesian"
 
-    # Step 1: data
+    # Data
     data_type: str = "dna"
     genetic_code: str = "universal"
     outgroup: str | None = None
     exclude_sites: str = ""  # charset syntax, empty = none
     delete_taxa: list[str] = field(default_factory=list)
 
-    # Step 2: model
+    # Model
     use_modelfinder: bool = True
     model: SiteModel = field(default_factory=SiteModel)
     partitions: list[Partition] = field(default_factory=list)
@@ -101,7 +101,7 @@ class AnalysisSettings:
     calibrations: list[Calibration] = field(default_factory=list)
     stepping_stone: bool = False
 
-    # Step 3: run
+    # Run
     ngen: int = 1_000_000
     stoprule: bool = True  # DILAS default; MrBayes default is no
     stopval: float = 0.01  # DILAS default; MrBayes default is 0.05
@@ -131,7 +131,7 @@ class AnalysisSettings:
     ml_runs: int = 1  # --runs: whole tree searches from different starting trees
     ml_nstop: int = 100  # --nstop: tree search rounds without improvement before it stops
 
-    # Step 6: results
+    # Results
     burninfrac: float = 0.25
     contype: str = "halfcompat"
     conformat: str = "figtree"

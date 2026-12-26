@@ -38,11 +38,12 @@ import threading
 import time
 from dataclasses import asdict
 from pathlib import Path
+from typing import Callable
 
 from .. import iqtree_block, modelfinder, nexus, progress
 from ..reports import AutoReporter
 from .courtesy import Courtesy, Policy, idle_seconds
-from ..mrbayes_block import build
+from ..mrbayes_block import build, generations
 from ..settings import AnalysisSettings
 
 log = logging.getLogger("drdila.server")
@@ -348,11 +349,58 @@ def _background() -> dict:
     return {"start_new_session": True}
 
 
-def _stop(proc: subprocess.Popen) -> None:
+STOP_WAIT = 20.0  # seconds a polite stop is given before the run is ended outright
+
+
+def _stop(proc: subprocess.Popen, wait: float | None = None) -> None:
+    """Stop the analysis for certain.
+
+    MrBayes catches the polite signal and can carry on regardless (it ignored two on a real run on
+    2026-12-26), so after `wait` seconds the process and everything it started are ended outright.
+    Nothing is lost by that: the checkpoint and every sample written so far stay on the disk.
+    """
+    wait = STOP_WAIT if wait is None else wait
     if os.name == "nt":
         proc.terminate()
     else:
         os.killpg(proc.pid, signal.SIGTERM)
+    try:
+        proc.wait(timeout=wait)
+        return
+    except subprocess.TimeoutExpired:
+        log.warning("the analysis did not stop when asked; ending it")
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        os.killpg(proc.pid, signal.SIGKILL)
+
+
+class _CancelWatch(threading.Thread):
+    """Watches for the CANCEL file while MrBayes runs.
+
+    MrBayes writes its output in blocks, so a run can go minutes without a line. Waiting for the
+    next line to notice CANCEL made Cancel look dead for three minutes in the 2026-12-26 test.
+    This looks every second instead, and says "stopping" on screen as soon as it has asked.
+    """
+
+    def __init__(self, proc: subprocess.Popen, flag: Path, stopping: "Callable[[], None]", every: float = 1.0):
+        super().__init__(daemon=True)
+        self.proc, self.flag, self.stopping, self.every = proc, flag, stopping, every
+        self.asked = threading.Event()
+        self.done = threading.Event()
+
+    def run(self) -> None:
+        while not self.done.wait(self.every):
+            if self.flag.exists() and self.proc.poll() is None:
+                self.asked.set()
+                try:
+                    self.stopping()
+                finally:
+                    _stop(self.proc)
+                return
+
+    def finish(self) -> None:
+        self.done.set()
 
 
 def read_status(job: Path) -> dict:
@@ -515,16 +563,18 @@ class Job:
             share.start()
         p, last = progress.Progress(), 0.0
         tail: list[str] = []
+        watch = _CancelWatch(proc, self.path / "CANCEL", lambda: self.save(state="stopping"))
+        watch.start()
         for line in proc.stdout:  # type: ignore[union-attr]
             out.write(line)
             tail = (tail + [line.rstrip()])[-50:]
             progress.feed(p, line)
-            if (self.path / "CANCEL").exists():
-                _stop(proc)
+            if watch.asked.is_set():
                 break
             if time.time() - last >= poll:
                 self.save(progress=asdict(p))
                 last = time.time()
+        watch.finish()
         if share:
             share.finish()
             share.join(timeout=10)
@@ -551,6 +601,41 @@ class Job:
             return self.run(poll)
         self.save(state=state, progress=asdict(p), finished=time.time(), gpu_share=None, **extra)
         return state
+
+
+def continue_run(job: Path, ngen: int | None = None, stoprule: bool | None = None,
+                 stopval: float | None = None) -> None:
+    """Make a finished, cancelled or failed run ready to carry on from its last saved point.
+
+    MrBayes continues a run with `mcmc append=yes`, which needs a total (ngen) larger than the
+    steps already done; a stop rule that has already been met would stop it again at the next
+    check, so the Results screen offers "At the new total" as well. Nothing is deleted here:
+    the settings the run started with are kept, with only the new total and stopping changed,
+    and the job is marked unfinished so that the service picks it up again.
+    """
+    used = job / "settings.used.json"
+    src = used if used.exists() else job / "settings.json"
+    s = AnalysisSettings.from_dict(json.loads(src.read_text()))
+    st = read_status(job)
+    done = int((st.get("progress") or {}).get("generation") or 0)
+    if ngen is not None:
+        if ngen <= done:
+            raise ValueError(f"The new total must be more than the {done:,} steps already done.")
+        s.ngen = ngen
+    if stoprule is not None:
+        s.stoprule = stoprule
+    if stopval is not None:
+        s.stopval = stopval
+    _write_json(used, s.to_dict())
+    keep = {k: v for k, v in st.items()
+            if k not in ("error", "log_tail", "note", "auto_resumes", "fresh_restarts", "finished")}
+    keep["state"] = "running"
+    keep["continued"] = True
+    keep["progress"] = {**(st.get("progress") or {}), "finished": False, "stopped_early": False,
+                        "total": generations(s)}
+    _write_json(job / "status.json", keep)
+    (job / "CANCEL").unlink(missing_ok=True)
+    (job / "READY").touch()
 
 
 def next_job(jobs: Path) -> Path | None:

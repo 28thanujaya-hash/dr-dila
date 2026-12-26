@@ -456,3 +456,72 @@ def test_recover_picks_the_attempt_that_got_furthest(tmp_path):
     assert "step 1,354,000" in recover(j)
     assert "[generation: 1354000]" in (j / "drdila.ckp").read_text()
     assert (j / "previous-attempt-2").is_dir()  # the lesser one is left where it is
+
+
+# ---------- continuing a run that has ended ----------
+
+def test_continue_run_asks_for_more_steps_and_restarts_the_job(tmp_path):
+    from drdila.server.runner import continue_run
+    j = make_job(tmp_path, use_modelfinder=False)
+    (j / "status.json").write_text(json.dumps({"state": "done", "finished": 1.0, "error": "none",
+                                               "progress": {"generation": 100000, "total": 100000,
+                                                            "finished": True}}))
+    (j / "CANCEL").write_text("")
+    (j / "READY").unlink()
+    continue_run(j, ngen=500000, stoprule=False, stopval=None)
+    used = json.loads((j / "settings.used.json").read_text())
+    st = read_status(j)
+    assert used["ngen"] == 500000 and used["stoprule"] is False
+    assert st["state"] == "running" and st["continued"] is True
+    assert st["progress"]["total"] == 500000 and not st["progress"]["finished"]
+    assert not st.get("error") and st.get("finished") in (0, None)
+    assert not (j / "CANCEL").exists() and (j / "READY").exists()  # the service picks it up again
+
+
+def test_continue_run_refuses_a_total_the_run_has_already_passed(tmp_path):
+    """MrBayes itself errors when the new total is not past the steps already done."""
+    from drdila.server.runner import continue_run
+    j = make_job(tmp_path, use_modelfinder=False)
+    (j / "status.json").write_text(json.dumps({"state": "done", "progress": {"generation": 100000}}))
+    for total in (50000, 100000):
+        with pytest.raises(ValueError):
+            continue_run(j, ngen=total)
+    continue_run(j, ngen=100001)  # one more step is enough
+
+
+def test_continue_run_keeps_the_settings_the_run_really_used(tmp_path):
+    from drdila.server.runner import continue_run
+    j = make_job(tmp_path, use_modelfinder=False, nchains=4)
+    used = AnalysisSettings(ngen=100000, outgroup="Mouse", nchains=8, use_modelfinder=False)
+    (j / "settings.used.json").write_text(json.dumps(used.to_dict()))
+    (j / "status.json").write_text(json.dumps({"state": "stopped_early", "progress": {"generation": 40000}}))
+    continue_run(j, ngen=200000, stoprule=True, stopval=0.05)
+    again = json.loads((j / "settings.used.json").read_text())
+    assert again["nchains"] == 8  # the model it actually ran with, not the one on the Home screen
+    assert again["stopval"] == 0.05 and again["ngen"] == 200000
+
+
+def test_cancel_ends_an_analysis_that_ignores_the_polite_stop(tmp_path):
+    """MrBayes catches the polite signal and can carry on: DILAS ends it rather than waiting."""
+    import subprocess
+    import sys
+    from drdila.server.runner import _CancelWatch
+    code = ("import signal, time\n"
+            "signal.signal(signal.SIGTERM, lambda *a: None)\n"  # as MrBayes does
+            "time.sleep(60)\n")
+    import drdila.server.runner as R
+    was, R.STOP_WAIT = R.STOP_WAIT, 1.0
+    proc = subprocess.Popen([sys.executable, "-c", code], start_new_session=True)
+    flag = tmp_path / "CANCEL"
+    said = []
+    watch = _CancelWatch(proc, flag, lambda: said.append("stopping"), every=0.05)
+    watch.start()
+    flag.write_text("")
+    try:
+        assert proc.wait(timeout=20) != 0  # it was ended, not left running
+    finally:
+        R.STOP_WAIT = was
+        watch.finish()
+        if proc.poll() is None:
+            proc.kill()
+    assert said == ["stopping"]  # and the screen was told as soon as the stop was asked for

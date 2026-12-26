@@ -1,6 +1,10 @@
-"""DILAS main window: a step bar, the six screens, and the GPU computer status.
+"""DILAS's main window: the Home screen, and the results of the last run.
 
 Start it with:  python -m drdila.app
+
+The window holds one screen at a time. Home has every setting and the Start button; Start opens
+the run in a window of its own and locks Home behind it, with a "Running" button where Start
+was. When the run ends, its results take over the main window.
 """
 
 from __future__ import annotations
@@ -8,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -18,26 +23,32 @@ from PyQt5.QtWidgets import (
     QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from .. import citation, clockrate, credits, nexus, reports, updates
+from .. import citation, clockrate, credits, iqtree_block, names, nexus, reports, settings as settings_mod, updates, verdict
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from ..client.local import ACTIVE, LocalComputer
-from .display import TextSize, follow_display_scaling, resize_to_fit
-from .treeview import open_tree_file
+from ..history import History, Run
 from ..mrbayes_block import build
 from ..settings import AnalysisSettings
 from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
-from .pages import DataPage, ModelPage, ResultsPage, ReviewPage, RunningPage, RunPage
-from .widgets import ACCENT, Artwork, StepButton, Switch, ask_yes_no, label
+from .display import TextSize, follow_display_scaling, resize_to_fit
+from .home import HomePage
+from .notice import AboutBox, Prefs, ReportNotice, report_text, safe_error
+from .results import EarlierRuns, ResultsPage
+from .runwindow import RunWindow
+from .treeview import open_tree_file
+from .widgets import ACCENT, Artwork, FlowLayout, Switch, ask_yes_no, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
 CURRENT = HOME / "current_job.json"
+RUNS = HOME / "runs.json"
+PREFS = HOME / "prefs.json"
 RESULTS = Path.home() / "DILAS results"
-STEPS = ["Data", "Model", "Settings", "Review", "Running", "Results"]
-MIN_HEIGHT = 420  # below this there is no room left for the settings
-COLUMN = 1000  # the widest the settings get
-ICON = Path(__file__).parent / "assets"  # drdila.png and drdila.ico (scripts/make_icon.py)
+RUN_NAME = names.SHOWN  # what the run's own files are called in the results folder
+MIN_HEIGHT = 420
+ICON = Path(__file__).parent / "assets"
+EXAMPLE_ERROR = 'Could not open file "[removed]"'
 
 
 class _Sig(QObject):
@@ -45,12 +56,25 @@ class _Sig(QObject):
 
 
 class _Task(QRunnable):
-    """Run slow network work off the screen thread."""
+    """Run slow network work off the screen thread.
 
-    def __init__(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]):
+    The task and its signal must stay alive until the answer has been handed to the screen.
+    Qt deletes a finished QRunnable by itself, and with it the signal the answer travels on, so
+    the answer can be lost on the way: switch that off, and hold the task in `keep` until its
+    callback has run (build 91 dropped results coming back from the GPU computer this way).
+    """
+
+    def __init__(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None], keep: set):
         super().__init__()
-        self.fn, self.sig = fn, _Sig()
-        self.sig.done.connect(cb)
+        self.setAutoDelete(False)
+        self.fn, self.cb, self.keep = fn, cb, keep
+        self.sig = _Sig()
+        self.sig.done.connect(self._answer)
+        keep.add(self)
+
+    def _answer(self, result: Any, error: Any) -> None:  # on the screen thread
+        self.keep.discard(self)
+        self.cb(result, error)
 
     def run(self) -> None:
         try:
@@ -68,39 +92,73 @@ class MainWindow(QMainWindow):
         self.remote = gpu or GpuComputer()
         self.local = local or LocalComputer()
         self.use_gpu = (gpu is not None or Config.load().use_gpu) if use_gpu is None else use_gpu
-        self.job_on_gpu = self.use_gpu  # where the current run is, which may differ from the switch
+        self.job_on_gpu = self.use_gpu
         self.run_async = run_async
         self.pool = QThreadPool.globalInstance()
+        self.tasks: set = set()  # background work still on its way back
         self.settings = AnalysisSettings()
         self.alignment: nexus.Alignment | None = None
         self.alignment_path: str | None = None
-        self.start_tree: str | None = None
         self.alignment_error: str | None = None
+        self.start_tree: str | None = None
         self.reachable = True
         self.job_id: str | None = None
         self.job_status: dict = {}
-        self.job_seen: bool | None = None  # did the last look at the current run work? None: not looked yet
-        self.sending = False  # a new run is on its way to its computer
+        self.job_seen: bool | None = None
+        self.sending = False
         self.results_dir: str | None = None
-        self.seen = {0}
+        self.run_window: RunWindow | None = None
+        self.sent_once = False
+        self.reported: set[str] = set()  # runs whose failure has already been reported
+        self.history = History(RUNS)
+        self.prefs = Prefs.load(PREFS)
         self._loading = False
 
         self.setWindowTitle("DILAS")
-        resize_to_fit(self, 900, 820)
-        self.setMinimumHeight(MIN_HEIGHT)  # the smallest width follows from the buttons, at any text size
+        resize_to_fit(self, 1120, 780)
+        self.setMinimumHeight(MIN_HEIGHT)
         root = QWidget()
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
-        # The top bar: DILAS's blue, with white name and tagline; Connect GPU and About are white with blue text.
-        topbar = QWidget()
-        topbar.setObjectName("topbar")
-        topbar.setAttribute(Qt.WA_StyledBackground, True)
-        topbar.setStyleSheet(TOPBAR_STYLE)
-        head = QHBoxLayout(topbar)
-        head.setContentsMargins(4, 2, 10, 2)
-        banner = ICON / "header.png"  # the artwork's ribbon: icon + DILAS + tagline, when it is supplied
-        if banner.exists():
-            art = Artwork(str(banner), 70, smallest=50)
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setSpacing(6)
+        self.text_size = TextSize(HOME / "display.json")
+        self._topbar(outer)
+        self.text_size.attach(self)
+
+        self.stack = QStackedWidget()
+        self.home = HomePage(self)
+        self.results = ResultsPage(self)
+        self.stack.addWidget(self.home)
+        self.stack.addWidget(self.results)
+        outer.addWidget(self.stack, 1)
+
+        self.load_settings(self.settings)
+        self.home.set_presets(self.preset_names())
+        self.home.show_alignment("", None, None)
+        self._resume_job()
+        self.refresh()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(15000)
+        self.poll()
+        if self.run_async:
+            QTimer.singleShot(300, self.first_use)
+            if updates.current_commit():  # installed copies look for a newer DILAS once at start
+                QTimer.singleShot(5000, lambda: self.check_updates(quiet=True))
+
+    # ---------------------------------------------------------------- the top bar
+    def _topbar(self, outer: QVBoxLayout) -> None:
+        bar = QWidget()
+        bar.setObjectName("topbar")
+        bar.setAttribute(Qt.WA_StyledBackground, True)
+        bar.setStyleSheet(TOPBAR_STYLE)
+        head = FlowLayout(gap=8)  # on a narrow window, or at a large text size, this wraps onto two lines
+        head.setContentsMargins(8, 2, 10, 2)
+        bar.setLayout(head)
+        banner = ICON / "header.png"
+        if banner.exists():  # the logo lockup: the mark, DILAS, and the subtitle beside it
+            art = Artwork(str(banner), 56, smallest=30)  # shrinks so the window can be made narrow
             art.setObjectName("banner_art")
             art.setToolTip(f"DILAS: {credits.TAGLINE}")
             head.addWidget(art)
@@ -108,78 +166,28 @@ class MainWindow(QMainWindow):
         else:
             logo = QLabel()
             logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(36, 36))
-            logo.setObjectName("logo")
             head.addWidget(logo)
             t = QLabel("DILAS")
             t.setStyleSheet("font-size:28px; font-weight:600; color:white;")
             head.addWidget(t)
-            # The tagline sits at the bottom right of the name, apart from it: it is not part of the brand or logo.
-            head.addSpacing(8)
             tag = label(credits.TAGLINE, "tagline", wrap=False)
-            tag.setStyleSheet("color:#d6e9f1; font-style:italic; font-size:12px; padding-bottom:4px;")
-            head.addWidget(tag, 0, Qt.AlignBottom)
+            tag.setStyleSheet("color:#d6e9f1; font-size:12px; padding-bottom:4px;")
+            head.addWidget(tag)
             self.tagline = tag
-        head.addStretch()
-        # One control that shows its own state, like a VPN or Bluetooth toggle: no status text beside it.
         self.gpu_switch = Switch("Connect GPU")
         self.gpu_switch.setChecked(self.use_gpu)
         self.gpu_switch.set_state("connecting" if self.use_gpu else "off")
         self.gpu_switch.toggled.connect(self.set_use_gpu)
         head.addWidget(self.gpu_switch)
-        about = QPushButton("About")
-        about.setObjectName("topbutton")
-        about.setToolTip("Credits, licence and what to cite")
-        about.clicked.connect(self.about)
-        head.addWidget(about)
-        outer.addWidget(topbar)
-        # Everything below the top bar is one column. In a wide window it stays readable, in the middle, instead
-        # of stretching the fields and pulling the buttons away from what they belong to.
-        column = QWidget()
-        column.setObjectName("column")
-        column.setMaximumWidth(COLUMN)
-        middle = QHBoxLayout()
-        middle.addStretch(1)
-        middle.addWidget(column, 1000)
-        middle.addStretch(1)
-        outer.addLayout(middle, 1)
-        v = QVBoxLayout(column)
-        v.setContentsMargins(0, 0, 0, 0)
-        self.banner = label(UNREACHABLE, "banner")
-        self.banner.hide()
-        v.addWidget(self.banner)
-        bar = QHBoxLayout()
-        self.step_btns = [StepButton(i, s) for i, s in enumerate(STEPS)]
-        for b in self.step_btns:
-            b.go.connect(self.show_step)
-            bar.addWidget(b)
-        v.addLayout(bar)
-        self.stack = QStackedWidget()
-        v.addWidget(self.stack, 1)
-        self.pages = [DataPage(self), ModelPage(self), RunPage(self), ReviewPage(self), RunningPage(self), ResultsPage(self)]
-        for p in self.pages:
-            self.stack.addWidget(p)
-        nav = QHBoxLayout()
-        self.back, self.next = QPushButton("← Back"), QPushButton("Next →")
-        self.next.setProperty("role", "primary")
-        self.back.clicked.connect(lambda: self.show_step(self.stack.currentIndex() - 1))
-        self.next.clicked.connect(lambda: self.show_step(self.stack.currentIndex() + 1))
-        nav.addWidget(self.back)
-        nav.addStretch()
-        nav.addWidget(self.next)
-        v.addLayout(nav)
-        self.text_size = TextSize(HOME / "display.json")
-        self.text_size.attach(self)
-
-        self.load_settings(self.settings)
-        self.pages[0].set_presets(self.preset_names())
-        self.show_step(0)
-        self._resume_job()
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.poll)
-        self.timer.start(15000)
-        self.poll()
-        if self.run_async and updates.current_commit():  # installed copies look for a newer DILAS once at start
-            QTimer.singleShot(5000, lambda: self.check_updates(quiet=True))
+        for text, tip, slot in (("Commands", "The commands DILAS sends to the program that does the analysis",
+                                 self.show_commands),
+                                ("About", "What DILAS is, the credits, the licence and what to cite", self.about)):
+            b = QPushButton(text)
+            b.setObjectName("topbutton")
+            b.setToolTip(tip)
+            b.clicked.connect(slot)
+            head.addWidget(b)
+        outer.addWidget(bar)
 
     @property
     def gpu(self):
@@ -190,6 +198,7 @@ class MainWindow(QMainWindow):
         """The computer the current run is on."""
         return self.remote if self.job_on_gpu else self.local
 
+    # ---------------------------------------------------------------- Connect GPU
     def local_reason(self) -> str | None:
         """Why the GPU computer can't be reached, when the cause is on this laptop."""
         if not hasattr(self.remote, "cfg"):  # a stand-in used by tests
@@ -205,7 +214,6 @@ class MainWindow(QMainWindow):
         self.settings.use_gpu = on
         if on:
             self.set_reachable(False, "Looking for the GPU computer…")
-            self.banner.hide()  # the switch itself says "Connecting…"
             self.gpu_switch.set_state("connecting")
             self.link_gpu()
         else:
@@ -241,38 +249,23 @@ class MainWindow(QMainWindow):
             self.set_reachable(False, pairing.summary(res))
         self.bg(lambda: pairing.check(cfg), done)
 
-    def about(self) -> None:
-        d = QDialog(self)
-        d.setWindowTitle("About DILAS")
-        v = QVBoxLayout(d)
-        top = QHBoxLayout()
-        logo = QLabel()
-        logo.setPixmap(QIcon(str(ICON / "drdila.png")).pixmap(64, 64))
-        name = QLabel("DILAS")
-        name.setStyleSheet("font-size:26px; font-weight:600;")
-        top.addWidget(logo)
-        top.addWidget(name)
-        top.addStretch()
-        v.addLayout(top)
-        t = QTextBrowser()
-        t.setOpenExternalLinks(True)
-        t.setHtml(credits.about_html())
-        v.addWidget(t)
-        h = QHBoxLayout()
-        cp = QPushButton("Copy")
-        cp.setToolTip("Copy all the references")
-        cp.clicked.connect(lambda: (copy_rich(credits.citations_text(), credits.citations_html()), cp.setText("Copied")))
-        close = QPushButton("Close")
-        close.clicked.connect(d.accept)
-        h.addWidget(cp)
-        h.addStretch()
-        h.addWidget(close)
-        v.addLayout(h)
-        resize_to_fit(d, 680, 560)
-        d.exec_()
+    def set_reachable(self, ok: bool, reason: str | None = None) -> None:
+        self.reachable = ok
+        self.gpu_switch.set_state("off" if not self.use_gpu else "connected" if ok else "offline")
+        self.home.gpu_msg.setText(reason or GPU_OFF_MESSAGE)
+        self.refresh()
 
-    # ---- background work ----
-    # ---- updates ----
+    # ---------------------------------------------------------------- background work
+    def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
+        if self.run_async:
+            self.pool.start(_Task(fn, cb, self.tasks))
+        else:
+            try:
+                cb(fn(), None)
+            except Exception as e:
+                cb(None, e)
+
+    # ---------------------------------------------------------------- updates
     def check_updates(self, quiet: bool) -> None:
         """Look for a newer DILAS. quiet: the check at start, which says nothing unless there is one."""
         gpu_on = self.use_gpu and self.reachable and hasattr(self.remote, "needs_update")
@@ -326,7 +319,7 @@ class MainWindow(QMainWindow):
         return {yes: "update", skip: "skip"}.get(box.clickedButton(), "later")
 
     def do_update(self, here: bool, there: bool) -> None:
-        busy = self.job_status.get("state") in ("queued", "modelfinder", "running")
+        busy = self.job_status.get("state") in ACTIVE
         if here and busy and not self.job_on_gpu:
             QMessageBox.information(self, "Update", "A run is going on this computer. Update after it finishes; "
                                                     "the run is not interrupted.")
@@ -343,53 +336,124 @@ class MainWindow(QMainWindow):
         else:
             laptop()
 
-    def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
-        if self.run_async:
-            self.pool.start(_Task(fn, cb))
-        else:
+    # ---------------------------------------------------------------- About, commands
+    def about(self) -> None:
+        AboutBox(self, ICON / "about.png").exec_()
+
+    def copy_citations(self) -> None:
+        copy_rich(credits.citations_text(), credits.citations_html())
+
+    def show_commands(self) -> None:
+        d = QDialog(self)
+        d.setWindowTitle("Commands")
+        self.text_size.attach(d)
+        v = QVBoxLayout(d)
+        v.addWidget(label("What DILAS sends to the program that does the analysis.", "help"))
+        t = QPlainTextEdit(self.commands(), readOnly=True)
+        v.addWidget(t, 1)
+        h = QHBoxLayout()
+        cp = QPushButton("Copy")
+        cp.setToolTip("Copy these commands")
+        cp.clicked.connect(lambda: (QApplication.clipboard().setText(t.toPlainText()), cp.setText("Copied")))
+        close = QPushButton("Close")
+        close.clicked.connect(d.accept)
+        h.addWidget(cp)
+        h.addStretch(1)
+        h.addWidget(close)
+        v.addLayout(h)
+        resize_to_fit(d, 720, 520)
+        d.exec_()
+
+    def commands(self) -> str:
+        if self.settings.method == "ml":
             try:
-                cb(fn(), None)
+                return iqtree_block.command_text(self.settings, self.alignment, run_name=RUN_NAME)
             except Exception as e:
-                cb(None, e)
+                return f"[Not ready: {e}]"
+        try:
+            block = build(self.settings, run_name=RUN_NAME, start_tree_newick=self.tree_for_run(),
+                          alignment=self.alignment)
+        except Exception as e:
+            return f"[Not ready: {e}]"
+        if self.settings.use_modelfinder and not self.settings.partitions:
+            # Say so: the model line below is a placeholder until the best model has been chosen.
+            note = ("[ The best model is chosen first, before the analysis starts. The lset and prset lines\n"
+                    "  for the model below are then replaced with the model it chooses. ]\n\n")
+            return note + block
+        return block
 
-    # ---- navigation ----
-    def show_step(self, i: int) -> None:
-        i = max(0, min(len(self.pages) - 1, i))
-        self.seen.add(i)
-        self.stack.setCurrentIndex(i)
-        self.back.setVisible(0 < i < 4)
-        self.next.setVisible(i < 3)
-        self.next.setText("Next →" if i < 3 else "")
-        self.refresh()
-
-    def go_to(self, step: int, field: str) -> None:
-        self.show_step(step - 1)
-        self.pages[step - 1].go_to(field)
-
-    # ---- settings ----
+    # ---------------------------------------------------------------- settings
     def load_settings(self, s: AnalysisSettings) -> None:
         self._loading = True
         self.settings = s
-        for p in self.pages:
-            p.load(s)
+        self.home.load(s)
         self._loading = False
         self.refresh()
 
+    def preset_names(self) -> list[str]:
+        return sorted(p.stem for p in PRESETS.glob("*.json")) if PRESETS.exists() else []
+
+    def save_preset(self, name: str) -> None:
+        name = "".join(c for c in name.strip() if c.isalnum() or c in " _-,.").strip()
+        if not name:
+            self.home.saved_msg.setText("Type a name first.")
+            return
+        if (PRESETS / f"{name}.json").exists() and not ask_yes_no(
+                self, "Save settings", f'Replace the settings called "{name}"?',
+                "The settings saved under that name are replaced by these ones."):
+            return
+        PRESETS.mkdir(parents=True, exist_ok=True)
+        (PRESETS / f"{name}.json").write_text(json.dumps(self.settings.to_dict(), indent=1))
+        self.home.saved_msg.setText(f'Saved as "{name}".')
+        self.home.set_presets(self.preset_names())
+
+    def load_preset(self, name: str | None) -> None:
+        if not name:
+            self.load_settings(AnalysisSettings(data_type=self.settings.data_type, outgroup=self.settings.outgroup,
+                                                method=self.settings.method))
+            return
+        s = AnalysisSettings.from_dict(json.loads((PRESETS / f"{name}.json").read_text()))
+        s.data_type, s.outgroup = self.settings.data_type, self.settings.outgroup  # these belong to the file
+        self.load_settings(s)
+
+    # ---------------------------------------------------------------- the data
+    def set_alignment(self, path: str) -> None:
+        try:
+            self.alignment = nexus.read(Path(path).read_text(errors="replace"))
+            err = None
+        except (OSError, nexus.AlignmentError) as e:
+            self.alignment, err = None, str(e)
+        self.alignment_path, self.alignment_error = path, err
+        if self.alignment:
+            d = self.home.dtype
+            d.setCurrentIndex(d.findData(self.alignment.guess_data_type()))
+        self.home.show_alignment(path, self.alignment, err)
+        self.refresh()
+
+    def set_start_tree(self, path: str) -> None:
+        self.start_tree = Path(path).read_text().strip()
+        self.refresh()
+
+    def tree_for_run(self) -> str | None:
+        """The start tree, only while 'A tree I provide' is chosen."""
+        return self.start_tree if self.settings.start_tree == "user" else None
+
+    # ---------------------------------------------------------------- checks
     def issues(self) -> list[Issue]:
         out = []
-        if not self.alignment:
-            out.append(Issue(ERROR, STEP_DATA, "alignment", self.alignment_error or "Choose an aligned sequence file."))
-        elif self.settings.outgroup and self.settings.outgroup not in [self.alignment.renamed.get(n, n) for n in self.alignment.names]:
-            out.append(Issue(ERROR, STEP_DATA, "outgroup", "The outgroup isn't one of the sequences in the file."))
         s = self.settings
+        if not self.alignment:
+            out.append(Issue(ERROR, STEP_DATA, "alignment", self.alignment_error or "Open a sequence file to begin."))
+        elif s.outgroup and s.outgroup not in [self.alignment.renamed.get(n, n) for n in self.alignment.names]:
+            out.append(Issue(ERROR, STEP_DATA, "outgroup", "The outgroup isn't one of the sequences in the file."))
         if s.start_tree == "user" and not self.start_tree:
             out.append(Issue(ERROR, 3, "start_tree", "Choose a start tree file, or set Starting tree back to Random."))
-        names = set()
+        known = set()
         if self.alignment:
-            names = set(self.alignment.names) | {self.alignment.renamed.get(n, n) for n in self.alignment.names}
+            known = set(self.alignment.names) | {self.alignment.renamed.get(n, n) for n in self.alignment.names}
         if s.start_tree == "user" and self.start_tree and self.alignment:
             tree = nexus.newick_taxa(self.start_tree)
-            unknown = [n for n in tree if n not in names]
+            unknown = [n for n in tree if n not in known]
             kept = [n for n in self.alignment.names if self.alignment.renamed.get(n, n) not in s.delete_taxa]
             missing = [self.alignment.renamed.get(n, n) for n in kept
                        if n not in tree and self.alignment.renamed.get(n, n) not in tree]
@@ -403,37 +467,37 @@ class MainWindow(QMainWindow):
                 out.append(Issue(ERROR, 3, "start_tree", "The start tree has groups of three or more branches joined at one "
                                  "point. The analysis needs a fully resolved (bifurcating) start tree."))
         if self.alignment:
-            out += self._name_checks(names)
+            out += self._name_checks(known)
         if s.clock and self.alignment:
             groups = {k.name for k in s.constraints}
-            bad = [c.target for c in s.calibrations if c.target.strip() and c.target not in names | groups]
+            bad = [c.target for c in s.calibrations if c.target.strip() and c.target not in known | groups]
             if bad:
                 out.append(Issue(ERROR, 2, "calibrations", f"'{bad[0]}' isn't a sequence name or group1, so it can't "
-                                 "be dated. Use a sequence name, or group1 for the group under 'Keep these sequences together'."))
+                                 "be dated. Use a sequence name, or group1 for the group under 'Keep as one group'."))
             elif s.calibrations and s.clock_rate_prior == clockrate.AUTO:
                 r = clockrate.auto_rate(self.alignment, s.data_type, s.calibrations)
                 out.append(Issue(NOTE, 2, "clock_rate_prior", f"Clock rate is chosen automatically: a broad prior centred on "
                                  f"about {r:.3g} substitutions per site per time unit, from your sequences and oldest "
-                                 "calibration. Change it under Advanced: dated tree if you know your rate." if r else
+                                 "calibration." if r else
                                  "Clock rate: the calibrations' ages couldn't be read, so the rate stays fixed at 1. "
-                                 "Choose a clock rate under Advanced: dated tree."))
+                                 "Choose a clock rate instead."))
         return out + check(s)
 
-    def _name_checks(self, names: set[str]) -> list[Issue]:
-        """Names and sites typed by hand must exist in the file (dry run 2, fault 5)."""
+    def _name_checks(self, known: set[str]) -> list[Issue]:
+        """Names and sites typed by hand must exist in the file."""
         s, out = self.settings, []
-        unknown = [n for n in s.delete_taxa if n not in names]
+        unknown = [n for n in s.delete_taxa if n not in known]
         if unknown:
             out.append(Issue(ERROR, STEP_DATA, "delete_taxa", f"'{unknown[0]}' isn't a sequence in the file. "
                              "Check the spelling (spaces in names are written as _)."))
         for k in s.constraints:
-            bad = [n for n in k.taxa if n not in names]
+            bad = [n for n in k.taxa if n not in known]
             if bad:
                 out.append(Issue(ERROR, 2, "constraints", f"'{bad[0]}' isn't a sequence in the file. Check the spelling "
                                  "(spaces in names are written as _)."))
             elif set(k.taxa) & set(s.delete_taxa):
                 out.append(Issue(ERROR, 2, "constraints", f"'{sorted(set(k.taxa) & set(s.delete_taxa))[0]}' is in the group "
-                                 "but is also left out on the Data step. Remove it from one of them."))
+                                 "but is also left out above. Remove it from one of them."))
         nums = [int(x) for x in re.findall(r"\d+", re.sub(r"\\\d+", "", s.exclude_sites))]  # "1-30\3": \3 is a step
         if s.exclude_sites.strip() and not re.fullmatch(r"[\d\s\-\\]+", s.exclude_sites.strip()):
             out.append(Issue(ERROR, STEP_DATA, "exclude_sites", "Sites to leave out: use numbers and ranges such as 1-30 45 100-120."))
@@ -442,102 +506,139 @@ class MainWindow(QMainWindow):
                              f"which has {self.alignment.nchar:,} sites."))
         return out
 
-    def tree_for_run(self) -> str | None:
-        """The start tree, only while 'A tree I provide' is chosen."""
-        return self.start_tree if self.settings.start_tree == "user" else None
-
+    # ---------------------------------------------------------------- what is shown
     def refresh(self) -> None:
-        if self._loading or not hasattr(self, "pages"):
+        if self._loading or not hasattr(self, "home"):
             return
-        for p in self.pages:
-            p.store(self.settings)
+        before = self.settings.method
+        self.home.store(self.settings)
+        if self.settings.method != before:
+            # Each method has its own model list, and Connect GPU belongs to the Bayesian one.
+            settings_mod.switch_method(self.settings, self.settings.method)
+            self._loading = True
+            self.home.load(self.settings)
+            self._loading = False
+            self.home.store(self.settings)
+            if self.use_gpu and self.settings.method == "ml":
+                self.gpu_switch.setChecked(False)
         self.settings.use_gpu = self.use_gpu
         issues = self.issues()
-        bad = {i.step for i in issues if i.level == ERROR}
-        cur = self.stack.currentIndex()
-        for i, b in enumerate(self.step_btns):
-            b.mark("cur" if i == cur else "done" if i in self.seen and i < 4 else "", (i + 1) in bad and i in self.seen)
-        for p in self.pages:
-            p.refresh()
-            p.show_issues(issues)
-        self.pages[3].show_review(issues, self.summary(), self.commands(), self.reachable or not self.use_gpu, self.use_gpu,
-                                  self.start_blocked())
+        self.home.refresh()
+        self.home.show_issues(issues)
+        running = self.run_active()
+        self.home.lock(running, running)
+        ml = self.settings.method == "ml"
+        self.gpu_switch.setEnabled(not ml and not running)
+        lost = self.use_gpu and not self.reachable and not ml
+        self.home.gpu_msg.setVisible(lost and not running)
+        blocked = self.start_blocked()
+        ready = (not any(i.level == ERROR for i in issues) and not lost
+                 and self.home.og_chosen())
+        self.home.start.setEnabled(ready and not blocked)
+        self.home.start.setToolTip("Start the run on the GPU computer" if self.use_gpu and not ml else
+                                   "Start the run on this computer")
+        self.home.where.setText(self.home.where.text())
+        self.home.ready.setText("" if running else
+                                "Open a sequence file to begin." if not self.alignment else
+                                "Choose the outgroup to begin." if not self.home.og_chosen() else
+                                "Waiting for the GPU computer." if lost else
+                                blocked or "✓ Ready to start")
+        self.home.where.setText("Click the button to see the run." if running else
+                                "" if not ready else
+                                "Runs on this computer, on its processor." if ml else
+                                "Runs on the GPU computer. You can close the laptop." if self.use_gpu else
+                                "Runs on this computer. Keep the lid open until it ends.")
+        if self.run_window is not None and self.run_window.isVisible():
+            self.run_window.show_status(self.job_status)
 
-    def summary(self) -> list[tuple[str, str, int]]:
-        s, a = self.settings, self.alignment
-        model = ("Chosen automatically" if s.use_modelfinder and not s.partitions else
-                 s.model.protein_model.upper() if s.data_type == "protein" else s.model.dna_model)
-        return [
-            ("Data", f"{Path(self.alignment_path).name} · {len(a.names):,} sequences · {s.data_type}" if a else "No file chosen", 0),
-            ("Outgroup", s.outgroup or "None", 0),
-            ("Model", f"{model} · rates {s.model.rates}", 1),
-            ("Partitions", f"{len(s.partitions)}" if s.partitions else "None", 1),
-            ("Dated tree", f"{s.clock_model} clock · {len(s.calibrations)} calibration(s) · rate "
-             f"{clockrate.resolve(s.clock_rate_prior, a, s.data_type, s.calibrations)}" if s.clock else "No", 1),
-            ("Run length", f"{s.ngen:,} steps" + (", full length (model comparison)" if s.stepping_stone else
-                                                  f", stop early at {s.stopval}" if s.stoprule else ""), 2),
-            ("Runs × chains", f"{s.nruns} × {s.nchains}", 2),
-            ("Tree saved every", f"{s.samplefreq:,} steps", 2),
-            ("Computer", f"GPU computer, {s.beagle_precision} precision" if self.use_gpu else
-             "This computer (processor only)", 2),
-            ("Random seed", str(s.seed) if s.seed is not None else "Random, recorded with the results", 2),
-        ]
+    def model_name(self) -> str:
+        s = self.settings
+        if self.job_status.get("modelfinder_model"):
+            return self.job_status["modelfinder_model"]
+        if s.partitions:
+            return "One per part"
+        if s.use_modelfinder:
+            return "chosen for you"
+        return s.model.protein_model.upper() if s.data_type == "protein" else s.model.dna_model
 
-    def commands(self) -> str:
-        try:
-            return build(self.settings, run_name="DILAS", start_tree_newick=self.tree_for_run(), alignment=self.alignment)
-        except Exception as e:
-            return f"[Not ready: {e}]"
+    def run_file_name(self) -> str:
+        run = self.history.get(self.job_id or "")
+        return run.name if run else Path(self.alignment_path or "run").name
 
-    # ---- data ----
-    def set_alignment(self, path: str) -> None:
-        try:
-            self.alignment = nexus.read(Path(path).read_text(errors="replace"))
-            err = None
-        except (OSError, nexus.AlignmentError) as e:
-            self.alignment, err = None, str(e)
-        self.alignment_path, self.alignment_error = path, err
-        if self.alignment:
-            self.pages[0].dtype.setCurrentIndex(self.pages[0].dtype.findData(self.alignment.guess_data_type()))
-        self.pages[0].show_alignment(path, self.alignment, err)
+    def job_settings(self) -> AnalysisSettings | None:
+        run = self.history.get(self.job_id or "")
+        return AnalysisSettings.from_dict(run.settings) if run and run.settings else None
+
+    # ---------------------------------------------------------------- starting and following a run
+    def run_active(self) -> bool:
+        """The current run hasn't ended, as far as DILAS knows."""
+        return bool(self.job_id) and self.job_status.get("state", "queued") in ACTIVE
+
+    def start_blocked(self) -> str:
+        """Why Start is off: DILAS follows one run, so a second Start would hide the first."""
+        if self.sending:
+            return "The run is being sent."
+        if self.run_active() and self.job_seen is not False:
+            where = "the GPU computer" if self.job_on_gpu else "this computer"
+            return f"A run is already going on {where}."
+        return ""
+
+    def confirm_leave_run(self) -> bool:
+        where = "the GPU computer" if self.job_on_gpu else "this computer"
+        return ask_yes_no(self, "Start", "Are you sure you want to start a new run?",
+                          f"DILAS can't check your earlier run on {where}. It may still be going.\n\nIf you start a "
+                          "new run, DILAS will show only the new one.")
+
+    def start_run(self) -> None:
         self.refresh()
-
-    def set_start_tree(self, path: str) -> None:
-        self.start_tree = Path(path).read_text().strip()
-        self.refresh()
-
-    # ---- saved settings ----
-    def preset_names(self) -> list[str]:
-        return sorted(p.stem for p in PRESETS.glob("*.json")) if PRESETS.exists() else []
-
-    def save_preset(self, name: str) -> None:
-        name = "".join(c for c in name.strip() if c.isalnum() or c in " _-,.").strip()
-        rp = self.pages[3]
-        if not name:
-            rp.saved.setText("Type a name first.")
+        if not self.alignment_path or self.start_blocked():
             return
-        PRESETS.mkdir(parents=True, exist_ok=True)
-        (PRESETS / f"{name}.json").write_text(json.dumps(self.settings.to_dict(), indent=1))
-        rp.saved.setText(f'Saved as "{name}". Load it on step 1 next time.')
-        self.pages[0].set_presets(self.preset_names())
-
-    def load_preset(self, name: str | None) -> None:
-        if not name:
-            self.load_settings(AnalysisSettings(data_type=self.settings.data_type, outgroup=self.settings.outgroup))
+        if self.run_active() and not (self.confirm_leave_run() and not self.start_blocked()):
             return
-        s = AnalysisSettings.from_dict(json.loads((PRESETS / f"{name}.json").read_text()))
-        s.data_type, s.outgroup = self.settings.data_type, self.settings.outgroup  # these belong to the file
-        self.load_settings(s)
-
-    # ---- the GPU computer ----
-    def set_reachable(self, ok: bool, reason: str | None = None) -> None:
-        self.reachable = ok
-        gpu = self.use_gpu
-        self.banner.setText(reason or UNREACHABLE)
-        self.banner.setVisible(gpu and not ok)
-        # Nothing is shown while Connect GPU is off: running on this computer is just the default.
-        self.gpu_switch.set_state("off" if not gpu else "connected" if ok else "offline")
+        path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
+        on_gpu, computer = self.use_gpu, self.gpu
+        self.results_dir = None  # a new run: its results replace the last run's
+        self.sending = True
+        self.sent_once = False
         self.refresh()
+
+        def done(job_id, err):
+            self.sending = False
+            self.refresh()
+            if isinstance(err, (Unreachable, NotReady)):
+                QMessageBox.warning(self, "DILAS", str(err))
+                if isinstance(err, Unreachable):
+                    self.set_reachable(False)
+                return
+            if err:
+                QMessageBox.critical(self, "DILAS", f"The run couldn't be sent: {err}")
+                return
+            self.job_id, self.job_on_gpu = job_id, on_gpu
+            HOME.mkdir(parents=True, exist_ok=True)
+            CURRENT.write_text(json.dumps({"job_id": job_id, "on_gpu": on_gpu, "settings": s.to_dict()}))
+            self.history.save(Run(job_id=job_id, on_gpu=on_gpu, file=str(path), settings=s.to_dict(),
+                                  state="queued", started=time.time()))
+            self.on_status({"state": "queued"})
+            self.show_run_window()
+        self.bg(lambda: computer.submit(path, s, tree), done)
+
+    def _resume_job(self) -> None:
+        """Pick the last run up again when DILAS is opened, with its file and settings."""
+        try:
+            d = json.loads(CURRENT.read_text())
+            self.job_id = d["job_id"]
+            self.job_on_gpu = bool(d.get("on_gpu", True))
+            self._loading = True
+            self.settings = AnalysisSettings.from_dict(d.get("settings", {}))
+            self.home.load(self.settings)
+            self._loading = False
+        except (FileNotFoundError, KeyError, json.JSONDecodeError, OSError):
+            return
+        run = self.history.get(self.job_id or "")
+        if run and run.file and Path(run.file).exists():
+            self.set_alignment(run.file)
+        if run and run.results_dir and Path(run.results_dir).exists():
+            self.results_dir = run.results_dir
 
     def poll(self) -> None:
         def work():
@@ -559,80 +660,27 @@ class MainWindow(QMainWindow):
                 self.on_status(st)
         self.bg(work, done)
 
-    def run_active(self) -> bool:
-        """The current run hasn't ended, as far as DILAS knows (a run it hasn't looked at yet counts as going)."""
-        return bool(self.job_id) and self.job_status.get("state", "queued") in ACTIVE
-
-    def start_blocked(self) -> str:
-        """Why Start is off: DILAS follows one run, so a second Start would hide the first. Empty if it may start.
-        When the run's computer can't be reached, Start stays on and start_run asks first."""
-        if self.sending:
-            return "The run is being sent."
-        if self.run_active() and self.job_seen is not False:
-            where = "the GPU computer" if self.job_on_gpu else "this computer"
-            return (f"A run is already going on {where}, so a new one can't start yet. Wait until it finishes, "
-                    "or cancel it on the Running screen.")
-        return ""
-
-    def confirm_leave_run(self) -> bool:
-        where = "the GPU computer" if self.job_on_gpu else "this computer"
-        return ask_yes_no(self, "Start", "Are you sure you want to start a new run?",
-                          f"DILAS can't check your earlier run on {where}. It may still be going.\n\nIf you start a new "
-                          "run, DILAS will show only the new one. The progress and results of the earlier run will no "
-                          "longer appear here.")
-
-    def start_run(self) -> None:
-        self.refresh()
-        if not self.alignment_path or self.start_blocked():
-            return
-        if self.run_active() and not (self.confirm_leave_run() and not self.start_blocked()):
-            return
-        path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
-        on_gpu, computer = self.use_gpu, self.gpu
-        self.results_dir = None  # a new run: its results replace the last run's
-        self.pages[5].show_results(None)
-        self.sending = True
-        self.refresh()
-
-        def done(job_id, err):
-            self.sending = False
-            self.refresh()
-            if isinstance(err, (Unreachable, NotReady)):
-                QMessageBox.warning(self, "DILAS", str(err))
-                if isinstance(err, Unreachable):
-                    self.set_reachable(False)
-                return
-            if err:
-                QMessageBox.critical(self, "DILAS", f"The job couldn't be sent: {err}")
-                return
-            self.job_id, self.job_on_gpu = job_id, on_gpu
-            HOME.mkdir(parents=True, exist_ok=True)
-            CURRENT.write_text(json.dumps({"job_id": job_id, "on_gpu": on_gpu, "settings": s.to_dict()}))
-            self.on_status({"state": "queued"})
-            self.show_step(4)
-        self.bg(lambda: computer.submit(path, s, tree), done)
-
-    def _resume_job(self) -> None:
-        try:
-            d = json.loads(CURRENT.read_text())
-            self.job_id = d["job_id"]
-            self.job_on_gpu = bool(d.get("on_gpu", True))  # runs before this switch existed were all on the GPU
-            self._loading = True
-            self.settings = AnalysisSettings.from_dict(d.get("settings", {}))
-            for p in self.pages:
-                p.load(self.settings)
-            self._loading = False
-        except (FileNotFoundError, KeyError, json.JSONDecodeError):
-            pass
-
     def on_status(self, st: dict) -> None:
-        was = self.start_blocked()
+        was, before = self.start_blocked(), self.job_status.get("state")
         self.job_status, self.job_seen = st, True
-        self.pages[4].show_status(st)
-        if self.start_blocked() != was:
-            self.refresh()  # Start goes off when a run begins, and on again when it ends
-        if st.get("state") in ("done", "stopped_early") and not self.results_dir:
-            self.fetch_results()
+        state = st.get("state", "queued")
+        ended = state not in ACTIVE
+        if self.job_id:
+            self.history.update(self.job_id, state=state, model=st.get("modelfinder_model") or self.model_name(),
+                                finished=st.get("finished") or (time.time() if ended else 0))
+        if self.run_window is not None and self.run_window.isVisible():
+            self.run_window.show_status(st)
+        if state != before and ended:
+            if state in ("done", "stopped_early"):
+                self.fetch_results()  # the results screen opens once they are here
+            else:
+                self.show_results_screen()
+            if self.run_window is not None:
+                self.run_window.close()
+        if state == "failed" and state != before:
+            self.report_failure()
+        if self.start_blocked() != was or state != before:
+            self.refresh()
 
     def cancel_run(self) -> None:
         if not self.job_id:
@@ -640,42 +688,180 @@ class MainWindow(QMainWindow):
 
         def done(_, err):
             if err:
-                QMessageBox.warning(self, "Cancel run", "The run could not be cancelled, so it may still be going. "
+                QMessageBox.warning(self, "Stop the run", "The run could not be stopped, so it may still be going. "
                                     f"Try again in a few minutes.\n\nReason: {err}")
             self.poll()
         self.bg(lambda: self.job_computer().cancel(self.job_id), done)
 
+    def continue_run(self) -> None:
+        """Carry on with the run that is shown, from its last saved point."""
+        if not self.job_id:
+            return
+        ended = self.job_status.get("state") in ("cancelled", "failed")
+        total = None if ended else self.results.new_total()
+        stopval = None if ended else self.results.stopping.currentData()
+        job, computer = self.job_id, self.job_computer()
+
+        def done(_, err):
+            if err:
+                QMessageBox.warning(self, "Continue", f"The run couldn't be continued: {err}")
+                return
+            self.results_dir = None
+            self.job_status = {**self.job_status, "state": "running"}
+            self.stack.setCurrentWidget(self.home)
+            self.show_run_window()
+            self.poll()
+        self.bg(lambda: computer.continue_run(job, total, None if ended else stopval is not None, stopval), done)
+
     def fetch_results(self) -> None:
         job = self.job_id
-        dest = RESULTS / (Path(self.alignment_path or "run").stem + f" {job}")
+        run = self.history.get(job or "")
+        stem = Path(run.file).stem if run and run.file else Path(self.alignment_path or "run").stem
+        dest = RESULTS / f"{stem} {job}"
 
         def done(files, err):
             if err:
                 return
             self.results_dir = str(dest)
-            self.pages[5].show_results(self.results_dir)
-            self.show_step(5)
+            if job:
+                self.history.update(job, results_dir=str(dest))
+            self.show_results_screen()
         self.bg(lambda: self.job_computer().fetch_results(job, dest), done)
 
+    # ---------------------------------------------------------------- the screens
+    def show_run_window(self) -> None:
+        if self.run_window is None:
+            self.run_window = RunWindow(self, self)
+            self.run_window.closed.connect(self.refresh)
+        self.stack.setCurrentWidget(self.home)
+        self.run_window.show_status(self.job_status)
+        self.run_window.show()
+        self.run_window.raise_()
+        self.run_window.activateWindow()
+        self.refresh()
+
+    def checks(self) -> verdict.Checks:
+        p = self.job_status.get("progress") or {}
+        return verdict.checks_of(self.results_dir, p.get("asdsf"), RUN_NAME)
+
+    def show_results_screen(self) -> None:
+        self.results.show_run(self.history.get(self.job_id or ""), self.job_status, self.checks(),
+                              self.model_name(), self.prefs.on, self.sent_once)
+        self.stack.setCurrentWidget(self.results)
+
+    def go_home(self, keep: bool) -> None:
+        """Home keeps this run's settings; New run empties the screen. Neither runs anything."""
+        if not keep:
+            self.job_id, self.job_status, self.results_dir = None, {}, None
+            self.alignment, self.alignment_path, self.alignment_error = None, None, None
+            self.start_tree = None
+            self.home.path.setText("")
+            self.home.show_alignment("", None, None)
+            self.load_settings(AnalysisSettings(method=self.settings.method))
+        self.stack.setCurrentWidget(self.home)
+        self.refresh()
+
+    def show_earlier_runs(self) -> None:
+        EarlierRuns(self, self.history.all()).exec_()
+
+    def open_earlier_run(self, run: Run) -> None:
+        """Show an earlier run again, with the settings it used."""
+        self.job_id, self.job_on_gpu = run.job_id, run.on_gpu
+        self.results_dir = run.results_dir if run.results_dir and Path(run.results_dir).exists() else None
+        self.load_settings(AnalysisSettings.from_dict(run.settings) if run.settings else AnalysisSettings())
+        if run.file and Path(run.file).exists():
+            self.set_alignment(run.file)
+        try:
+            self.job_status = self.job_computer().status(run.job_id)
+        except Exception:
+            self.job_status = {"state": run.state, "progress": {}}
+        if self.job_status.get("state") in ACTIVE:
+            self.show_run_window()
+        else:
+            self.show_results_screen()
+
+    def open_result(self, what: str) -> None:
+        if not self.results_dir:
+            return
+        p = Path(self.results_dir)
+        if what == "tree":
+            if self.settings.method == "ml":
+                tre = p / iqtree_block.result_files(RUN_NAME)["tree"]
+                if not tre.exists():
+                    tre = None
+                if tre is not None:
+                    self.tree_window = open_tree_file(
+                        str(tre), self, self.text_size,
+                        support_names=tuple(iqtree_block.support_labels(self.settings)))
+                    return
+                QMessageBox.information(self, "DILAS", "This run has no tree file yet.")
+                return
+            tre = next(iter(sorted(p.glob("*.con.tre"))), None)
+            if tre is None:
+                QMessageBox.information(self, "DILAS", "This run has no summary tree (model comparison runs don't "
+                                                       "make one).")
+                return
+            self.tree_window = open_tree_file(str(tre), self, self.text_size)  # DILAS's own viewer
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+
+    def can_send_reports(self) -> bool:
+        """Whether this copy of DILAS can send a report at all (the public installer carries no key)."""
+        return reports.ReportConfig.load().ready
+
+    def resummarise(self) -> None:
+        if not self.job_id:
+            return
+        if self.settings.method == "ml":
+            QMessageBox.information(self, "DILAS", "A maximum likelihood run gives one tree, and it is "
+                                                   "final. There is nothing to summarise again.")
+            return
+        s, job = self.settings, self.job_id
+        s.burninfrac = self.results.burn.value() / 100
+        s.contype = self.results.contype.currentData()
+        s.conformat = self.results.conformat.currentData()
+        self.results_dir = None
+        self.results.resum_msg.setText("Making the summary again…")
+        self.results.resum.setEnabled(False)
+
+        def done(_, err):
+            self.results.resum.setEnabled(True)
+            if err:
+                self.results.resum_msg.setText("")
+                QMessageBox.warning(self, "DILAS", str(err))
+                return
+            self.results.pending_note = f"Summary made again, with {self.results.burn.value()}% left out."
+            self.fetch_results()  # draws the screen again, with that line on it
+        self.bg(lambda: self.job_computer().resummarise(job, s), done)
+
+    # ---------------------------------------------------------------- citation
     def run_citation(self, as_html: bool = False) -> str:
         """Methods and references for the finished run, from the settings it really used."""
         s = self.settings
         used = Path(self.results_dir or "") / "settings.used.json"
         if self.results_dir and used.exists():
             s = AnalysisSettings.from_dict(json.loads(used.read_text()))
-            s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype  # as summarised on this screen
+            s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype
         p = (self.job_status or {}).get("progress") or {}
         make = citation.citation_html if as_html else citation.citation_text
+        model = (self.job_status or {}).get("modelfinder_model")
+        if s.method == "ml" and not model and self.results_dir:
+            report = Path(self.results_dir) / iqtree_block.result_files(RUN_NAME)["report"]
+            if report.exists():
+                model = citation.model_from_report(report.read_text(errors="replace"))
         nex = Path(self.results_dir or "") / "job.nex"
         if self.results_dir and nex.exists():
             beagle = citation.beagle_used(nex.read_text(errors="replace"))
         else:
             beagle = "gpu" if self.job_on_gpu else None
+        if s.method == "ml":
+            return make(s, None, None, None, model)
         return make(s, beagle, p.get("generation") or None, p.get("asdsf"))
 
     def show_citation(self) -> None:
         d = QDialog(self)
         d.setWindowTitle("Citation")
+        self.text_size.attach(d)
         resize_to_fit(d, 680, 520)
         v = QVBoxLayout(d)
         v.addWidget(label("For your paper: a methods paragraph and the references for this run. "
@@ -692,95 +878,64 @@ class MainWindow(QMainWindow):
         close = QPushButton("Close")
         close.clicked.connect(d.accept)
         h.addWidget(cp)
-        h.addStretch()
+        h.addStretch(1)
         h.addWidget(close)
         v.addLayout(h)
         d.exec_()
 
-    def resummarise(self) -> None:
-        if not self.job_id:
-            return
-        s, job = self.settings, self.job_id
-        self.results_dir = None
-        self.bg(lambda: self.job_computer().resummarise(job, s), lambda r, e: e and QMessageBox.warning(self, "DILAS", str(e)) or self.fetch_results())
+    # ---------------------------------------------------------------- bug reports
+    def first_use(self) -> None:
+        """The notice, once, before anything can be sent."""
+        if not self.prefs.asked:
+            self.show_report_notice(first=True)
 
-    def open_result(self, what: str) -> None:
-        if not self.results_dir:
-            return
-        p = Path(self.results_dir)
-        if what == "tree":
-            tre = next(iter(sorted(p.glob("*.con.tre"))), None)
-            if tre is None:
-                QMessageBox.information(self, "DILAS", "This run has no summary tree (model comparison runs don't make one).")
-                return
-            self.tree_window = open_tree_file(str(tre), self, self.text_size)  # DILAS's own viewer
-            return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+    def show_report_notice(self, first: bool = False, example: bool = False) -> None:
+        own = example and bool(self.job_id) and self.job_status.get("state") == "failed"
+        ReportNotice(self, self.prefs, first, self.report_text(), show_example=example, own=own).exec_()
+        if self.stack.currentWidget() is self.results:
+            self.show_results_screen()
+        self.refresh()
 
     def report_text(self) -> str:
-        """The laptop's report: run state, the GPU computer's error and log tail, the app's own log. No sequences."""
-        parts = [reports.where()]
-        if self.job_id and (self.reachable or not self.job_on_gpu):
-            try:
-                parts.append(self.job_computer().error_report(self.job_id))
-            except Exception as e:  # still send what the laptop knows
-                parts.append(f"Couldn't read the run's report from the GPU computer: {e}")
-        else:
-            parts.append(f"Run state: {self.job_status.get('state', 'no run')}. GPU computer reachable: {self.reachable}.")
-        applog = HOME / "app.log"
-        if applog.exists():
-            parts += ["", "Last lines of the app's log:", *applog.read_text(errors="replace").splitlines()[-60:]]
-        return reports.scrub("\n".join(parts))
+        """Exactly what a report holds: the fixed list of fields, and no names."""
+        s = self.settings
+        p = self.job_status.get("progress") or {}
+        a = self.alignment
+        reached = "not started"
+        if p.get("generation"):
+            tries = self.job_status.get("auto_resumes")
+            reached = f"step {p['generation']:,}" + (f", restarted {tries} times" if tries else "")
+        known = ([*a.names, *(a.renamed.get(n, n) for n in a.names)] if a else [])
+        known += [k.name for k in s.constraints] + [c.target for c in s.calibrations]
+        return report_text(settings=s, version=updates.version_text(),
+                           method="Maximum likelihood (IQ-TREE)" if s.method == "ml" else "Bayesian (MrBayes 3.2.10)",
+                           taxa=len(a.names) if a else 0, sites=a.nchar if a else 0, gpu=self.job_on_gpu,
+                           scale=self.text_size.scale, reached=reached,
+                           error=safe_error(self.job_status.get("error", ""), known) or EXAMPLE_ERROR)
 
-    def error_report(self) -> None:
-        text = self.report_text()
-        d = QDialog(self)
-        d.setWindowTitle("Error report")
-        v = QVBoxLayout(d)
-        v.addWidget(label("This is exactly what will be sent: the error, the last lines of the logs and the app "
-                          "version. It never contains your sequences. Add a note below if you like.", "help"))
-        t = QPlainTextEdit(text, readOnly=True)
-        v.addWidget(t)
-        note = QPlainTextEdit()
-        note.setPlaceholderText("Optional: what were you doing when it went wrong?")
-        note.setMaximumHeight(80)
-        v.addWidget(note)
-        status = label("", "help")
-        v.addWidget(status)
-        h = QHBoxLayout()
-        send = QPushButton("Send")
-        send.setToolTip("Send the report to your private reports repository")
-        send.setProperty("role", "primary")
-        copy = QPushButton("Copy")
-        copy.setToolTip("Copy the report instead, to paste into an email or message")
-        copy.clicked.connect(lambda: (QApplication.clipboard().setText(text), copy.setText("Copied")))
+    def report_failure(self) -> None:
+        """A failed run reports itself, but only once the person has agreed to it."""
+        if not self.prefs.on or not self.job_id or self.job_id in self.reported:
+            return
+        self.reported.add(self.job_id)
+        self.send_report()
+
+    def send_one_report(self) -> None:
+        """The single report offered when a run fails and bug reports are off."""
+        self.sent_once = True
+        self.send_report()
+        self.show_results_screen()
+
+    def send_report(self) -> None:
         cfg = reports.ReportConfig.load()
         if not cfg.ready:
-            send.setEnabled(False)
-            status.setText("Sending isn't set up on this computer. Copy the report instead, and paste it into an "
-                           "email or message.")
+            return  # no reports key on this computer: nothing is sent, and nothing is kept
+        body = self.report_text()
+        self.bg(lambda: reports.file_issue(f"DILAS: {self.job_status.get('state', 'problem')}", body,
+                                           ["dilas", "laptop"], cfg), lambda *_: None)
 
-        def do_send():
-            send.setEnabled(False)
-            status.setText("Sending…")
-            body = text + ("\n\nNote from the user:\n" + note.toPlainText() if note.toPlainText().strip() else "")
 
-            def done(url, err):
-                if err:
-                    status.setText(str(err))
-                    send.setEnabled(True)
-                else:
-                    status.setText("Sent. Thank you.")
-                    send.setText("Sent")
-            self.bg(lambda: reports.file_issue(f"DILAS: error report ({self.job_status.get('state', 'no run')})",
-                                               body, ["dilas", "laptop"], cfg), done)
-        send.clicked.connect(do_send)
-        h.addWidget(copy)
-        h.addStretch()
-        h.addWidget(send)
-        v.addLayout(h)
-        resize_to_fit(d, 640, 480)
-        d.exec_()
+GPU_OFF_MESSAGE = UNREACHABLE
 
 
 def _log_errors() -> None:
@@ -792,14 +947,13 @@ def _log_errors() -> None:
         text = "".join(traceback.format_exception(kind, value, tb))
         with open(HOME / "app.log", "a") as f:
             f.write(text + "\n")
-        QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}\n\nUse Report on the Running screen to share the details.")
+        QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}")
     sys.excepthook = hook
 
 
 TOPBAR_STYLE = f"""
 #topbar {{ background: {ACCENT}; border-radius: 8px; }}
 #topbar QLabel {{ color: white; }}
-#topbar QLabel#logo {{ background: white; border-radius: 8px; padding: 2px; }}
 #topbar QPushButton#topbutton {{ background: white; color: {ACCENT}; font-weight: 600; border: none;
     border-radius: 6px; padding: 0 14px; min-height: 36px; max-height: 36px; min-width: 90px; }}
 #topbar QPushButton#topbutton:hover {{ background: #e6f1f5; }}

@@ -205,6 +205,28 @@ class GpuComputer:
             out.append(f)
         return out
 
+    def continue_run(self, job_id: str, ngen: int | None = None, stoprule: bool | None = None,
+                     stopval: float | None = None) -> None:
+        """Carry on with a run that has ended, from its last saved point, on the GPU computer.
+
+        The two small files that say what the run is doing are brought here, changed with the
+        same code the GPU computer itself uses, and put back. The run's results are not touched.
+        """
+        from ..server.runner import continue_run
+        j = self._job(job_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for name in ("settings.used.json", "settings.json", "status.json"):
+                r = self._ssh(f"cat {shlex.quote(j)}/{name} 2>/dev/null || true")
+                if r.stdout.strip():
+                    (d / name).write_text(r.stdout)
+            if not (d / "settings.used.json").exists() and not (d / "settings.json").exists():
+                raise RuntimeError("This run's settings are no longer on the GPU computer, so it can't be continued.")
+            continue_run(d, ngen, stoprule, stopval)
+            for name in ("settings.used.json", "status.json"):
+                self._scp(str(d / name), f"{self.cfg.target}:{j}/{name}")
+        self._ssh(f"cd {shlex.quote(j)} && rm -f CANCEL && touch READY")
+
     def resummarise(self, job_id: str, s: AnalysisSettings) -> None:
         """Run sump and sumt again on finished results, for example with another burn-in."""
         if not 0.01 <= s.burninfrac <= 0.5:

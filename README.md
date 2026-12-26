@@ -26,9 +26,9 @@ When a run finishes, press **Tree** to open its summary tree in DILAS's own tree
 - **Engine:** MrBayes 3.2.10. The source is pinned in `third_party/mrbayes`. On the GPU
   computer it is built with BEAGLE (CUDA); on this computer the app uses MrBayes's own
   Windows build (processor only), which the laptop installer includes with IQ-TREE 2.
-- **Interface:** written from scratch in Python and PyQt5, with six simple steps: Data,
-  Model, Settings, Review, Running and Results.
-  `mockup/index.html` is the clickable mockup.
+- **Interface:** written from scratch in Python and PyQt5, on one page: a Home screen with the
+  sequence file, the outgroup and every setting, a run in a window of its own, and the results
+  in the main window. `mockup/index.html` is the clickable mockup.
 - **Runs:** by default on this computer, in the background, so the app can be closed.
   With **Connect GPU** on, the app sends each job to the GPU computer over Tailscale, shows
   progress and fetches the results. If the GPU computer can't be reached, the app says so
@@ -55,15 +55,16 @@ When a run finishes, press **Tree** to open its summary tree in DILAS's own tree
 | Module | What it does |
 | --- | --- |
 | `settings.py` | All run settings, with MrBayes defaults, saved and loaded as JSON |
-| `validate.py` | The checks on the Review step (errors block the run, warnings don't) |
+| `validate.py` | The checks on the settings (errors block the run, warnings don't) |
 | `modelfinder.py` | Turns a ModelFinder result such as `GTR+F+I+G4` into MrBayes settings |
 | `mrbayes_block.py` | Writes the `begin mrbayes; ... end;` commands for a run |
-| `progress.py` | Reads MrBayes output for the Running screen |
+| `progress.py` | Reads MrBayes output for the run window |
 | `nexus.py` | Reads FASTA, NEXUS or PHYLIP alignments and writes the NEXUS file MrBayes needs |
 | `client/` | The laptop side: check the GPU computer is on, send a job, read progress, cancel, fetch results, build an error report. `local.py` runs jobs on this computer; `pairing.py` finds the GPU computer for Connect GPU |
 | `tree.py`, `app/treeview.py` | The built-in tree viewer: reads MrBayes's summary tree; support values, reroot, ladderize, collapse, colour, three layouts, PDF/SVG/PNG and Newick export |
 | `reports.py` | Files error reports as issues in the private reports repository (never sequences) |
-| `app/` | The six-step desktop app (PyQt5). Screenshots in `docs/manual/images` |
+| `app/` | The desktop app (PyQt5): `home.py`, `runwindow.py`, `results.py`, `notice.py`. Screenshots in `docs/manual/images` |
+| `history.py`, `verdict.py` | The list of earlier runs, and whether a run's tree can be trusted (agreement, ESS, PSRF) |
 | `server/` | The run service on the GPU computer: job queue, ModelFinder, MrBayes, status, cancel, resume. `courtesy.py` gives way to the PC's user |
 | `installer/` | The GPU computer installer (Windows + WSL) and the laptop installer (built by GitHub Actions) |
 
@@ -94,10 +95,10 @@ MrBayes, IQ-TREE, SSH and Tailscale. They have not yet run on the real GPU compu
 
 - [x] MrBayes 3.2.10 source added
 - [x] Core engine: settings, checks, command writer, progress reader
-- [x] The six DILAS screens (standalone PyQt5 app)
+- [x] The DILAS interface: one Home screen, the run in its own window, the results in the main window
 - [x] Background run service on the GPU computer that starts at boot and gives way to the PC's user
 - [x] Job sending, progress and results from the laptop; Connect screen for the link
-- [x] Error reports to the private reports repository (button on the laptop, automatic on the GPU computer)
+- [x] Error reports to the private reports repository (asked once on the laptop, automatic on the GPU computer)
 - [x] GPU computer installer and Windows laptop installer
 - [ ] First real install on the GPU computer, and the CPU vs GPU speed test
 - [x] Built-in tree viewer: support values, reroot, collapse or colour clades, three layouts, PNG/SVG/PDF export

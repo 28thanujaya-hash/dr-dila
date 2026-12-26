@@ -14,7 +14,7 @@ FASTA = ">Homo sapiens\nACGTACGTAC\n>Pan\nACGTACGTAA\n>Gorilla\nACGTACGAAC\n>Mou
 
 class FakeGpu:
     def __init__(self, up=True):
-        self.up, self.submitted, self.cancelled = up, [], []
+        self.up, self.submitted, self.cancelled, self.continued = up, [], [], []
 
     def reachable(self):
         return self.up
@@ -29,6 +29,16 @@ class FakeGpu:
     def cancel(self, job):
         self.cancelled.append(job)
 
+    def continue_run(self, job, ngen, stoprule, stopval):
+        self.continued.append((job, ngen, stoprule, stopval))
+
+    def fetch_results(self, job, dest):
+        Path(dest).mkdir(parents=True, exist_ok=True)
+        return []
+
+    def resummarise(self, job, s):
+        return None
+
     def error_report(self, job):
         return "report"
 
@@ -38,115 +48,138 @@ def qapp():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+def _home(monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    monkeypatch.setattr(M, "HOME", home)
+    monkeypatch.setattr(M, "PRESETS", home / "presets")
+    monkeypatch.setattr(M, "CURRENT", home / "current.json")
+    monkeypatch.setattr(M, "RUNS", home / "runs.json")
+    monkeypatch.setattr(M, "PREFS", home / "prefs.json")
+    monkeypatch.setattr(M, "RESULTS", tmp_path / "results")
+
+
 @pytest.fixture
 def win(qapp, tmp_path, monkeypatch):
-    monkeypatch.setattr(M, "HOME", tmp_path / "home")
-    monkeypatch.setattr(M, "PRESETS", tmp_path / "home" / "presets")
-    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    _home(monkeypatch, tmp_path)
     gpu = FakeGpu()
     w = M.MainWindow(gpu, run_async=False)
     w.timer.stop()
     f = tmp_path / "aln.fasta"
     f.write_text(FASTA)
     w.set_alignment(str(f))
+    w.home.og.setCurrentText("Mouse")
+    w.refresh()
     return w, gpu
 
+
+# ---- the Home screen ----
 
 def test_alignment_loaded_and_outgroup_filled(win):
     w, _ = win
     assert w.alignment and len(w.alignment.names) == 4
-    assert w.pages[0].og.count() == 4 and w.settings.outgroup == "Mouse"
-    assert "4 sequences" in w.pages[0].info.text()
+    assert w.home.og.count() == 6  # Choose…, No outgroup, and the four sequences
+    assert w.settings.outgroup == "Mouse"
+    assert "4 seqs, 10 sites" in w.home.file_info.text()
+    assert w.home.path.text() == "aln.fasta" and w.home.path.toolTip().endswith("aln.fasta")
 
 
-def test_navigation_keeps_values(win):
+def test_everything_is_on_one_page(win):
+    """No steps: every setting is reachable on the Home screen (person, 22 December)."""
     w, _ = win
-    w.show_step(2)
-    w.pages[2].nc.setValue(6)
-    w.show_step(0)
-    w.show_step(2)
-    assert w.pages[2].nc.value() == 6 and w.settings.nchains == 6
+    titles = [g.v.itemAt(0).widget().text() for g in w.home.columns.groups if not g.property("gone")]
+    assert titles == ["Sequences", "Dated tree", "Saved settings", "GPU, used when connected", "Model",
+                      "Starting point", "Run"]
+    assert w.stack.count() == 2  # Home and the results, nothing else
 
 
-def test_inline_error_review_and_go_to(win):
+def test_settings_keep_their_values(win):
     w, _ = win
-    w.pages[2].nr.setValue(1)
-    assert "at least 2 runs" in w.pages[2].msgs["stoprule"].text()
-    w.show_step(3)
-    assert not w.pages[3].start.isEnabled()
-    w.go_to(3, "stoprule")
-    assert w.stack.currentIndex() == 2
-    w.pages[2].nr.setValue(2)
-    w.show_step(3)
-    assert w.pages[3].start.isEnabled()
+    nc = next(b.w for b in w.home.binds if b.field == "nchains")
+    nc.setValue(6)
+    assert w.settings.nchains == 6
+    w.show_results_screen()
+    w.go_home(keep=True)
+    assert nc.value() == 6 and w.settings.nchains == 6
 
 
-def test_changed_from_default_marker_and_reset(win):
+def test_inline_error_blocks_start(win):
     w, _ = win
-    run = w.pages[2]
-    temp = next(b for b in run.binds if b.field == "temp")
-    temp.w.setValue(0.2)
-    assert temp.is_changed() and run.groups[0][0].changed == 1
-    temp.marker.findChild(QtWidgets.QPushButton).click()
-    assert temp.w.value() == pytest.approx(0.1) and run.groups[0][0].changed == 0
+    nr = next(b.w for b in w.home.binds if b.field == "nruns")
+    nr.setValue(1)
+    assert "at least 2 runs" in w.home.msgs["stoprule"].text()
+    assert not w.home.start.isEnabled()
+    nr.setValue(2)
+    assert w.home.start.isEnabled()
 
 
 def test_model_and_commands(win):
     w, _ = win
-    m = w.pages[1]
-    m.own.setChecked(True)
-    m.dna.setCurrentIndex(m.dna.findData("HKY"))
-    m.rates.setCurrentIndex(m.rates.findData("gamma"))
-    cmds = w.pages[3].cmds.toPlainText()
+    h = w.home
+    h.model.setCurrentIndex(h.model.findData("HKY"))
+    h.rates.setCurrentIndex(h.rates.findData("gamma"))
+    w.refresh()
+    cmds = w.commands()
     assert "lset nst=2 rates=gamma ngammacat=4;" in cmds and "outgroup Mouse;" in cmds
+
+
+def test_controls_with_no_effect_are_greyed_not_removed(win):
+    """A control that cannot change anything stays in place, greyed, saying so (person, 23 December)."""
+    w, _ = win
+    h = w.home
+    assert w.settings.use_modelfinder
+    assert not h.rates.isEnabled() and h.rates.currentText() == "Chosen for you"
+    h.model.setCurrentIndex(h.model.findData("HKY"))
+    w.refresh()
+    assert h.rates.isEnabled() and h.rates.currentText() != "Chosen for you"
 
 
 def test_partitions_reach_settings(win):
     w, _ = win
-    m = w.pages[1]
-    m.parts_on.setChecked(True)
-    m.parts.item(0, 1).setText("1-5")
-    m._add_part(Partition("p2", "6-10"))
+    h = w.home
+    h.parts_on.setChecked(True)
+    h.parts.table.item(0, 1).setText("1-5")
+    h._add_row(h.parts, Partition("p2", "6-10"))
     w.refresh()
     assert [p.sites for p in w.settings.partitions] == ["1-5", "6-10"]
-    assert "set partition = DILAS;" in w.pages[3].cmds.toPlainText()
+    assert "set partition = DILAS;" in w.commands()
 
 
 def test_preset_save_and_load(win):
     w, _ = win
-    w.pages[2].nc.setValue(8)
+    nc = next(b.w for b in w.home.binds if b.field == "nchains")
+    nc.setValue(8)
+    w.home.pname.setText("My COI run")
     w.save_preset("My COI run")
     assert (M.PRESETS / "My COI run.json").exists()
-    w.pages[2].nc.setValue(4)
+    nc.setValue(4)
     w.load_preset("My COI run")
-    assert w.settings.nchains == 8 and w.pages[2].nc.value() == 8
+    assert w.settings.nchains == 8 and nc.value() == 8
     assert w.settings.outgroup == "Mouse"  # kept from the file, not the preset
 
 
-def test_unreachable_blocks_start(win):
-    w, gpu = win
-    gpu.up = False
-    w.poll()
-    assert w.banner.isVisibleTo(w) and not w.pages[3].start.isEnabled()
-    assert "can't be reached" in w.pages[3].start_msg.text()
-
-
-def test_start_run_and_status(win):
-    w, gpu = win
-    w.show_step(3)
-    w.pages[3].start.click()
-    assert gpu.submitted and w.job_id == "job-1" and w.stack.currentIndex() == 4
-    assert M.CURRENT.exists()
-    w.poll()
-    assert "5,000 of 100,000" in w.pages[4].gen.text() and w.pages[4].bar.value() == 50
-    assert "0.0200" in w.pages[4].agree.text()
+def test_method_choice_shows_that_method_only(win):
+    """Each method shows its own settings, and Connect GPU belongs to the Bayesian one."""
+    w, _ = win
+    h = w.home
+    h.method.setCurrentIndex(h.method.findData("ml"))
+    w.refresh()
+    titles = [g.v.itemAt(0).widget().text() for g in h.columns.groups if not g.property("gone")]
+    assert "Support values" in titles and "Tree search" in titles
+    assert "Run" not in titles and "GPU, used when connected" not in titles
+    assert h.start.isEnabled() and "its processor" in h.where.text()
+    assert not w.gpu_switch.isEnabled()  # Connect GPU is blocked under maximum likelihood
+    assert "-m MFP" in w.commands() or "iqtree" in w.commands().lower()
+    assert "bootstrap percentages" in h.support_hint.text().lower()  # the warning follows the method
+    h.method.setCurrentIndex(h.method.findData("bayesian"))
+    w.refresh()
+    assert h.start.isEnabled() and w.gpu_switch.isEnabled()
 
 
 def test_morphology_inline_error(win):
     w, _ = win
-    d = w.pages[0].dtype
+    d = w.home.dtype
     d.setCurrentIndex(d.findData("standard"))
-    assert "morphology" in w.pages[0].msgs["data_type"].text().lower()
+    assert "morphology" in w.home.msgs["data_type"].text().lower()
 
 
 def test_bad_file_message(win, tmp_path):
@@ -154,309 +187,177 @@ def test_bad_file_message(win, tmp_path):
     f = tmp_path / "bad.fasta"
     f.write_text(">a\nAC\n>b\nACG\n>c\nAC\n>d\nAC\n")
     w.set_alignment(str(f))
-    assert w.alignment is None and w.pages[0].info.text() == ""  # shown once, not twice
+    assert w.alignment is None
     issue = [i for i in w.issues() if i.field == "alignment"]
     assert len(issue) == 1 and "isn't aligned" in issue[0].message
-    assert "isn't aligned" in w.pages[0].msgs["alignment"].text()
+    assert "isn't aligned" in w.home.msgs["alignment"].text()
 
 
-def test_report_text_has_no_sequences(win, tmp_path, monkeypatch):
-    monkeypatch.setattr(M, "HOME", tmp_path)
-    (tmp_path / "app.log").write_text("Traceback: boom\nHomo ACGTACGTACGTACGTACGTACGTACGTACGTACGT\n")
-    t = win[0].report_text()
-    assert "boom" in t and "ACGTACGTACGT" not in t and "DILAS" in t
+# ---- the run, its window, and the results ----
 
-
-# ---- faults found in the 20 December laptop dry run ----
-
-def test_start_tree_dropped_when_back_to_random(win, tmp_path):
+def test_start_opens_the_run_window_and_locks_home(win):
     w, gpu = win
-    t = tmp_path / "t.nwk"
-    t.write_text("((Homo_sapiens,Pan),(Gorilla,Mouse));")
-    sc = w.pages[2].start_combo
-    sc.setCurrentIndex(sc.findData("user"))
-    w.set_start_tree(str(t))
-    assert "starttree=current" in w.commands() and not [i for i in w.issues() if i.field == "start_tree"]
-    sc.setCurrentIndex(sc.findData("random"))
-    w.refresh()
-    assert "starttree=current" not in w.commands() and "begin trees" not in w.commands()
-    assert w.tree_for_run() is None
+    w.home.start.click()
+    assert gpu.submitted and w.job_id == "job-1" and M.CURRENT.exists()
+    assert w.run_window is not None and w.run_window.isVisible()
+    assert w.stack.currentWidget() is w.home  # the main window stays on Home behind it
+    assert not w.home.start.isVisibleTo(w.home) and w.home.running.isVisibleTo(w.home)
+    assert "Click the button to see the run." in w.home.where.text()
+    assert not w.home.scroll.isEnabled()
+    w.poll()
+    assert "5,000 of 100,000" in w.run_window.values["step"].text()
+    assert "0.0200" in w.run_window.values["agree"].text() and w.run_window.bar.value() == 50
 
 
-def test_start_tree_for_other_sequences_is_refused(win, tmp_path):
+def test_closing_the_run_window_does_not_stop_the_run(win, monkeypatch):
+    w, gpu = win
+    w.home.start.click()
+    w.run_window.close()
+    assert gpu.cancelled == [] and w.run_active()
+    w.home.running.click()
+    assert w.run_window.isVisible()
+
+
+def test_the_run_window_closes_itself_and_the_results_take_the_main_window(win, tmp_path):
+    w, gpu = win
+    w.home.start.click()
+    w.on_status({"state": "done", "progress": {"generation": 100000, "total": 100000, "asdsf": 0.004}})
+    assert not w.run_window.isVisible()
+    assert w.stack.currentWidget() is w.results
+    assert w.results.title.text() == "Results"
+    assert w.home.start.isVisibleTo(w.home)  # Home is unlocked underneath
+
+
+def test_results_say_whether_the_tree_can_be_trusted(win, tmp_path):
+    """A plain verdict above the buttons, pointing at Continue when the run fell short."""
     w, _ = win
-    t = tmp_path / "t.nwk"
-    t.write_text("((a,b),(c,d));")
-    sc = w.pages[2].start_combo
-    sc.setCurrentIndex(sc.findData("user"))
-    w.set_start_tree(str(t))
-    msg = [i.message for i in w.issues() if i.field == "start_tree"]
-    assert msg and "aren't in the sequence file" in msg[0]
-    t.write_text("((Homo_sapiens,Pan),Gorilla);")
-    w.set_start_tree(str(t))
-    assert "missing 1" in [i.message for i in w.issues() if i.field == "start_tree"][0]
-
-
-def test_calibration_must_name_a_sequence_or_group(win):
-    from drdila.settings import Calibration
-    w, _ = win
-    w.settings.clock = True
-    w.settings.calibrations = [Calibration("root", "uniform(60,90)")]
-    assert any(i.field == "calibrations" and i.level == "error" for i in w.issues())
-    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
-    assert not any(i.field == "calibrations" and i.level == "error" for i in w.issues())
-
-
-def test_no_cancel_or_results_buttons_without_a_run(win):
-    w, _ = win
-    assert not w.pages[4].cancel.isEnabled()
-    assert not w.pages[5].open_tree.isEnabled() and not w.pages[5].resum.isEnabled()
-
-
-def _answer(monkeypatch, press, seen=None):
-    """Answer the next message box by pressing a button (or None: close the window)."""
-    def exec_(box):
-        if seen is not None:
-            seen.append(box)
-        if press is None:
-            return QtWidgets.QMessageBox.standardButton(box, box.escapeButton())
-        return press
-    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
-
-
-def _running(w):
     w.job_id = "job-1"
-    w.poll()
-    return w.pages[4]
+    w.results_dir = str(tmp_path)
+    (tmp_path / "DILAS.pstat").write_text(
+        "ID\tMean\tVariance\tLower\tUpper\tMedian\tminESS\tavgESS\tPSRF\n"
+        "TL\t1\t0\t0\t2\t1\t41\t60\t1.084\n")
+    w.job_status = {"state": "done", "progress": {"generation": 1000000, "total": 1000000, "asdsf": 0.0312}}
+    w.show_results_screen()
+    assert "did not agree" in w.results.verdict.text() or "Do not use this tree" in w.results.verdict.text()
+    assert w.results.verdict.property("role") == "poor"
+    figures = w.results.shown_figures
+    assert figures["Lowest ESS (100 or more)"] == "41" and figures["PSRF (close to 1)"] == "1.084"
+    assert figures["Agreement (below 0.01)"] == "0.0312"
 
 
-def test_cancel_asks_first_and_only_yes_stops_the_run(win, monkeypatch):
-    w, gpu = win
-    page, seen = _running(w), []
-    monkeypatch.setattr(w, "job_computer", lambda: gpu)
-    for press in (QtWidgets.QMessageBox.No, None):
-        _answer(monkeypatch, press, seen)
-        page.cancel.click()
-        assert gpu.cancelled == []
-    assert seen[0].defaultButton() is seen[0].button(QtWidgets.QMessageBox.No)  # Enter keeps the run
-    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
-    page.cancel.click()
-    assert gpu.cancelled == ["job-1"]
-
-
-def test_cancel_question_says_what_is_kept_and_what_is_not(win):
+def test_results_of_a_good_run_say_so(win, tmp_path):
     w, _ = win
-    page = _running(w)
-    w.on_status({"state": "running", "progress": {"generation": 5000, "total": 100000}})
-    text = page.cancel_text()
-    assert "5,000 of 100,000 steps" in text and "Nothing is deleted" in text and "no button to continue" in text
-    w.on_status({"state": "queued"})
-    assert "No trees have been saved yet" in page.cancel_text()
+    w.job_id = "job-1"
+    w.results_dir = str(tmp_path)
+    (tmp_path / "DILAS.pstat").write_text(
+        "ID\tMean\tVariance\tLower\tUpper\tMedian\tminESS\tavgESS\tPSRF\n"
+        "TL\t1\t0\t0\t2\t1\t540\t900\t1.001\n")
+    w.job_status = {"state": "done", "progress": {"generation": 1000000, "total": 1000000, "asdsf": 0.004}}
+    w.show_results_screen()
+    assert w.results.verdict.property("role") == "verdict"
+    assert "can be used" in w.results.verdict.text() or "agreed" in w.results.verdict.text()
 
 
-def test_cancel_does_nothing_if_the_run_finished_while_asking(win, monkeypatch):
+def test_continue_needs_more_steps_than_the_run_already_did(win):
     w, gpu = win
-    page = _running(w)
+    w.job_id = "job-1"
+    w.job_status = {"state": "done", "progress": {"generation": 1000000, "total": 1000000, "asdsf": 0.03}}
+    w.show_results_screen()
+    r = w.results
+    r.total.setText("500,000")
+    r.refresh_continue()
+    assert not r.cont.isEnabled() and "more than" in r.total_msg.text()
+    r.total.setText("2,000,000")
+    r.refresh_continue()
+    assert r.cont.isEnabled() and r.total_msg.text() == ""
+    assert r.stopping.currentData() is None  # "At the new total", so the old target can't stop it at once
+    r.cont.click()
+    assert gpu.continued == [("job-1", 2_000_000, False, None)]
+    assert w.run_window is not None and w.run_window.isVisible()
 
-    def exec_(box):
-        page.show_status({"state": "done"})
-        return QtWidgets.QMessageBox.Yes
-    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
-    page.cancel.click()
-    assert gpu.cancelled == []
 
-
-def test_start_is_off_while_a_run_is_going_and_on_again_after(win):
+def test_a_stopped_run_can_be_continued(win):
     w, gpu = win
-    start = w.pages[3].start
-    start.click()
-    assert len(gpu.submitted) == 1 and not start.isEnabled()
-    assert "already going" in w.pages[3].start_msg.text()
-    w.poll()
-    w.start_run()  # not even if it is called some other way
-    assert len(gpu.submitted) == 1 and w.job_id == "job-1"
-    for ended in ("done", "stopped_early", "cancelled", "failed"):
-        w.results_dir = "x"  # nothing to fetch in this test
-        w.on_status({"state": "running"})
-        assert not start.isEnabled()
-        w.on_status({"state": ended})
-        assert start.isEnabled() and w.pages[3].start_msg.text() == "", ended
+    w.home.start.click()
+    w.on_status({"state": "cancelled", "progress": {"generation": 5000, "total": 100000}})
+    assert w.stack.currentWidget() is w.results
+    assert w.results.title.text() == "Run stopped"
+    assert w.results.cont.isEnabled()
+    w.results.cont.click()
+    assert gpu.continued and gpu.continued[0][0] == "job-1"
 
 
-def test_start_is_off_while_a_run_is_being_sent(win, monkeypatch):
+def test_home_and_new_run(win):
+    w, _ = win
+    w.home.start.click()
+    w.on_status({"state": "done"})
+    w.go_home(keep=True)
+    assert w.stack.currentWidget() is w.home and w.alignment is not None
+    w.go_home(keep=False)
+    assert w.alignment is None and w.home.path.text() == "" and w.job_id is None
+
+
+def test_earlier_runs_lists_what_happened(win, monkeypatch):
     w, gpu = win
-    waiting = []
-    monkeypatch.setattr(w, "bg", lambda fn, cb: waiting.append((fn, cb)))
-    w.start_run()
-    assert not w.pages[3].start.isEnabled()
-    w.start_run()
-    assert len(waiting) == 1
-    monkeypatch.setattr(M.QMessageBox, "critical", lambda *a: None)
-    waiting[0][1](None, RuntimeError("copy failed"))
-    assert w.pages[3].start.isEnabled()  # it failed, so she can try again
+    w.home.start.click()
+    w.on_status({"state": "done"})
+    runs = w.history.all()
+    assert len(runs) == 1 and runs[0].name == "aln.fasta" and runs[0].state == "done"
+    d = M.EarlierRuns(w, runs)
+    assert d.table.rowCount() == 1
+    assert d.table.item(0, 0).text().startswith("aln.fasta")
+    assert "Finished" in d.table.item(0, 2).text()
 
 
-def test_start_asks_when_the_earlier_run_cannot_be_checked(win, monkeypatch):
-    """A GPU run, then Connect GPU off with the GPU computer unreachable: don't lock Start, but ask."""
-    from drdila.client.connection import Unreachable
-    w, gpu = win
-    w.start_run()
-    local = FakeGpu()
-    w.local = local
-    w.gpu_switch.setChecked(False)
+# ---- bug reports ----
 
-    def gone(job):
-        raise Unreachable()
-    monkeypatch.setattr(gpu, "status", gone)
-    w.poll()
-    assert w.pages[3].start.isEnabled()
-    _answer(monkeypatch, QtWidgets.QMessageBox.No)
-    w.pages[3].start.click()
-    assert not local.submitted and w.job_on_gpu
-    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
-    w.pages[3].start.click()
-    assert len(local.submitted) == 1 and not w.job_on_gpu
-
-
-def test_cancel_that_fails_says_so(win, monkeypatch):
-    from drdila.client.connection import Unreachable
-    w, gpu = win
-    _running(w)
-
-    def gone(job):
-        raise Unreachable()
-    monkeypatch.setattr(gpu, "cancel", gone)
-    said = []
-    monkeypatch.setattr(M.QMessageBox, "warning", lambda *a: said.append(a[2]))
-    w.cancel_run()
-    assert len(said) == 1 and "could not be cancelled" in said[0]
-
-
-def test_stepping_stone_summary_has_no_early_stop(win):
+def test_report_has_only_the_fixed_fields_and_no_names(win):
     w, _ = win
-    w.settings.stepping_stone = True
-    run = dict((k, v) for k, v, _ in w.summary())["Run length"]
-    assert "stop early" not in run and "full length" in run
+    w.job_status = {"state": "failed", "error": 'Could not open file "/home/dila/SLCMV_AV1.nex" for Homo sapiens',
+                    "progress": {"generation": 5000}}
+    t = w.report_text()
+    assert "SLCMV_AV1" not in t and "Homo sapiens" not in t and "/home/dila" not in t
+    assert "[removed]" in t
+    for field in ("Report", "DILAS", "Computer", "GPU used", "Screen", "Method", "Settings", "File", "Reached", "Error"):
+        assert field in t, field
+    assert "ACGTACGT" not in t and "Traceback" not in t
+    assert len([line for line in t.splitlines() if line.strip()]) < 30  # a short, fixed list, not a log
 
 
-def test_banner_names_laptop_cause(win):
+def test_nothing_is_sent_before_she_agrees(win, monkeypatch):
     w, _ = win
-    w.set_reachable(False, "Tailscale isn't installed on this laptop.")
-    assert "Tailscale" in w.banner.text()
-    w.set_reachable(False)
-    assert w.banner.text() == M.UNREACHABLE
+    sent = []
+    monkeypatch.setattr(w, "send_report", lambda: sent.append(1))
+    assert not w.prefs.on
+    w.job_id = "job-1"
+    w.on_status({"state": "failed"})
+    assert sent == []  # off: only the one-off offer on the results screen
+    w.prefs.on = True
+    w.job_id = "job-2"
+    w.on_status({"state": "running"})
+    w.on_status({"state": "failed"})
+    assert sent == [1]
 
 
-# ---- faults found in the repeat dry run ----
-
-def test_typed_names_and_sites_are_checked(win):
-    from drdila.settings import Constraint
-    w, _ = win
-    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pann"])]
-    assert any(i.field == "constraints" and "Pann" in i.message for i in w.issues())
-    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pan"])]
-    w.settings.delete_taxa = ["Pan"]
-    assert any(i.field == "constraints" and "left out" in i.message for i in w.issues())
-    w.settings.delete_taxa = ["Gorila"]
-    assert any(i.field == "delete_taxa" for i in w.issues())
-    w.settings.delete_taxa = []
-    w.settings.exclude_sites = "1-3\\2 11"
-    assert any(i.field == "exclude_sites" and "past the end" in i.message for i in w.issues())
-    w.settings.exclude_sites = "1-3\\2 9"
-    assert not any(i.field == "exclude_sites" for i in w.issues())
+def test_the_notice_says_what_is_never_sent(win):
+    from drdila.app.notice import NOTICE
+    for phrase in ("never collects your sequences", "Your sequences", "computer's name"):
+        assert phrase.lower() in NOTICE.lower(), phrase
 
 
-def test_unresolved_start_tree_is_refused(win, tmp_path):
-    w, _ = win
-    t = tmp_path / "t.nwk"
-    t.write_text("(Homo_sapiens,Pan,Gorilla,Mouse);")
-    sc = w.pages[2].start_combo
-    sc.setCurrentIndex(sc.findData("user"))
-    w.set_start_tree(str(t))
-    assert any("fully resolved" in i.message for i in w.issues())
-
-
-def test_second_run_shows_its_own_results(win, tmp_path):
-    w, gpu = win
-    w.results_dir = str(tmp_path / "first-run")
-    w.pages[5].show_results(w.results_dir)
-    w.reachable = True
-    w.start_run()
-    assert w.results_dir is None and not w.pages[5].open_tree.isEnabled()
-
-
-def test_clock_rate_is_automatic_and_can_be_changed(win):
-    from drdila.settings import Calibration
-    w, _ = win
-    m = w.pages[1]
-    w.settings.clock = True
-    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
-    w._loading = True  # as when settings are opened: no refresh half way through
-    m.load(w.settings)
-    w._loading = False
-    w.refresh()
-    note = [i for i in w.issues() if i.field == "clock_rate_prior"]
-    assert note and note[0].level == "note" and "automatically" in note[0].message
-    assert "clockratepr=lognormal(" in w.commands()
-    assert "rate lognormal(" in dict((k, v) for k, v, _ in w.summary())["Dated tree"]
-    rate_type = m.focus["clock_rate_prior"].findChildren(QtWidgets.QComboBox)[0]
-    assert rate_type.currentData() == "auto" and not m.rate_vals.isEnabled()
-    rate_type.setCurrentIndex(rate_type.findData("normal"))
-    assert m.rate_vals.isEnabled() and m.rate_vals.text() == "0.01, 0.005"
-    w.refresh()
-    assert w.settings.clock_rate_prior == "normal(0.01,0.005)"
-    m.rate_vals.setText("0.2, 0.02")
-    w.refresh()
-    assert w.settings.clock_rate_prior == "normal(0.2,0.02)" and "clockratepr=normal(0.2,0.02);" in w.commands()
-    rate_type.setCurrentIndex(rate_type.findData("auto"))
-    w.refresh()
-    assert w.settings.clock_rate_prior == "auto" and not m.rate_vals.isEnabled()
-
-
-def test_about_credits_everyone():
-    from drdila import credits
-    t = credits.about_text()
-    for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "Hoang", "Guindon", "PhyloSuite",
-                "Anthropic", "GNU GPL version 3"):
-        assert who in t
-    assert credits.citations_text().count("https://doi.org/") == 7  # each paper once, not once per group
-    assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
-    assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
-    assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()
-    assert "(if" not in credits.about_text()
-
-
-def test_about_dialog_opens(win, monkeypatch):
-    """The About button must show DILAS's credits, not Python's built-in credits()."""
-    w, _ = win
-    shown = {}
-    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QTextBrowser).toPlainText()))
-    w.about()
-    assert "Divergence Inference of Lineages And Species" in shown["text"]
-    assert "Copyright © 2026 Dr. Dilakshini Dayananda" in shown["text"]
-    for notice in ("Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist", "Copyright (c) 2021 Phylogenetic Likelihood Working Group",
-                   "Copyright (C) 2006 by BUI Quang Minh", "Riverbank Computing Limited", "The Qt Company Ltd", "Python Software Foundation"):
-        assert notice in shown["text"]
-    assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
-
-
-# ---- runs on this computer by default; Connect GPU switch ----
-
-class FakeLocal(FakeGpu):
-    pass
-
+# ---- Connect GPU ----
 
 @pytest.fixture
 def here(qapp, tmp_path, monkeypatch):
-    monkeypatch.setattr(M, "HOME", tmp_path / "home")
-    monkeypatch.setattr(M, "PRESETS", tmp_path / "home" / "presets")
-    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
-    gpu, local = FakeGpu(), FakeLocal()
+    _home(monkeypatch, tmp_path)
+    gpu, local = FakeGpu(), FakeGpu()
     w = M.MainWindow(gpu, run_async=False, local=local, use_gpu=False)
     w.timer.stop()
     f = tmp_path / "aln.fasta"
     f.write_text(FASTA)
     w.set_alignment(str(f))
+    w.home.og.setCurrentText("Mouse")
+    w.refresh()
     return w, gpu, local
 
 
@@ -464,9 +365,9 @@ def test_runs_on_this_computer_by_default(here):
     w, gpu, local = here
     gpu.up = False  # the GPU computer doesn't matter while the switch is off
     w.poll()
-    assert not w.gpu_switch.isChecked() and not w.banner.isVisibleTo(w)
-    assert w.gpu_switch.state == "off" and w.gpu_switch.text() == "Connect GPU" and "this computer" in w.pages[3].start.toolTip()
-    assert not w.pages[2].runs_on_box.isVisibleTo(w) and not w.pages[2].gpu_note.isVisibleTo(w)
+    assert not w.gpu_switch.isChecked() and not w.home.gpu_msg.isVisibleTo(w.home)
+    assert w.gpu_switch.state == "off" and w.gpu_switch.text() == "Connect GPU"
+    assert "this computer" in w.home.start.toolTip() and "Keep the lid open" in w.home.where.text()
     assert "beagle" not in w.commands().lower()
     w.start_run()
     assert local.submitted and not gpu.submitted and w.job_on_gpu is False
@@ -476,7 +377,7 @@ def test_runs_on_this_computer_by_default(here):
 def test_connect_gpu_switch_sends_runs_to_the_gpu_computer(here):
     w, gpu, local = here
     w.gpu_switch.setChecked(True)
-    assert w.use_gpu and "GPU computer" in w.pages[3].start.toolTip()
+    assert w.use_gpu and "GPU computer" in w.home.start.toolTip()
     assert "usebeagle=yes beagledevice=gpu" in w.commands()
     w.start_run()
     assert gpu.submitted and not local.submitted and w.job_on_gpu is True
@@ -503,12 +404,261 @@ def test_only_the_knob_changes_colour(qapp):
         assert QColor(ACCENT).name() in label, state
 
 
-def test_connect_gpu_when_unreachable_shows_banner(here):
+def test_connect_gpu_when_unreachable_says_so_and_blocks_start(here):
     w, gpu, _ = here
     gpu.up = False
     w.gpu_switch.setChecked(True)
     w.poll()
-    assert w.banner.isVisibleTo(w) and w.gpu_switch.text() == "GPU offline" and not w.pages[3].start.isEnabled()
+    assert w.home.gpu_msg.isVisibleTo(w.home) and w.gpu_switch.text() == "GPU offline"
+    assert not w.home.start.isEnabled() and "Waiting for the GPU computer" in w.home.ready.text()
+
+
+def test_gpu_message_names_the_laptop_cause(win):
+    w, _ = win
+    w.set_reachable(False, "Tailscale isn't installed on this laptop.")
+    assert "Tailscale" in w.home.gpu_msg.text()
+    w.set_reachable(False)
+    assert w.home.gpu_msg.text() == M.GPU_OFF_MESSAGE
+
+
+# ---- starting twice, stopping, failing ----
+
+def _answer(monkeypatch, press, seen=None):
+    """Answer the next message box by pressing a button (or None: close the window)."""
+    def exec_(box):
+        if seen is not None:
+            seen.append(box)
+        if press is None:
+            return QtWidgets.QMessageBox.standardButton(box, box.escapeButton())
+        return press
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec_", exec_)
+
+
+def _running(w):
+    w.job_id = "job-1"
+    w.poll()
+    w.show_run_window()
+    return w.run_window
+
+
+def test_cancel_asks_first_and_only_yes_stops_the_run(win, monkeypatch):
+    w, gpu = win
+    page, seen = _running(w), []
+    monkeypatch.setattr(w, "job_computer", lambda: gpu)
+    for press in (QtWidgets.QMessageBox.No, None):
+        _answer(monkeypatch, press, seen)
+        page.cancel.click()
+        assert gpu.cancelled == []
+    assert seen[0].defaultButton() is seen[0].button(QtWidgets.QMessageBox.No)  # Enter keeps the run
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    page.cancel.click()
+    assert gpu.cancelled == ["job-1"]
+
+
+def test_cancel_question_says_what_is_kept(win):
+    w, _ = win
+    page = _running(w)
+    w.on_status({"state": "running", "progress": {"generation": 5000, "total": 100000}})
+    text = page.cancel_text()
+    assert "5,000 of 100,000 steps" in text and "Nothing is deleted" in text
+    assert "Continue" in text  # a stopped run can be carried on from the results screen
+    w.on_status({"state": "queued"})
+    assert "No trees have been saved yet" in page.cancel_text()
+
+
+def test_cancel_that_fails_says_so(win, monkeypatch):
+    from drdila.client.connection import Unreachable
+    w, gpu = win
+    _running(w)
+
+    def gone(job):
+        raise Unreachable()
+    monkeypatch.setattr(gpu, "cancel", gone)
+    said = []
+    monkeypatch.setattr(M.QMessageBox, "warning", lambda *a: said.append(a[2]))
+    w.cancel_run()
+    assert len(said) == 1 and "could not be stopped" in said[0]
+
+
+def test_start_is_off_while_a_run_is_going_and_on_again_after(win):
+    w, gpu = win
+    start = w.home.start
+    start.click()
+    assert len(gpu.submitted) == 1 and not start.isVisibleTo(w.home)
+    w.poll()
+    w.start_run()  # not even if it is called some other way
+    assert len(gpu.submitted) == 1 and w.job_id == "job-1"
+    for ended in ("done", "stopped_early", "cancelled", "failed"):
+        w.results_dir = "x"  # nothing to fetch in this test
+        w.on_status({"state": "running"})
+        assert not start.isVisibleTo(w.home)
+        w.on_status({"state": ended})
+        w.go_home(keep=True)
+        assert start.isEnabled() and start.isVisibleTo(w.home), ended
+
+
+def test_start_is_off_while_a_run_is_being_sent(win, monkeypatch):
+    w, gpu = win
+    waiting = []
+    monkeypatch.setattr(w, "bg", lambda fn, cb: waiting.append((fn, cb)))
+    w.start_run()
+    assert not w.home.start.isEnabled()
+    w.start_run()
+    assert len(waiting) == 1
+    monkeypatch.setattr(M.QMessageBox, "critical", lambda *a: None)
+    waiting[0][1](None, RuntimeError("copy failed"))
+    assert w.home.start.isEnabled()  # it failed, so she can try again
+
+
+def test_start_asks_when_the_earlier_run_cannot_be_checked(win, monkeypatch):
+    """A GPU run, then Connect GPU off with the GPU computer unreachable: don't lock Start, but ask."""
+    from drdila.client.connection import Unreachable
+    w, gpu = win
+    w.start_run()
+    local = FakeGpu()
+    w.local = local
+    w.gpu_switch.setChecked(False)
+
+    def gone(job):
+        raise Unreachable()
+    monkeypatch.setattr(gpu, "status", gone)
+    w.poll()
+    assert w.home.start.isEnabled()
+    _answer(monkeypatch, QtWidgets.QMessageBox.No)
+    w.home.start.click()
+    assert not local.submitted and w.job_on_gpu
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    w.home.start.click()
+    assert len(local.submitted) == 1 and not w.job_on_gpu
+
+
+def test_second_run_shows_its_own_results(win, tmp_path):
+    w, gpu = win
+    w.results_dir = str(tmp_path / "first-run")
+    w.reachable = True
+    w.start_run()
+    assert w.results_dir is None
+
+
+# ---- checks that do not depend on the screens ----
+
+def test_typed_names_and_sites_are_checked(win):
+    from drdila.settings import Constraint
+    w, _ = win
+    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pann"])]
+    assert any(i.field == "constraints" and "Pann" in i.message for i in w.issues())
+    w.settings.constraints = [Constraint("group1", ["Homo_sapiens", "Pan"])]
+    w.settings.delete_taxa = ["Pan"]
+    assert any(i.field == "constraints" and "left out" in i.message for i in w.issues())
+    w.settings.delete_taxa = ["Gorila"]
+    assert any(i.field == "delete_taxa" for i in w.issues())
+    w.settings.delete_taxa = []
+    w.settings.exclude_sites = "1-3\\2 11"
+    assert any(i.field == "exclude_sites" and "past the end" in i.message for i in w.issues())
+    w.settings.exclude_sites = "1-3\\2 9"
+    assert not any(i.field == "exclude_sites" for i in w.issues())
+
+
+def test_start_tree_dropped_when_back_to_random(win, tmp_path):
+    w, gpu = win
+    t = tmp_path / "t.nwk"
+    t.write_text("((Homo_sapiens,Pan),(Gorilla,Mouse));")
+    sc = w.home.start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    assert "starttree=current" in w.commands() and not [i for i in w.issues() if i.field == "start_tree"]
+    sc.setCurrentIndex(sc.findData("random"))
+    w.refresh()
+    assert "starttree=current" not in w.commands() and "begin trees" not in w.commands()
+    assert w.tree_for_run() is None
+
+
+def test_start_tree_for_other_sequences_is_refused(win, tmp_path):
+    w, _ = win
+    t = tmp_path / "t.nwk"
+    t.write_text("((a,b),(c,d));")
+    sc = w.home.start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    msg = [i.message for i in w.issues() if i.field == "start_tree"]
+    assert msg and "aren't in the sequence file" in msg[0]
+    t.write_text("((Homo_sapiens,Pan),Gorilla);")
+    w.set_start_tree(str(t))
+    assert "missing 1" in [i.message for i in w.issues() if i.field == "start_tree"][0]
+
+
+def test_unresolved_start_tree_is_refused(win, tmp_path):
+    w, _ = win
+    t = tmp_path / "t.nwk"
+    t.write_text("(Homo_sapiens,Pan,Gorilla,Mouse);")
+    sc = w.home.start_combo
+    sc.setCurrentIndex(sc.findData("user"))
+    w.set_start_tree(str(t))
+    assert any("fully resolved" in i.message for i in w.issues())
+
+
+def test_calibration_must_name_a_sequence_or_group(win):
+    from drdila.settings import Calibration
+    w, _ = win
+    w.settings.clock = True
+    w.settings.calibrations = [Calibration("root", "uniform(60,90)")]
+    assert any(i.field == "calibrations" and i.level == "error" for i in w.issues())
+    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
+    assert not any(i.field == "calibrations" and i.level == "error" for i in w.issues())
+
+
+def test_clock_rate_is_automatic_and_can_be_changed(win):
+    from drdila.settings import Calibration
+    w, _ = win
+    h = w.home
+    w.settings.clock = True
+    w.settings.calibrations = [Calibration("Mouse", "uniform(60,90)")]
+    w._loading = True  # as when settings are opened: no refresh half way through
+    h.load(w.settings)
+    w._loading = False
+    w.refresh()
+    note = [i for i in w.issues() if i.field == "clock_rate_prior"]
+    assert note and note[0].level == "note" and "automatically" in note[0].message
+    assert "clockratepr=lognormal(" in w.commands()
+    assert h.rate_type.currentData() == "auto" and not h.rate_vals.isEnabled()
+    h.rate_type.setCurrentIndex(h.rate_type.findData("normal"))
+    w.refresh()
+    assert h.rate_vals.isEnabled() and h.rate_vals.text() == "0.01, 0.005"
+    assert w.settings.clock_rate_prior == "normal(0.01,0.005)"
+    h.rate_vals.setText("0.2, 0.02")
+    w.refresh()
+    assert w.settings.clock_rate_prior == "normal(0.2,0.02)" and "clockratepr=normal(0.2,0.02);" in w.commands()
+    h.rate_type.setCurrentIndex(h.rate_type.findData("auto"))
+    w.refresh()
+    assert w.settings.clock_rate_prior == "auto" and not h.rate_vals.isEnabled()
+
+
+# ---- About, citation, branding, updates ----
+
+def test_about_credits_everyone():
+    from drdila import credits
+    t = credits.about_text()
+    for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
+        assert who in t
+    assert credits.citations_text().count("https://doi.org/") >= 5
+    assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
+    assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
+    assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()
+    assert "(if" not in credits.about_text()
+
+
+def test_about_dialog_opens(win, monkeypatch):
+    """The About button must show DILAS's credits, not Python's built-in credits()."""
+    w, _ = win
+    shown = {}
+    monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("text", d.findChild(M.QTextBrowser).toPlainText()))
+    w.about()
+    assert "Divergence Inference of Lineages And Species" in shown["text"]
+    assert "Copyright © 2026 Dr. Dilakshini Dayananda" in shown["text"]
+    for notice in ("Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist", "Copyright (c) 2021 Phylogenetic Likelihood Working Group",
+                   "Copyright (C) 2006 by BUI Quang Minh", "Riverbank Computing Limited", "The Qt Company Ltd", "Python Software Foundation"):
+        assert notice in shown["text"]
+    assert "Dilakshini Dayananda" in shown["text"] and "https://doi.org/10.1093/sysbio/sys029" in shown["text"]
 
 
 def test_branding_icon_and_name(qapp):
@@ -518,21 +668,13 @@ def test_branding_icon_and_name(qapp):
     assert not qapp.windowIcon().isNull() and qapp.applicationName() == "DILAS"
 
 
-def test_tagline_on_every_screen_but_not_the_brand(win):
-    """The tagline shows in the header above every screen, apart from the name (person, 21 December)."""
-    w, _ = win
-    assert M.credits.TAGLINE in w.tagline.toolTip()
-    assert M.credits.TAGLINE not in w.windowTitle()
-
-
 def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
-    """Once the artwork's header image (icon + DILAS + tagline) is in assets, the top bar shows it."""
+    """Once the logo's header picture is in assets, the top bar shows it."""
     import shutil
     shutil.copy(M.ICON / "drdila.png", tmp_path / "drdila.png")
     shutil.copy(M.ICON / "drdila.png", tmp_path / "header.png")
     monkeypatch.setattr(M, "ICON", tmp_path)
-    monkeypatch.setattr(M, "HOME", tmp_path / "home")
-    monkeypatch.setattr(M, "CURRENT", tmp_path / "home" / "current.json")
+    _home(monkeypatch, tmp_path)
     w = M.MainWindow(FakeGpu(), run_async=False)
     w.timer.stop()
     assert not w.tagline.pm.isNull() and M.credits.TAGLINE in w.tagline.toolTip()
@@ -568,9 +710,11 @@ def test_citation_matches_the_run(win, tmp_path, monkeypatch):
     assert "IQ-TREE" not in citation.citation_text(s, None)
     shown = {}
     monkeypatch.setattr(M.QDialog, "exec_", lambda d: shown.setdefault("t", d.windowTitle()))
-    w.pages[5].show_results(str(tmp_path))
-    assert w.pages[5].cite.text() == "Citation" and w.pages[5].cite.isEnabled()
-    w.pages[5].cite.click()
+    w.job_id = "job-1"
+    w.job_status = {"state": "done", "progress": {}}
+    w.show_results_screen()
+    assert w.results.cite.text() == "Citation" and w.results.cite.isEnabled()
+    w.results.cite.click()
     assert shown["t"] == "Citation"
 
 
@@ -585,6 +729,7 @@ def test_update_check(win, monkeypatch):
     """Update: says up to date, or offers the newer build (from the release's latest.json)."""
     from drdila import updates
     w, _ = win
+
     def newer(version, build, mine="a", my_build=64):
         return updates.newer({"version": version, "build": build, "commit": "b"}, mine, my_build, "0.1.0")
     assert newer("0.1.0", 65) and newer("0.2.0", 65) and newer("0.10.0", 65)

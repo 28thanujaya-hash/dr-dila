@@ -130,3 +130,55 @@ def test_local_computer_runs_and_restarts(tmp_path, monkeypatch):
     got = lc.fetch_results(job, tmp_path / "out")
     assert (tmp_path / "out" / "DILAS.con.tre").exists() and any(p.name == "settings.json" for p in got)
     assert "this computer" in lc.error_report(job)
+
+
+def test_a_local_run_is_not_kept_twice(tmp_path):
+    """The samples stay in the job folder; only what she looks at is copied to her results folder."""
+    import json as _json
+    from drdila.client import local as L
+    from drdila.settings import AnalysisSettings
+    lc = L.LocalComputer(runs=tmp_path / "runs", launch=lambda job: 1)
+    aln = tmp_path / "a.fasta"
+    aln.write_text(">A\nACGT\n>B\nACGA\n>C\nACTT\n>D\nAGGT\n")
+    job = lc.submit(aln, AnalysisSettings(outgroup="D"), None)
+    d = tmp_path / "runs" / job
+    for name in ("drdila.con.tre", "drdila.pstat", "drdila.log", "drdila.run1.p", "drdila.run1.t",
+                 "drdila.ckp", "drdila.mcmc"):
+        (d / name).write_text("x")
+    got = {p.name for p in lc.fetch_results(job, tmp_path / "out")}
+    assert "DILAS.con.tre" in got and "DILAS.pstat" in got
+    assert not [n for n in got if n.endswith((".p", ".t", ".ckp", ".mcmc"))], got
+    assert (d / "drdila.run1.p").exists()  # still there, for Continue and Re-summarise
+    assert _json.loads((d / "settings.json").read_text())["outgroup"] == "D"
+
+
+def test_local_continue_restarts_the_job(tmp_path):
+    import json as _json
+    from drdila.client import local as L
+    from drdila.settings import AnalysisSettings
+    launched = []
+    lc = L.LocalComputer(runs=tmp_path / "runs", launch=lambda job: launched.append(job) or 7)
+    aln = tmp_path / "a.fasta"
+    aln.write_text(">A\nACGT\n>B\nACGA\n>C\nACTT\n>D\nAGGT\n")
+    job = lc.submit(aln, AnalysisSettings(outgroup="D", ngen=100000), None)
+    d = tmp_path / "runs" / job
+    (d / "status.json").write_text(_json.dumps({"state": "cancelled", "progress": {"generation": 20000}}))
+    lc.continue_run(job, 300000, False, None)
+    assert _json.loads((d / "settings.used.json").read_text())["ngen"] == 300000
+    assert lc.status(job)["state"] == "running" and len(launched) == 2
+
+
+def test_gpu_continue_sends_the_settings_back(gpu, tmp_path):
+    """The same wind-on, done over the link: read the job's own settings, change them, send them back."""
+    import json as _json
+    g, home = gpu
+    d = home / "drdila-jobs" / "job1"
+    d.mkdir(parents=True)
+    (d / "settings.json").write_text(_json.dumps(AnalysisSettings(ngen=100000, outgroup="D").to_dict()))
+    (d / "status.json").write_text(_json.dumps({"state": "done", "progress": {"generation": 100000}}))
+    (d / "CANCEL").write_text("")
+    g.continue_run("job1", 400000, True, 0.05)
+    assert _json.loads((d / "settings.used.json").read_text())["ngen"] == 400000
+    st = _json.loads((d / "status.json").read_text())
+    assert st["state"] == "running" and st["continued"] is True
+    assert not (d / "CANCEL").exists() and (d / "READY").exists()
