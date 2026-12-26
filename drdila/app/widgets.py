@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
 )
 
 ACCENT = "#1f6a8a"
+NAVY = "#102941"  # the logo's dark colour; the top bar wears it so the mark reads against it
 STYLE = f"""
 QWidget {{ font-size: 15px; }}
 QLabel[role="title"] {{ font-size: 24px; font-weight: 600; }}
@@ -102,11 +103,19 @@ class Artwork(QWidget):
     def _at(self, height: int) -> int:
         return round(self.pm.width() * height / max(self.pm.height(), 1))
 
+    def set_height(self, height: int) -> None:
+        """Draw the picture this tall from now on (the top bar shrinks the lockup on a narrow window)."""
+        height = max(self.smallest, min(self.full, round(height)))
+        if height != getattr(self, "shown", self.full):
+            self.shown = height
+            self.updateGeometry()
+
     def sizeHint(self) -> QSize:
-        return QSize(self._at(self.full), self.full)
+        h = getattr(self, "shown", self.full)
+        return QSize(self._at(h), h)
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(self._at(self.smallest), self.full)
+        return QSize(self._at(self.smallest), self.smallest)
 
     def paintEvent(self, _e) -> None:
         p = QPainter(self)
