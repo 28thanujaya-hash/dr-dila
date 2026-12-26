@@ -25,6 +25,7 @@ from ..validate import blocking, check
 
 UNREACHABLE = ("The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU "
                "to run on this computer.")
+MISSING = "missing"  # the state of a run whose folder is no longer on its computer
 CONFIG = Path.home() / ".drdila" / "config.json"
 RESULT_GLOBS = ("drdila*", "mrbayes.out", "iqtree.out", "status.json", "settings.json", "settings.used.json",
                 "renamed_taxa.json", "job.nex", "modelfinder.iqtree")
@@ -185,7 +186,10 @@ class GpuComputer:
         return job_id
 
     def status(self, job_id: str) -> dict:
-        r = self._ssh(f"cat {shlex.quote(self._job(job_id))}/status.json", check_ok=False)
+        j = shlex.quote(self._job(job_id))
+        r = self._ssh(f"cat {j}/status.json 2>/dev/null || [ -d {j} ] || echo {MISSING}", check_ok=False)
+        if r.stdout.strip() == MISSING:
+            return {"state": MISSING}
         if r.returncode != 0 or not r.stdout.strip():
             return {"state": "queued"}
         return names.shown(json.loads(r.stdout))

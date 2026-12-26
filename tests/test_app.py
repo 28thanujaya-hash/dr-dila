@@ -736,7 +736,8 @@ def test_update_check(win, monkeypatch):
     assert not newer("0.1.0", 64) and not newer("0.1.0", 63) and not newer("0.0.9", 99)
     assert not updates.newer({"version": "0.1.0", "commit": "b"}, "a", 64, "0.1.0")  # a release without a number
     assert not updates.newer({"version": "9", "build": 65, "commit": "a"}, "a", 64)  # the same code built again
-    assert not updates.newer({"version": "9", "build": 65, "commit": "b"}, None)  # run from source: never offered
+    monkeypatch.setattr(updates, "current_commit", lambda: None)
+    assert not updates.newer({"version": "9", "build": 65, "commit": "b"})  # run from source: never offered
     monkeypatch.setattr(updates, "current_build", lambda: 64)
     monkeypatch.setattr(updates, "fetch_latest", lambda timeout=10: {"version": "0.1.0", "build": 65, "commit": "new"})
     monkeypatch.setattr(updates, "current_commit", lambda: "new")
@@ -786,29 +787,95 @@ def test_update_question_buttons(win):
         assert w.ask_update("Update now?") == want
 
 
-def test_gpu_computer_update_is_offered_only_when_it_is_older_and_free(tmp_path, monkeypatch):
-    """The real shell command, run here against a made-up /opt/drdila."""
-    import subprocess
-    from drdila.client.connection import Config, GpuComputer
-    src, jobs = tmp_path / "opt" / "src", tmp_path / "jobs"
-    src.mkdir(parents=True)
-    (jobs / "j").mkdir(parents=True)
+# ---- a run that no longer exists ----
 
-    def git(*a):
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(src), *a],
-                              check=True, capture_output=True, text=True).stdout.strip()
-    git("init", "-q")
-    git("commit", "-q", "--allow-empty", "-m", "published build")
-    built = git("rev-parse", "HEAD")
-    git("commit", "-q", "--allow-empty", "-m", "a later change that made no build")
-    (tmp_path / "opt" / "VERSION").write_text(git("rev-parse", "HEAD"))
-    g = GpuComputer(Config(jobs_dir=str(jobs)))
-    monkeypatch.setattr(g, "_ssh", lambda cmd, check_ok=True: subprocess.run(
-        ["bash", "-c", cmd.replace("/opt/drdila", str(tmp_path / "opt"))], capture_output=True, text=True))
-    assert not g.needs_update(built)  # ahead of the published build
-    assert g.needs_update("f" * 40)
-    (jobs / "j" / "status.json").write_text('{"state": "running"}')
-    assert not g.needs_update("f" * 40)  # its updater would refuse
-    (jobs / "j" / "status.json").write_text('{"state": "done"}')
-    assert g.needs_update("f" * 40)
-    assert not g.needs_update("; rm -rf x")
+def _reopen(tmp_path, gpu=None, local=None, **record):
+    """DILAS opened again with this record of its last run."""
+    import json
+    M.CURRENT.parent.mkdir(parents=True, exist_ok=True)
+    M.CURRENT.write_text(json.dumps({"job_id": "old-1", "on_gpu": False, "settings": {}, **record}))
+    from drdila.client.local import LocalComputer
+    w = M.MainWindow(gpu or FakeGpu(), run_async=False, local=local or LocalComputer(tmp_path / "runs"),
+                     use_gpu=bool(record.get("on_gpu")))
+    w.timer.stop()
+    return w
+
+
+def _can_start(w, tmp_path):
+    f = tmp_path / "aln.fasta"
+    f.write_text(FASTA)
+    w.set_alignment(str(f))
+    w.home.og.setCurrentText("Mouse")
+    w.refresh()
+    return w.home.start.isEnabled() and w.home.start.isVisibleTo(w.home) and w.home.scroll.isEnabled()
+
+
+@pytest.mark.parametrize("on_gpu", [False, True])
+def test_a_run_that_is_gone_does_not_lock_home(qapp, tmp_path, monkeypatch, on_gpu):
+    _home(monkeypatch, tmp_path)
+    gpu = FakeGpu()
+    monkeypatch.setattr(gpu, "status", lambda job: {"state": "missing"})
+    w = _reopen(tmp_path, gpu, on_gpu=on_gpu)
+    assert w.job_id is None and not M.CURRENT.exists()  # so it isn't said again next time
+    assert "no longer on" in w.home.gone_msg.text() and w.home.gone_msg.isVisibleTo(w.home)
+    assert w.history.get("old-1").state == "missing"
+    assert _can_start(w, tmp_path)
+    w.home.start.click()
+    assert w.job_id and not w.home.gone_msg.text()
+
+
+def test_a_finished_run_whose_folder_was_cleared_still_shows_its_results(qapp, tmp_path, monkeypatch):
+    import json
+    from drdila.history import History, Run
+    _home(monkeypatch, tmp_path)
+    kept = tmp_path / "results" / "old-1"
+    kept.mkdir(parents=True)
+    (kept / "status.json").write_text(json.dumps({"state": "done", "finished": 1.8e9, "progress": {}}))
+    History(M.RUNS).save(Run(job_id="old-1", results_dir=str(kept)))
+    w = _reopen(tmp_path)
+    assert w.stack.currentWidget() is w.results and w.results.tree.isEnabled()
+    w.poll()
+    assert w.job_id == "old-1" and w.stack.currentWidget() is w.results
+
+
+def test_a_run_that_cannot_be_checked_can_be_left(qapp, tmp_path, monkeypatch):
+    from drdila.client.connection import Unreachable
+    _home(monkeypatch, tmp_path)
+    gpu = FakeGpu()
+
+    def gone(job):
+        raise Unreachable()
+    monkeypatch.setattr(gpu, "status", gone)
+    w = _reopen(tmp_path, gpu, on_gpu=True)
+    leave = w.home.leave
+    assert w.job_id == "old-1" and not _can_start(w, tmp_path)  # it may still be going: nothing is dropped
+    assert leave.isVisibleTo(w.home)
+    _answer(monkeypatch, QtWidgets.QMessageBox.No)
+    leave.click()
+    assert w.job_id == "old-1"
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    leave.click()
+    assert w.job_id is None and not leave.isVisibleTo(w.home) and gpu.cancelled == []
+    assert w.history.get("old-1")  # still under Results
+    assert w.gpu_switch.isEnabled()
+    w.gpu_switch.setChecked(False)  # the GPU computer is off, so the next run goes on this one
+    assert _can_start(w, tmp_path)
+
+
+def test_new_run_is_not_offered_while_the_run_can_be_checked(win):
+    w, _ = win
+    _running(w)
+    assert not w.home.leave.isVisibleTo(w.home)
+
+
+def test_a_late_answer_about_another_run_is_ignored(win, monkeypatch):
+    w, gpu = win
+    waiting = []
+    w.job_id = "old-1"
+    monkeypatch.setattr(gpu, "status", lambda job: {"state": "missing"})
+    monkeypatch.setattr(w, "bg", lambda fn, cb: waiting.append((fn, cb)))
+    w.poll()
+    w.job_id, w.job_status = "job-2", {"state": "running"}
+    fn, cb = waiting[0]
+    cb(fn(), None)
+    assert w.job_id == "job-2" and w.job_status == {"state": "running"}

@@ -21,13 +21,15 @@ from .widgets import FlowLayout, combo, label, message, restyle, set_message
 
 ENDINGS = {"done": "Finished", "stopped_early": "Finished, runs agreed", "cancelled": "You stopped it",
            "failed": "Stopped by an error", "running": "Still going", "queued": "Waiting to start",
-           "modelfinder": "Choosing the model"}
+           "modelfinder": "Choosing the model", "missing": "No longer on its computer"}
 
 
 def when(stamp: float) -> str:
     if not stamp:
         return ""
-    return datetime.fromtimestamp(stamp).strftime("%d %b %Y, %-I:%M %p")
+    d = datetime.fromtimestamp(stamp)
+    # The hour without its leading zero is worked out here: strftime's "%-I" does not exist on Windows.
+    return f"{d:%d %b %Y}, {d.hour % 12 or 12}:{d:%M} {'AM' if d.hour < 12 else 'PM'}"
 
 
 class ResultsPage(QWidget):

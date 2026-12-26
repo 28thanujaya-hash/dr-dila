@@ -10,13 +10,15 @@ was. When the run ends, its results take over the main window.
 from __future__ import annotations
 
 import json
+import queue
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
 
-from PyQt5.QtCore import QMimeData, QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QMimeData, QObject, Qt, QTimer, QUrl
 from PyQt5.QtGui import QDesktopServices, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
@@ -24,7 +26,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .. import citation, clockrate, credits, iqtree_block, names, nexus, reports, settings as settings_mod, updates, verdict
-from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
+from ..client.connection import MISSING, UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from ..client.local import ACTIVE, LocalComputer
 from ..history import History, Run
@@ -37,7 +39,7 @@ from .notice import AboutBox, Prefs, ReportNotice, report_text, safe_error
 from .results import EarlierRuns, ResultsPage
 from .runwindow import RunWindow
 from .treeview import open_tree_file
-from .widgets import ACCENT, NAVY, Artwork, FlowLayout, Switch, ask_yes_no, label
+from .widgets import ACCENT, NAVY, Artwork, FlowLayout, Switch, ask_yes_no, label, set_message
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
@@ -51,36 +53,50 @@ ICON = Path(__file__).parent / "assets"
 EXAMPLE_ERROR = 'Could not open file "[removed]"'
 
 
-class _Sig(QObject):
-    done = pyqtSignal(object, object)  # result, error
+class Background(QObject):
+    """Run slow network work off the screen thread, and hand each answer back on the screen thread.
 
-
-class _Task(QRunnable):
-    """Run slow network work off the screen thread.
-
-    The task and its signal must stay alive until the answer has been handed to the screen.
-    Qt deletes a finished QRunnable by itself, and with it the signal the answer travels on, so
-    the answer can be lost on the way: switch that off, and hold the task in `keep` until its
-    callback has run (build 91 dropped results coming back from the GPU computer this way).
+    The work never touches Qt: a plain thread puts its answer in a queue, and a timer on the
+    screen thread, running only while something is on its way, collects it. Answers used to travel
+    on a Qt signal made for each piece of work. When DILAS was closed while the GPU computer was
+    being checked, that signal was deleted under the thread still using it ("wrapped C/C++ object
+    of type _Sig has been deleted"), which could also crash DILAS on its way out. The threads are
+    daemons, so work still going does not hold DILAS open when it is closed.
     """
 
-    def __init__(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None], keep: set):
-        super().__init__()
-        self.setAutoDelete(False)
-        self.fn, self.cb, self.keep = fn, cb, keep
-        self.sig = _Sig()
-        self.sig.done.connect(self._answer)
-        keep.add(self)
+    def __init__(self, parent: QObject | None = None):
+        super().__init__(parent)
+        self.answers: queue.SimpleQueue = queue.SimpleQueue()
+        self.waiting = 0  # pieces of work whose answer hasn't been collected
+        self.timer = QTimer(self)
+        self.timer.setInterval(30)
+        self.timer.timeout.connect(self._collect)
 
-    def _answer(self, result: Any, error: Any) -> None:  # on the screen thread
-        self.keep.discard(self)
-        self.cb(result, error)
+    def start(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
+        answers = self.answers  # the thread holds the queue only, never this object
 
-    def run(self) -> None:
-        try:
-            self.sig.done.emit(self.fn(), None)
-        except Exception as e:  # passed to the callback, shown to the user
-            self.sig.done.emit(None, e)
+        def work() -> None:
+            try:
+                answer = (fn(), None)
+            except Exception as e:  # passed to the callback, shown to the user
+                answer = (None, e)
+            answers.put((cb, answer))
+        self.waiting += 1
+        self.timer.start()
+        threading.Thread(target=work, daemon=True).start()
+
+    def _collect(self) -> None:
+        while True:
+            try:
+                cb, answer = self.answers.get_nowait()
+            except queue.Empty:
+                break
+            self.waiting -= 1
+            # Each callback gets a turn of its own: one that opens a dialog, or fails, must not
+            # hold up the answers behind it.
+            QTimer.singleShot(0, lambda cb=cb, answer=answer: cb(*answer))
+        if not self.waiting:
+            self.timer.stop()
 
 
 class MainWindow(QMainWindow):
@@ -94,8 +110,7 @@ class MainWindow(QMainWindow):
         self.use_gpu = (gpu is not None or Config.load().use_gpu) if use_gpu is None else use_gpu
         self.job_on_gpu = self.use_gpu
         self.run_async = run_async
-        self.pool = QThreadPool.globalInstance()
-        self.tasks: set = set()  # background work still on its way back
+        self.background = Background(self)
         self.settings = AnalysisSettings()
         self.alignment: nexus.Alignment | None = None
         self.alignment_path: str | None = None
@@ -274,7 +289,7 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- background work
     def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
         if self.run_async:
-            self.pool.start(_Task(fn, cb, self.tasks))
+            self.background.start(fn, cb)
         else:
             try:
                 cb(fn(), None)
@@ -543,6 +558,9 @@ class MainWindow(QMainWindow):
         self.home.show_issues(issues)
         running = self.run_active()
         self.home.lock(running, running)
+        unseen = running and self.job_seen is False
+        self.home.leave.setVisible(unseen)
+        self.home.gone_msg.setVisible(bool(self.home.gone_msg.text()) and not running)
         ml = self.settings.method == "ml"
         self.gpu_switch.setEnabled(not ml and not running)
         lost = self.use_gpu and not self.reachable and not ml
@@ -559,7 +577,8 @@ class MainWindow(QMainWindow):
                                 "Choose the outgroup to begin." if not self.home.og_chosen() else
                                 "Waiting for the GPU computer." if lost else
                                 blocked or "✓ Ready to start")
-        self.home.where.setText("Click the button to see the run." if running else
+        self.home.where.setText("DILAS can't check this run at the moment. It may still be going." if unseen else
+                                "Click the button to see the run." if running else
                                 "" if not ready else
                                 "Runs on this computer, on its processor." if ml else
                                 "Runs on the GPU computer. You can close the laptop." if self.use_gpu else
@@ -614,6 +633,7 @@ class MainWindow(QMainWindow):
         path, s, tree = Path(self.alignment_path), self.settings, self.tree_for_run()
         on_gpu, computer = self.use_gpu, self.gpu
         self.results_dir = None  # a new run: its results replace the last run's
+        self.home.gone_msg.setText("")
         self.sending = True
         self.sent_once = False
         self.refresh()
@@ -656,23 +676,89 @@ class MainWindow(QMainWindow):
         if run and run.results_dir and Path(run.results_dir).exists():
             self.results_dir = run.results_dir
 
+    def leave_run(self) -> None:
+        """Stop following a run DILAS can't check, so that Home can be used again. The run is not stopped."""
+        where = "the GPU computer" if self.job_on_gpu else "this computer"
+        if not ask_yes_no(self, "New run", "Leave this run and set up a new one?",
+                          f"DILAS can't check this run on {where}. It may still be going, and leaving it does not "
+                          "stop it.\n\nYou can open it again later with the Results button."):
+            return
+        if self.run_active() and self.job_seen is False:  # it may have been found again meanwhile
+            self.forget_run()
+
+    def forget_run(self, state: str | None = None) -> None:
+        """Unlock Home from the current run. The run stays in the list of earlier runs."""
+        job = self.job_id or ""
+        if self.history.get(job) is None:  # a run from a DILAS that kept no list
+            self.history.save(Run(job_id=job, on_gpu=self.job_on_gpu, settings=self.settings.to_dict()))
+        if state:
+            self.history.update(job, state=state)
+        try:
+            if json.loads(CURRENT.read_text()).get("job_id") == job:
+                CURRENT.unlink()
+        except (OSError, ValueError, AttributeError):
+            pass
+        self.job_id, self.job_status, self.job_seen, self.results_dir = None, {}, None, None
+        if self.run_window is not None:
+            self.run_window.close()
+        self.stack.setCurrentWidget(self.home)
+        self.refresh()
+
+    def run_missing(self) -> None:
+        """The current run's folder is no longer on its computer (removed, or DILAS was installed again).
+
+        If its results were copied to the results folder, they are still there to show. If not,
+        there is nothing left to follow, and Home must not stay locked on it.
+        """
+        if not self.run_active():  # it ended while DILAS was open, and what is shown stays shown
+            return
+        saved = {}
+        if self.results_dir:
+            try:
+                saved = json.loads((Path(self.results_dir) / "status.json").read_text())
+            except (OSError, ValueError):
+                pass
+        if saved.get("state") in ("done", "stopped_early"):
+            before = self.job_status.get("state")
+            self.job_status, self.job_seen = saved, True
+            if self.run_window is not None:
+                self.run_window.close()
+            if before != saved["state"]:
+                self.show_results_screen()
+            self.refresh()
+            return
+        where = "the GPU computer" if self.job_on_gpu else "this computer"
+        run = self.history.get(self.job_id or "")
+        name = f", {run.name}," if run and run.file else ""
+        set_message(self.home.gone_msg, f"Your last run{name} is no longer on {where}, so DILAS "
+                    "has stopped following it. You can start a new run.", "warning")
+        self.forget_run(state=MISSING)
+
     def poll(self) -> None:
+        asked = self.job_id
+
         def work():
             ok = self.gpu.reachable()
             job = self.job_computer()
-            st = job.status(self.job_id) if self.job_id and (job is not self.gpu or ok) else None
+            st = job.status(asked) if asked and (job is not self.gpu or ok) else None
             why = None if ok else self.local_reason()
             return ok, st, why
 
         def done(res, err):
+            same = asked == self.job_id  # else the answer is about a run no longer shown
             if err or res is None:
-                self.job_seen = False
+                self.job_seen = False if same else self.job_seen
                 self.set_reachable(False)
                 return
             ok, st, why = res
-            self.job_seen = st is not None
+            if same:
+                self.job_seen = st is not None
             self.set_reachable(ok, why)
-            if st is not None:
+            if st is None or not same:
+                return
+            if st.get("state") == MISSING:
+                self.run_missing()
+            else:
                 self.on_status(st)
         self.bg(work, done)
 
@@ -791,6 +877,11 @@ class MainWindow(QMainWindow):
             self.job_status = self.job_computer().status(run.job_id)
         except Exception:
             self.job_status = {"state": run.state, "progress": {}}
+        if self.job_status.get("state") == MISSING:
+            self.job_status = {}
+            self.run_missing()
+            return
+        self.home.gone_msg.setText("")
         if self.job_status.get("state") in ACTIVE:
             self.show_run_window()
         else:
@@ -962,7 +1053,8 @@ def _log_errors() -> None:
         HOME.mkdir(parents=True, exist_ok=True)
         text = "".join(traceback.format_exception(kind, value, tb))
         with open(HOME / "app.log", "a") as f:
-            f.write(text + "\n")
+            # When and which build: the file is kept across updates, so old errors must not look new.
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  DILAS {updates.version_text()}\n{text}\n")
         QMessageBox.critical(None, "DILAS", f"Something went wrong: {value}")
     sys.excepthook = hook
 

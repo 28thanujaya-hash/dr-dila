@@ -78,6 +78,9 @@ class HomePage(QWidget):
         self.gpu_msg = message("note")
         self.gpu_msg.setWordWrap(True)
         box.addWidget(self.gpu_msg)
+        self.gone_msg = message("warning")  # the last run is no longer on its computer
+        self.gone_msg.setWordWrap(True)
+        box.addWidget(self.gone_msg)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -488,6 +491,11 @@ class HomePage(QWidget):
         self.running.clicked.connect(self.app.show_run_window)
         self.running.hide()
         h.addWidget(self.running)
+        self.leave = QPushButton("New run")  # only while DILAS can't check the run it is following
+        self.leave.setToolTip("Leave this run and set up a new one. The run is not stopped.")
+        self.leave.clicked.connect(self.app.leave_run)
+        self.leave.hide()
+        h.addWidget(self.leave)
         self.ready = label("", "ok", wrap=False)
         h.addWidget(self.ready)
         self.where = label("", "help", wrap=False)
