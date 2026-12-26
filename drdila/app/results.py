@@ -7,6 +7,7 @@ tree, the folder and the citation. The run can be carried on from here, with mor
 
 from __future__ import annotations
 
+import html
 from datetime import datetime
 
 from PyQt5.QtCore import Qt
@@ -241,10 +242,16 @@ class ResultsPage(QWidget):
         self.buttons.itemAt(3).widget().setVisible(not ended)
 
         if ended:
+            # A run that failed before its first step has nothing to carry on from.
+            nothing = state == "failed" and not ml and not done
+            self.cont_box.setVisible(not ml and not nothing)
             why = ("You stopped this run." if state == "cancelled" else
-                   "The analysis stopped by itself, and DILAS could not restart it.")
-            detail = (("DILAS tried to carry on 3 times. " if state == "failed" else "")
-                      + "There is no final tree yet, but the work so far is saved. Press Continue to carry on.")
+                   "The analysis could not start." if nothing else "The analysis stopped because of an error.")
+            detail = failure_reason(status) if state == "failed" else ""
+            if ml or nothing:
+                detail += "There is no tree. Press Home to change the file or the settings and start again."
+            else:
+                detail += "There is no final tree yet, but the work so far is saved. Press Continue to carry on."
             self._verdict(why, detail, poor=True)
             self.cont_title.setText("Continue")
             self.cont_help.setText("Carries on from the last saved point. Leave the total as it is to "
@@ -307,7 +314,7 @@ class ResultsPage(QWidget):
     def _verdict(self, head: str, detail: str, poor: bool) -> None:
         self.verdict.setProperty("role", "poor" if poor else "verdict")
         restyle(self.verdict)
-        self.verdict.setText(f"<b>{head}</b><br>{detail}")
+        self.verdict.setText(f"<b>{html.escape(head)}</b><br>{html.escape(detail)}")
         self.verdict.setTextFormat(Qt.RichText)
 
     def _offer_total(self, done: int, total: int, ended: bool) -> None:
@@ -380,6 +387,16 @@ class EarlierRuns(QDialog):
         self.table = t
         from .display import resize_to_fit
         resize_to_fit(self, 860, 460)
+
+
+def failure_reason(status: dict) -> str:
+    """Why a run failed, as recorded with it, and how often DILAS really tried to carry on."""
+    why = " ".join((status.get("error") or "").split()).removeprefix("The analysis stopped: ")
+    if len(why) > 400:  # some errors end with an engine's own output
+        why = why[:400].rstrip() + "…"
+    out = f"{why[0].upper()}{why[1:]}{'' if why[-1] in '.!?…' else '.'} " if why else ""
+    tries = int(status.get("auto_resumes") or 0)
+    return out + (f"DILAS tried to carry on {tries} time{'' if tries == 1 else 's'}. " if tries else "")
 
 
 def _block(layout, wide: int = 0) -> QWidget:

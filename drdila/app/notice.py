@@ -13,6 +13,7 @@ import os
 import platform
 import re
 import secrets
+import string
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -111,15 +112,22 @@ def memory_gb() -> str:
         return "memory not known"
 
 
+def _unquote(m: re.Match) -> str:
+    inside = m.group()[1:-1]
+    return m.group() if len(inside) == 1 and inside in string.punctuation else REMOVED
+
+
 def safe_error(text: str, names: list[str] | None = None) -> str:
     """An error message with every name, file and folder taken out.
 
     Anything in quotation marks, anything that looks like a path, and the names DILAS knows
     about (sequences, groups, the Windows user) are replaced. What is left is the kind of error.
+    A single punctuation mark in quotation marks stays: it can't be a name, a place or sequence
+    data, and it is often the whole reason ("Unrecognized Protein character '.'").
     """
     if not text:
         return ""
-    out = _PATHS.sub(REMOVED, _QUOTED.sub(REMOVED, text))
+    out = _PATHS.sub(REMOVED, _QUOTED.sub(_unquote, text))
     for n in sorted(filter(None, names or []), key=len, reverse=True):
         out = out.replace(n, REMOVED)
     user = os.environ.get("USERNAME") or os.environ.get("USER") or ""
