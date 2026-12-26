@@ -144,6 +144,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.home = HomePage(self)
         self.results = ResultsPage(self)
+        self.home.put_controls(self.gpu_switch, *self.top_buttons)
         self.stack.addWidget(self.home)
         self.stack.addWidget(self.results)
         outer.addWidget(self.stack, 1)
@@ -190,19 +191,18 @@ class MainWindow(QMainWindow):
             tag.setStyleSheet("color:#d6e9f1; font-size:12px; padding-bottom:4px;")
             head.addWidget(tag)
             self.tagline = tag
+        # Nothing else goes on the heading: the switch and the buttons live on the screen below,
+        # where the choice is made. They are made here and handed to the Home screen.
         self.gpu_switch = Switch("Connect GPU")
         self.gpu_switch.setChecked(self.use_gpu)
         self.gpu_switch.set_state("connecting" if self.use_gpu else "off")
         self.gpu_switch.toggled.connect(self.set_use_gpu)
-        head.addWidget(self.gpu_switch)
         for text, tip, slot in (("Commands", "The commands DILAS sends to the program that does the analysis",
                                  self.show_commands),
                                 ("About", "What DILAS is, the credits, the licence and what to cite", self.about)):
             b = QPushButton(text)
-            b.setObjectName("topbutton")
             b.setToolTip(tip)
             b.clicked.connect(slot)
-            head.addWidget(b)
             self.top_buttons.append(b)
         outer.addWidget(bar)
         self.bar = bar
@@ -216,8 +216,7 @@ class MainWindow(QMainWindow):
         art = getattr(self, "tagline", None)
         if not isinstance(art, Artwork):
             return
-        rest = sum(w.sizeHint().width() + 8 for w in [self.gpu_switch] + self.top_buttons)
-        room = self.width() - rest - 40  # the window's own width: the bar catches up only afterwards
+        room = self.width() - 40  # the window's own width: the bar catches up only afterwards
         art.set_height(room * art.pm.height() / max(art.pm.width(), 1))
 
     @property

@@ -156,7 +156,13 @@ class FlowLayout(QLayout):
         return self._place(QRect(0, 0, width, 0), move=False)
 
     def sizeHint(self) -> QSize:
-        return self.minimumSize()
+        """What it would take on one line, so that a row in a wider layout is not squeezed
+        into a column of its own while there is room beside it."""
+        if not self.items:
+            return self.minimumSize()
+        wide = sum(i.sizeHint().width() for i in self.items) + self.spacing() * (len(self.items) - 1)
+        tall = max(i.sizeHint().height() for i in self.items)
+        return QSize(wide, tall)
 
     def minimumSize(self) -> QSize:
         size = QSize()
@@ -181,10 +187,20 @@ class FlowLayout(QLayout):
             x += w + self.spacing()
         y = rect.y()
         for line in lines:
-            tall = max((i.sizeHint().height() for i in line), default=0)
+            if not line:
+                continue
+            sizes = [i.sizeHint() for i in line]
+            # A sentence at the end of a line takes the room that is left, instead of wrapping
+            # into a narrow column while most of the line stands empty.
+            last = line[-1]
+            w = last.widget()
+            if isinstance(w, QLabel) and w.wordWrap():
+                used = sum(s.width() for s in sizes[:-1]) + self.spacing() * (len(line) - 1)
+                wide = max(sizes[-1].width(), rect.width() - used)
+                sizes[-1] = QSize(wide, last.heightForWidth(wide))
+            tall = max((s.height() for s in sizes), default=0)
             x = rect.x()
-            for item in line:
-                s = item.sizeHint()
+            for item, s in zip(line, sizes):
                 if move:
                     item.setGeometry(QRect(QPoint(x, y + (tall - s.height()) // 2), s))
                 x += s.width() + self.spacing()
