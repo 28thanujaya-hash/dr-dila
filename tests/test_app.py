@@ -362,7 +362,7 @@ def test_earlier_runs_shows_every_cell_in_full(win):
                              settings={"method": "ml"}, model="TPM2u+F+I+G4", started=1.7e9 + 90 * i))
     d = M.EarlierRuns(w, w.history.all())
     d.show()
-    d.resize(1300, 460)
+    d.resize(d.full_width(), 460)  # the width it opens at, when the screen has the room
     QtWidgets.QApplication.processEvents()
     t = d.table
     for c in range(t.columnCount()):

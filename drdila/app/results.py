@@ -370,9 +370,8 @@ class EarlierRuns(QDialog):
         t.setWordWrap(False)
         t.setHorizontalScrollMode(QTableWidget.ScrollPerPixel)
         # Every column is as wide as its longest text, so nothing ends in dots. In a window too narrow
-        # for them all the list scrolls sideways; in a wider one the last column takes what is left.
+        # for them all the list scrolls sideways.
         t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        t.horizontalHeader().setStretchLastSection(True)
         t.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         v.addWidget(t, 1)
         self.empty = label("No runs yet. Your runs appear here once you have started one.", "note")
@@ -385,11 +384,17 @@ class EarlierRuns(QDialog):
         v.addLayout(h)
         self._fill(runs)
         from .display import resize_to_fit
+        resize_to_fit(self, max(860, self.full_width()), 460)
+
+    def full_width(self) -> int:
+        """The window width at which every column is in sight."""
+        t = self.table
         t.ensurePolished()
-        t.resizeColumnsToContents()
-        room = v.contentsMargins()
-        wanted = sum(t.sizeHintForColumn(c) for c in range(t.columnCount())) + t.verticalScrollBar().sizeHint().width()
-        resize_to_fit(self, max(860, wanted + room.left() + room.right() + 40), 460)
+        columns = sum(max(t.sizeHintForColumn(c), t.horizontalHeader().sectionSizeHint(c)) + 1
+                      for c in range(t.columnCount()))
+        room = self.layout().contentsMargins()
+        return (columns + 2 * t.frameWidth() + t.verticalScrollBar().sizeHint().width()
+                + room.left() + room.right() + 8)
 
     def _fill(self, runs: list[Run]) -> None:
         t = self.table
