@@ -24,7 +24,7 @@ from pathlib import Path
 from .. import __version__, names, nexus
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
-from .connection import RESULT_GLOBS, NotReady, new_job_id
+from .connection import MISSING, RESULT_GLOBS, NotReady, new_job_id
 
 RUNS = Path.home() / ".drdila" / "runs"
 # The raw samples and the checkpoint: large, and already in the job folder on this computer.
@@ -123,6 +123,8 @@ class LocalComputer:
 
     def status(self, job_id: str) -> dict:
         d = self._job(job_id)
+        if not d.is_dir():
+            return {"state": MISSING}
         try:
             st = json.loads((d / "status.json").read_text())
         except (FileNotFoundError, ValueError):

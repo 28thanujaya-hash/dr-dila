@@ -182,3 +182,13 @@ def test_gpu_continue_sends_the_settings_back(gpu, tmp_path):
     st = _json.loads((d / "status.json").read_text())
     assert st["state"] == "running" and st["continued"] is True
     assert not (d / "CANCEL").exists() and (d / "READY").exists()
+
+
+def test_a_run_whose_folder_is_gone_is_reported_missing(gpu, tmp_path):
+    from drdila.client.local import LocalComputer
+    g, home = gpu
+    launched = []
+    here = LocalComputer(tmp_path / "runs", launch=lambda job: launched.append(job) or 1)
+    assert g.status("old-1") == here.status("old-1") == {"state": "missing"} and not launched
+    (home / "drdila-jobs" / "old-1").mkdir(parents=True)
+    assert g.status("old-1") == {"state": "queued"}  # there, but not started yet

@@ -812,3 +812,97 @@ def test_gpu_computer_update_is_offered_only_when_it_is_older_and_free(tmp_path,
     (jobs / "j" / "status.json").write_text('{"state": "done"}')
     assert g.needs_update("f" * 40)
     assert not g.needs_update("; rm -rf x")
+
+
+# ---- a run that no longer exists ----
+
+def _reopen(tmp_path, gpu=None, local=None, **record):
+    """DILAS opened again with this record of its last run."""
+    import json
+    M.CURRENT.parent.mkdir(parents=True, exist_ok=True)
+    M.CURRENT.write_text(json.dumps({"job_id": "old-1", "on_gpu": False, "settings": {}, **record}))
+    from drdila.client.local import LocalComputer
+    w = M.MainWindow(gpu or FakeGpu(), run_async=False, local=local or LocalComputer(tmp_path / "runs"),
+                     use_gpu=bool(record.get("on_gpu")))
+    w.timer.stop()
+    return w
+
+
+def _can_start(w, tmp_path):
+    f = tmp_path / "aln.fasta"
+    f.write_text(FASTA)
+    w.set_alignment(str(f))
+    w.home.og.setCurrentText("Mouse")
+    w.refresh()
+    return w.home.start.isEnabled() and w.home.start.isVisibleTo(w.home) and w.home.scroll.isEnabled()
+
+
+@pytest.mark.parametrize("on_gpu", [False, True])
+def test_a_run_that_is_gone_does_not_lock_home(qapp, tmp_path, monkeypatch, on_gpu):
+    _home(monkeypatch, tmp_path)
+    gpu = FakeGpu()
+    monkeypatch.setattr(gpu, "status", lambda job: {"state": "missing"})
+    w = _reopen(tmp_path, gpu, on_gpu=on_gpu)
+    assert w.job_id is None and not M.CURRENT.exists()  # so it isn't said again next time
+    assert "no longer on" in w.home.gone_msg.text() and w.home.gone_msg.isVisibleTo(w.home)
+    assert w.history.get("old-1").state == "missing"
+    assert _can_start(w, tmp_path)
+    w.home.start.click()
+    assert w.job_id and not w.home.gone_msg.text()
+
+
+def test_a_finished_run_whose_folder_was_cleared_still_shows_its_results(qapp, tmp_path, monkeypatch):
+    import json
+    from drdila.history import History, Run
+    _home(monkeypatch, tmp_path)
+    kept = tmp_path / "results" / "old-1"
+    kept.mkdir(parents=True)
+    (kept / "status.json").write_text(json.dumps({"state": "done", "finished": 1.8e9, "progress": {}}))
+    History(M.RUNS).save(Run(job_id="old-1", results_dir=str(kept)))
+    w = _reopen(tmp_path)
+    assert w.stack.currentWidget() is w.results and w.results.tree.isEnabled()
+    w.poll()
+    assert w.job_id == "old-1" and w.stack.currentWidget() is w.results
+
+
+def test_a_run_that_cannot_be_checked_can_be_left(qapp, tmp_path, monkeypatch):
+    from drdila.client.connection import Unreachable
+    _home(monkeypatch, tmp_path)
+    gpu = FakeGpu()
+
+    def gone(job):
+        raise Unreachable()
+    monkeypatch.setattr(gpu, "status", gone)
+    w = _reopen(tmp_path, gpu, on_gpu=True)
+    leave = w.home.leave
+    assert w.job_id == "old-1" and not _can_start(w, tmp_path)  # it may still be going: nothing is dropped
+    assert leave.isVisibleTo(w.home)
+    _answer(monkeypatch, QtWidgets.QMessageBox.No)
+    leave.click()
+    assert w.job_id == "old-1"
+    _answer(monkeypatch, QtWidgets.QMessageBox.Yes)
+    leave.click()
+    assert w.job_id is None and not leave.isVisibleTo(w.home) and gpu.cancelled == []
+    assert w.history.get("old-1")  # still under Results
+    assert w.gpu_switch.isEnabled()
+    w.gpu_switch.setChecked(False)  # the GPU computer is off, so the next run goes on this one
+    assert _can_start(w, tmp_path)
+
+
+def test_new_run_is_not_offered_while_the_run_can_be_checked(win):
+    w, _ = win
+    _running(w)
+    assert not w.home.leave.isVisibleTo(w.home)
+
+
+def test_a_late_answer_about_another_run_is_ignored(win, monkeypatch):
+    w, gpu = win
+    waiting = []
+    w.job_id = "old-1"
+    monkeypatch.setattr(gpu, "status", lambda job: {"state": "missing"})
+    monkeypatch.setattr(w, "bg", lambda fn, cb: waiting.append((fn, cb)))
+    w.poll()
+    w.job_id, w.job_status = "job-2", {"state": "running"}
+    fn, cb = waiting[0]
+    cb(fn(), None)
+    assert w.job_id == "job-2" and w.job_status == {"state": "running"}

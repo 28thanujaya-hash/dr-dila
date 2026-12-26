@@ -283,6 +283,10 @@ You need at least one calibration. It opens:
 going, or, with Connect GPU on, while the GPU computer can't be reached. The words beside it say
 which. Press it and the run opens in a window of its own.
 
+If DILAS can't check a run that was going, for example because the GPU computer is switched off,
+a **New run** button appears beside **Running**. It leaves that run, without stopping it, so that
+you can start another. The run stays in the list of earlier runs.
+
 ## 8. While the run is going
 
 ![The run](images/2-run.png)
@@ -496,6 +500,7 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | Connect GPU stopped working after months without use | Tailscale signs computers out after a while (180 days by default). Open Tailscale on each computer and sign in again. |
 | The line says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
 | **Start** is greyed out | Read the words beside it: they say the one thing missing. If a run is going, wait until it finishes or stop it. |
+| Home says your last run is no longer on its computer | The run's folder was removed, or DILAS was installed again. Nothing is left to follow, so start a new run. |
 | The file check says the sequences are not aligned | All sequences must have the same length. The message names the ones that don't, and by how much. Align them first, then choose the file again. |
 | A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
