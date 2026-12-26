@@ -213,7 +213,7 @@ class GpuComputer:
                      stopval: float | None = None) -> None:
         """Carry on with a run that has ended, from its last saved point, on the GPU computer.
 
-        The two small files that say what the run is doing are brought here, changed with the
+        The small files that say what the run is doing are brought here, changed with the
         same code the GPU computer itself uses, and put back. The run's results are not touched.
         """
         from ..server.runner import continue_run
@@ -227,8 +227,9 @@ class GpuComputer:
             if not (d / "settings.used.json").exists() and not (d / "settings.json").exists():
                 raise RuntimeError("This run's settings are no longer on the GPU computer, so it can't be continued.")
             continue_run(d, ngen, stoprule, stopval)
-            for name in ("settings.used.json", "status.json"):
-                self._scp(str(d / name), f"{self.cfg.target}:{j}/{name}")
+            for name in ("settings.used.json", "settings.json", "status.json"):
+                if (d / name).exists():
+                    self._scp(str(d / name), f"{self.cfg.target}:{j}/{name}")
         self._ssh(f"cd {shlex.quote(j)} && rm -f CANCEL && touch READY")
 
     def resummarise(self, job_id: str, s: AnalysisSettings) -> None:

@@ -407,7 +407,8 @@ class HomePage(QWidget):
                     bind=Bound(self.seed, "seed", get=lambda s: "" if s.seed is None else str(s.seed),
                                put=lambda s, v: setattr(s, "seed", int(v) if v.strip().isdigit() else None)))
         self.start_combo = combo([("Random", "random"), ("A tree I provide", "user")])
-        self._field(g, "Starting tree", self.start_combo, "startvals", bind=Bound(self.start_combo, "start_tree"))
+        self.start_field = self._field(g, "Starting tree", self.start_combo, "startvals",
+                                       bind=Bound(self.start_combo, "start_tree"))
         self.tree_box = QWidget()
         v = QVBoxLayout(self.tree_box)
         v.setContentsMargins(0, 0, 0, 0)
@@ -726,6 +727,7 @@ class HomePage(QWidget):
         self.rates_field.cmd.setText("-m, the +I +G part" if ml else "lset rates")
         self.ngam_field.cmd.setText("-m, the +G number" if ml else "lset ngammacat")
         self.cons_field.cmd.setText("-g, a constraint tree" if ml else "prset topologypr")
+        self.start_field.cmd.setText("-t" if ml else "startvals")
         self.parts_cmd.setText("-p, a partition file" if ml else "charset, partition, unlink")
         for f, w in ((self.rates_field, self.rates), (self.ngam_field, self.ngam)):
             off = auto or parts

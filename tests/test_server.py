@@ -489,6 +489,16 @@ def test_continue_run_refuses_a_total_the_run_has_already_passed(tmp_path):
     continue_run(j, ngen=100001)  # one more step is enough
 
 
+def test_a_new_total_is_kept_when_the_run_has_to_start_again(tmp_path):
+    """With no checkpoint yet, the run starts over from settings.json, which must hold the new total."""
+    from drdila.server.runner import continue_run
+    j = make_job(tmp_path, use_modelfinder=False, stopval=0.01)
+    (j / "status.json").write_text(json.dumps({"state": "cancelled", "progress": {"generation": 0}}))
+    continue_run(j, ngen=300000)
+    first = json.loads((j / "settings.json").read_text())
+    assert first["ngen"] == 300000 and first["stopval"] == 0.01
+
+
 def test_continue_run_keeps_the_settings_the_run_really_used(tmp_path):
     from drdila.server.runner import continue_run
     j = make_job(tmp_path, use_modelfinder=False, nchains=4)

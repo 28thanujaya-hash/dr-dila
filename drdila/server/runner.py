@@ -618,15 +618,15 @@ def continue_run(job: Path, ngen: int | None = None, stoprule: bool | None = Non
     s = AnalysisSettings.from_dict(json.loads(src.read_text()))
     st = read_status(job)
     done = int((st.get("progress") or {}).get("generation") or 0)
-    if ngen is not None:
-        if ngen <= done:
-            raise ValueError(f"The new total must be more than the {done:,} steps already done.")
-        s.ngen = ngen
-    if stoprule is not None:
-        s.stoprule = stoprule
-    if stopval is not None:
-        s.stopval = stopval
+    if ngen is not None and ngen <= done:
+        raise ValueError(f"The new total must be more than the {done:,} steps already done.")
+    asked = {k: v for k, v in (("ngen", ngen), ("stoprule", stoprule), ("stopval", stopval)) if v is not None}
+    for k, v in asked.items():
+        setattr(s, k, v)
     _write_json(used, s.to_dict())
+    first = job / "settings.json"
+    if asked and first.exists():  # read instead if the run has to start again, so it needs the new total too
+        _write_json(first, {**json.loads(first.read_text()), **asked})
     keep = {k: v for k, v in st.items()
             if k not in ("error", "log_tail", "note", "auto_resumes", "fresh_restarts", "finished")}
     keep["state"] = "running"

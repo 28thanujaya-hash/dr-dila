@@ -23,6 +23,8 @@ ENDINGS = {"done": "Finished", "stopped_early": "Finished, runs agreed", "cancel
            "failed": "Stopped by an error", "running": "Still going", "queued": "Waiting to start",
            "modelfinder": "Choosing the model", "missing": "No longer on its computer"}
 
+AS_BEFORE = "as before"  # the Stopping choice that keeps a stopped run's own stop rule
+
 
 def when(stamp: float) -> str:
     if not stamp:
@@ -106,6 +108,7 @@ class ResultsPage(QWidget):
         self.cont_help = label("Runs more steps from where this run ended. Keeps all the samples so far.", "help")
         left.addWidget(self.cont_help)
         cont.addWidget(_block(left))
+        self._offered: tuple | None = None  # the run and steps the suggested total was made for
         self.total = QLineEdit()
         self.total.setAccessibleName("New total steps")
         self.total.textChanged.connect(lambda *_: self.refresh_continue())
@@ -242,15 +245,16 @@ class ResultsPage(QWidget):
                       + "There is no final tree yet, but the work so far is saved. Press Continue to carry on.")
             self._verdict(why, detail, poor=True)
             self.cont_title.setText("Continue")
-            self.cont_help.setText("Carries on from the last saved point, with the same settings.")
+            self.cont_help.setText("Carries on from the last saved point. Leave the total as it is to "
+                                   "finish the run as planned, or type a new one.")
         else:
             good = checks.good(s.stopval)
             if ml:
                 self._verdict("This is the best tree IQ-TREE found.", "Its support values are explained below.", False)
             elif good:
-                self._verdict("The runs agreed. The checks look good.", "The tree is ready to use.", False)
+                self._verdict(checks.headline(s.stopval), "The tree is ready to use.", False)
             else:
-                self._verdict("The runs did not agree yet. Do not use this tree.", checks.why(s.stopval), True)
+                self._verdict(checks.headline(s.stopval), checks.why(s.stopval), True)
             self.cont_title.setText("Continue this run")
             self.cont_help.setText("Runs more steps from where this run ended. Keeps all the samples so far.")
             self.cont.setProperty("role", "primary" if not good else "")
@@ -274,8 +278,7 @@ class ResultsPage(QWidget):
                              "Do not compare them with bootstrap percentages." if not ml else
                              "Support values on this tree are bootstrap percentages, from 0 to 100%. "
                              "Rely on a branch at 95% or more. Do not compare them with Bayesian probabilities.")
-        if not self.total.text().strip():
-            self.total.setText(f"{max(total * 2, done + 1_000_000):,}")
+        self._offer_total(done, total, ended)
         self.burn.blockSignals(True)
         self.burn.setValue(round(s.burninfrac * 100))
         self.burn.blockSignals(False)
@@ -304,6 +307,22 @@ class ResultsPage(QWidget):
         restyle(self.verdict)
         self.verdict.setText(f"<b>{head}</b><br>{detail}")
         self.verdict.setTextFormat(Qt.RichText)
+
+    def _offer_total(self, done: int, total: int, ended: bool) -> None:
+        """Suggest a total and a way to stop. A number already typed for this same run is kept."""
+        shown = (self.app.job_id, done, total, ended)
+        if shown == self._offered and self.total.text().strip():
+            return
+        self._offered = shown
+        # A run stopped part-way offers its own total, so Continue simply finishes it.
+        unfinished = ended and total > done
+        self.total.setText(f"{total if unfinished else max(total * 2, done + 1_000_000):,}")
+        spare = self.stopping.findData(AS_BEFORE)
+        if ended and spare < 0:
+            self.stopping.insertItem(0, "As planned", AS_BEFORE)
+        elif not ended and spare >= 0:
+            self.stopping.removeItem(spare)
+        self.stopping.setCurrentIndex(0)
 
     def new_total(self) -> int:
         digits = "".join(c for c in self.total.text() if c.isdigit())

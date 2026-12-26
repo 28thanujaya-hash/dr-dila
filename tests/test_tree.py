@@ -115,3 +115,11 @@ def test_scale_bar_says_time_only_for_calibrated_trees(tmp_path):
         w = treeview.open_tree_file(str(f))
         assert any(want in i.toPlainText() for i in w.scene.items() if hasattr(i, "toPlainText"))
         w.close()
+
+
+def test_the_support_tick_box_keeps_the_spelling_of_sh_alrt():
+    def words(**kw):
+        return _viewer(T.parse_newick("((A:1,B:1)90/95:1,(C:1,D:1)80/99:2);"), **kw).show_support.text()
+    assert words(percent=True, support_names=("SH-aLRT", "ultrafast bootstrap")) == "SH-aLRT and ultrafast bootstrap"
+    assert words(percent=True, support_names=("ultrafast bootstrap",)) == "Ultrafast bootstrap"
+    assert words() == "Support values"

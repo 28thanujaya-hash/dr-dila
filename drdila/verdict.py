@@ -37,6 +37,16 @@ class Checks:
             return False
         return True
 
+    def headline(self, target: float) -> str:
+        """Which check failed, in one line. It names the same check that `why` explains."""
+        if self.asdsf is not None and self.asdsf > target:
+            return "The runs did not agree yet. Do not use this tree."
+        if self.ess is not None and self.ess < ESS_MIN:
+            return "There are too few samples yet. Do not use this tree."
+        if self.psrf is not None and self.psrf > PSRF_MAX:
+            return "The runs have not settled on the same values yet. Do not use this tree."
+        return "The runs agreed. The checks look good."
+
     def why(self, target: float) -> str:
         """The one thing to say about a run that did not sample well enough."""
         if self.asdsf is not None and self.asdsf > target:

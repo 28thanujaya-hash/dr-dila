@@ -36,7 +36,7 @@ from ..validate import ERROR, NOTE, STEP_DATA, Issue, check
 from .display import TextSize, follow_display_scaling, resize_to_fit
 from .home import HomePage
 from .notice import AboutBox, Prefs, ReportNotice, report_text, safe_error
-from .results import EarlierRuns, ResultsPage
+from .results import AS_BEFORE, EarlierRuns, ResultsPage
 from .runwindow import RunWindow
 from .treeview import open_tree_file
 from .widgets import ACCENT, NAVY, Artwork, FlowLayout, Switch, ask_yes_no, label, set_message
@@ -799,9 +799,11 @@ class MainWindow(QMainWindow):
         """Carry on with the run that is shown, from its last saved point."""
         if not self.job_id:
             return
-        ended = self.job_status.get("state") in ("cancelled", "failed")
-        total = None if ended else self.results.new_total()
-        stopval = None if ended else self.results.stopping.currentData()
+        total, stopping = self.results.new_total(), self.results.stopping.currentData()
+        if stopping == AS_BEFORE:
+            stoprule = stopval = None  # a stopped run keeps the stop rule it was started with
+        else:
+            stoprule, stopval = stopping is not None, stopping
         job, computer = self.job_id, self.job_computer()
 
         def done(_, err):
@@ -813,7 +815,7 @@ class MainWindow(QMainWindow):
             self.stack.setCurrentWidget(self.home)
             self.show_run_window()
             self.poll()
-        self.bg(lambda: computer.continue_run(job, total, None if ended else stopval is not None, stopval), done)
+        self.bg(lambda: computer.continue_run(job, total, stoprule, stopval), done)
 
     def fetch_results(self) -> None:
         job = self.job_id
