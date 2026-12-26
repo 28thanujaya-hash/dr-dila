@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PyQt5.QtCore import QPoint, QRect, QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPixmap
 from PyQt5.QtWidgets import (
     QAbstractButton, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit,
@@ -357,6 +357,27 @@ class Switch(QCheckBox):
         p.setFont(f)
         tx = x + 40 + 10
         p.drawText(QRectF(tx, 0, self.width() - tx, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+
+
+class NoWheel(QObject):
+    """Stops a list or a number box from swallowing the scroll wheel.
+
+    On a short window the settings scroll, and a wheel over a combo box or a spin box used to
+    change its value instead of scrolling the page (found in the 2026-12-26 test). Now the wheel
+    only changes a control that has been clicked into first.
+    """
+
+    def eventFilter(self, obj, e) -> bool:
+        if e.type() == QEvent.Wheel and not obj.hasFocus():
+            e.ignore()
+            return True
+        return False
+
+
+def no_wheel(w: QWidget, guard: NoWheel) -> QWidget:
+    w.setFocusPolicy(Qt.StrongFocus)  # the wheel works once it is clicked into
+    w.installEventFilter(guard)
+    return w
 
 
 class Field(QWidget):

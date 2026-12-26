@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ..settings import Calibration, Constraint, Partition, SiteModel
-from .widgets import Bound, Columns, Field, Group, Tick, combo, label, message, set_message
+from .widgets import Bound, Columns, Field, Group, NoWheel, Tick, combo, label, message, no_wheel, set_message
 
 DNA_ITEMS = [("GTR, estimated base frequencies", "GTR"), ("SYM, equal base frequencies", "SYM"),
              ("HKY, estimated base frequencies", "HKY"), ("K80 (K2P), equal base frequencies", "K80"),
@@ -62,6 +62,7 @@ class HomePage(QWidget):
         self.msgs: dict[str, QLabel] = {}
         self.only: dict[QWidget, str] = {}  # widget -> the method it belongs to
         self._kept: dict[QWidget, Any] = {}  # a greyed list's own choice, kept while it has no effect
+        self.wheel_guard = NoWheel()  # the wheel scrolls the page, it doesn't change the control under it
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
@@ -210,6 +211,8 @@ class HomePage(QWidget):
 
     def _field(self, group: Group, title: str, w: QWidget, cmd: str = "", help: str = "",
                field: str | None = None, bind: Bound | None = None, method: str | None = None) -> Field:
+        if isinstance(w, (QComboBox, QSpinBox, QDoubleSpinBox)):
+            no_wheel(w, self.wheel_guard)
         f = Field(title, w, cmd, help)
         group.add(f)
         if bind is not None:
@@ -551,7 +554,10 @@ class HomePage(QWidget):
     def _parts_toggled(self, on: bool) -> None:
         self.parts_box.setVisible(on)
         if on and not self.parts.table.rowCount():
-            self._add_row(self.parts, Partition("part1", ""))
+            # Start from the whole alignment, so the first row is usable rather than an empty one
+            # with a red error under it. She then edits the sites or adds more parts.
+            whole = f"1-{self.app.alignment.nchar}" if self.app.alignment else ""
+            self._add_row(self.parts, Partition("part1", whole))
         self.app.refresh()
 
     def _length_changed(self) -> None:

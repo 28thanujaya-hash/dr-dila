@@ -13,6 +13,7 @@ from .display import resize_to_fit
 from .widgets import FlowLayout, ask_yes_no, label, message, set_message
 
 STATES = {"queued": "Waiting to start", "modelfinder": "Choosing the best model", "running": "Running",
+          "stopping": "Stopping the run…",
           "done": "Finished", "stopped_early": "Finished: the runs agreed, so it stopped early",
           "cancelled": "Cancelled", "failed": "The run stopped with an error"}
 KEEP_AWAKE = ("Keep this laptop plugged in with its lid open. If it shuts down, open DILAS again "
@@ -114,8 +115,14 @@ class RunWindow(QDialog):
         set_message(self.lid, GPU_LOST if lost else ON_GPU if on_gpu else KEEP_AWAKE, "note")
         p = st.get("progress") or {}
         g, t = p.get("generation", 0), p.get("total")
-        self.bar.setValue(int(1000 * g / t) if t else 0)
-        self.values["step"].setText(f"{g:,} of {t:,}" if t else "not started")
+        if g or state not in ("queued", "modelfinder", "running"):
+            self.bar.setRange(0, 1000)
+            self.bar.setValue(int(1000 * g / t) if t else 0)
+        else:
+            # Nothing has been reported yet: a bar that slides says "working", where 0% looks stuck.
+            self.bar.setRange(0, 0)
+        self.values["step"].setText(f"{g:,} of {t:,}" if t else
+                                    "starting" if state in ("queued", "modelfinder", "running") else "not started")
         s = p.get("seconds_left")
         self.values["left"].setText("not known" if lost else
                                     f"about {s // 3600} h {s % 3600 // 60} min" if s and state == "running" else
@@ -129,6 +136,7 @@ class RunWindow(QDialog):
         set_message(self.err, st.get("error", "") if state == "failed" else "", "error")
         set_message(self.note, st.get("note") or "", "warning")
         self.cancel.setEnabled(bool(self.app.job_id) and state in ("queued", "modelfinder", "running") and not lost)
+        self.cancel.setToolTip("DILAS has asked the analysis to stop" if state == "stopping" else "Stop this run")
 
     def cancel_text(self) -> str:
         st = self.app.job_status

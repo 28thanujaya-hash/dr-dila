@@ -145,6 +145,9 @@ class ResultsPage(QWidget):
         self.resum.setToolTip("Make the summary tree again with these settings")
         self.resum.clicked.connect(self.app.resummarise)
         srow.addWidget(self.resum)
+        self.resum_msg = label("", "help")
+        self.pending_note = ""  # a line to show the next time this screen is drawn
+        srow.addWidget(self.resum_msg)
         sv.addWidget(_block(srow))
         v.addWidget(self.sum_box)
 
@@ -280,6 +283,12 @@ class ResultsPage(QWidget):
         here = bool(self.app.results_dir)
         for b in (self.tree, self.files, self.cite, self.resum):
             b.setEnabled(here)
+        self.resum_msg.setText(self.pending_note)
+        self.pending_note = ""
+        self.send_once.setEnabled(self.app.can_send_reports())
+        self.send_once.setToolTip("Send this one report" if self.app.can_send_reports() else
+                                  "Sending is not set up in this copy of DILAS. Use See the report and "
+                                  "paste it into an email.")
         self.report_box.setVisible(state == "failed" and not reports_on and not sent_once)
         self.sent_note.setVisible(state == "failed")
         self.sent_note.setText("A bug report was sent by itself. It does not hold your sequences, trees or "

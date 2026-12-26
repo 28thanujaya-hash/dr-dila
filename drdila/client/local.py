@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,14 @@ from ..validate import blocking, check
 from .connection import RESULT_GLOBS, NotReady, new_job_id
 
 RUNS = Path.home() / ".drdila" / "runs"
-ACTIVE = {"queued", "modelfinder", "running"}
+# The raw samples and the checkpoint: large, and already in the job folder on this computer.
+SAMPLES = re.compile(r"\.(ckp|ckp~|mcmc|dpinfo)$|\.run\d+\.[pt]$|\.[pt]$")
+
+
+def _samples(name: str) -> bool:
+    return bool(SAMPLES.search(name))
+
+ACTIVE = {"queued", "modelfinder", "running", "stopping"}
 
 
 def tool(name: str, env: str) -> str:
@@ -132,11 +140,18 @@ class LocalComputer:
         (self._job(job_id) / "CANCEL").touch()
 
     def fetch_results(self, job_id: str, dest: Path) -> list[Path]:
+        """Copy the run's results into her results folder.
+
+        The samples themselves (.p, .t, the checkpoint) stay in the job folder on this computer
+        and are not copied: they can be hundreds of megabytes, Continue and Re-summarise read them
+        where they are, and a second copy helps nobody. A run on the GPU computer is different —
+        there the copy is the only one on this laptop — so that path copies everything.
+        """
         dest.mkdir(parents=True, exist_ok=True)
         out = []
         for pattern in RESULT_GLOBS:
             for f in sorted(self._job(job_id).glob(pattern)):
-                if f.is_file():
+                if f.is_file() and not _samples(f.name):
                     to = names.result_path(dest, f.name)
                     shutil.copy2(f, to)
                     names.relabel(to)

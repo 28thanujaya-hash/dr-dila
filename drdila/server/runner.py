@@ -35,6 +35,7 @@ import threading
 import time
 from dataclasses import asdict
 from pathlib import Path
+from typing import Callable
 
 from .. import modelfinder, nexus, progress
 from ..reports import AutoReporter
@@ -344,11 +345,57 @@ def _background() -> dict:
     return {"start_new_session": True}
 
 
-def _stop(proc: subprocess.Popen) -> None:
+STOP_WAIT = 20.0  # seconds a polite stop is given before the run is ended outright
+
+
+def _stop(proc: subprocess.Popen, wait: float = STOP_WAIT) -> None:
+    """Stop the analysis for certain.
+
+    MrBayes catches the polite signal and can carry on regardless (it ignored two on a real run on
+    2026-12-26), so after `wait` seconds the process and everything it started are ended outright.
+    Nothing is lost by that: the checkpoint and every sample written so far stay on the disk.
+    """
     if os.name == "nt":
         proc.terminate()
     else:
         os.killpg(proc.pid, signal.SIGTERM)
+    try:
+        proc.wait(timeout=wait)
+        return
+    except subprocess.TimeoutExpired:
+        log.warning("the analysis did not stop when asked; ending it")
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        os.killpg(proc.pid, signal.SIGKILL)
+
+
+class _CancelWatch(threading.Thread):
+    """Watches for the CANCEL file while MrBayes runs.
+
+    MrBayes writes its output in blocks, so a run can go minutes without a line. Waiting for the
+    next line to notice CANCEL made Cancel look dead for three minutes in the 2026-12-26 test.
+    This looks every second instead, and says "stopping" on screen as soon as it has asked.
+    """
+
+    def __init__(self, proc: subprocess.Popen, flag: Path, stopping: "Callable[[], None]", every: float = 1.0):
+        super().__init__(daemon=True)
+        self.proc, self.flag, self.stopping, self.every = proc, flag, stopping, every
+        self.asked = threading.Event()
+        self.done = threading.Event()
+
+    def run(self) -> None:
+        while not self.done.wait(self.every):
+            if self.flag.exists() and self.proc.poll() is None:
+                self.asked.set()
+                try:
+                    self.stopping()
+                finally:
+                    _stop(self.proc)
+                return
+
+    def finish(self) -> None:
+        self.done.set()
 
 
 def read_status(job: Path) -> dict:
@@ -501,16 +548,18 @@ class Job:
             share.start()
         p, last = progress.Progress(), 0.0
         tail: list[str] = []
+        watch = _CancelWatch(proc, self.path / "CANCEL", lambda: self.save(state="stopping"))
+        watch.start()
         for line in proc.stdout:  # type: ignore[union-attr]
             out.write(line)
             tail = (tail + [line.rstrip()])[-50:]
             progress.feed(p, line)
-            if (self.path / "CANCEL").exists():
-                _stop(proc)
+            if watch.asked.is_set():
                 break
             if time.time() - last >= poll:
                 self.save(progress=asdict(p))
                 last = time.time()
+        watch.finish()
         if share:
             share.finish()
             share.join(timeout=10)

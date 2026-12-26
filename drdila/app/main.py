@@ -56,12 +56,25 @@ class _Sig(QObject):
 
 
 class _Task(QRunnable):
-    """Run slow network work off the screen thread."""
+    """Run slow network work off the screen thread.
 
-    def __init__(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]):
+    The task and its signal must stay alive until the answer has been handed to the screen.
+    Qt deletes a finished QRunnable by itself, and with it the signal the answer travels on, so
+    the answer can be lost on the way: switch that off, and hold the task in `keep` until its
+    callback has run (build 91 dropped results coming back from the GPU computer this way).
+    """
+
+    def __init__(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None], keep: set):
         super().__init__()
-        self.fn, self.sig = fn, _Sig()
-        self.sig.done.connect(cb)
+        self.setAutoDelete(False)
+        self.fn, self.cb, self.keep = fn, cb, keep
+        self.sig = _Sig()
+        self.sig.done.connect(self._answer)
+        keep.add(self)
+
+    def _answer(self, result: Any, error: Any) -> None:  # on the screen thread
+        self.keep.discard(self)
+        self.cb(result, error)
 
     def run(self) -> None:
         try:
@@ -82,6 +95,7 @@ class MainWindow(QMainWindow):
         self.job_on_gpu = self.use_gpu
         self.run_async = run_async
         self.pool = QThreadPool.globalInstance()
+        self.tasks: set = set()  # background work still on its way back
         self.settings = AnalysisSettings()
         self.alignment: nexus.Alignment | None = None
         self.alignment_path: str | None = None
@@ -244,7 +258,7 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- background work
     def bg(self, fn: Callable[[], Any], cb: Callable[[Any, Any], None]) -> None:
         if self.run_async:
-            self.pool.start(_Task(fn, cb))
+            self.pool.start(_Task(fn, cb, self.tasks))
         else:
             try:
                 cb(fn(), None)
@@ -354,10 +368,16 @@ class MainWindow(QMainWindow):
         if self.settings.method == "ml":
             return "The maximum likelihood method is not in this build yet."
         try:
-            return build(self.settings, run_name=RUN_NAME, start_tree_newick=self.tree_for_run(),
-                         alignment=self.alignment)
+            block = build(self.settings, run_name=RUN_NAME, start_tree_newick=self.tree_for_run(),
+                          alignment=self.alignment)
         except Exception as e:
             return f"[Not ready: {e}]"
+        if self.settings.use_modelfinder and not self.settings.partitions:
+            # Say so: the model line below is a placeholder until the best model has been chosen.
+            note = ("[ The best model is chosen first, before the analysis starts. The lset and prset lines\n"
+                    "  for the model below are then replaced with the model it chooses. ]\n\n")
+            return note + block
+        return block
 
     # ---------------------------------------------------------------- settings
     def load_settings(self, s: AnalysisSettings) -> None:
@@ -760,6 +780,10 @@ class MainWindow(QMainWindow):
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
+    def can_send_reports(self) -> bool:
+        """Whether this copy of DILAS can send a report at all (the public installer carries no key)."""
+        return reports.ReportConfig.load().ready
+
     def resummarise(self) -> None:
         if not self.job_id:
             return
@@ -768,8 +792,18 @@ class MainWindow(QMainWindow):
         s.contype = self.results.contype.currentData()
         s.conformat = self.results.conformat.currentData()
         self.results_dir = None
-        self.bg(lambda: self.job_computer().resummarise(job, s),
-                lambda r, e: QMessageBox.warning(self, "DILAS", str(e)) if e else self.fetch_results())
+        self.results.resum_msg.setText("Making the summary again…")
+        self.results.resum.setEnabled(False)
+
+        def done(_, err):
+            self.results.resum.setEnabled(True)
+            if err:
+                self.results.resum_msg.setText("")
+                QMessageBox.warning(self, "DILAS", str(err))
+                return
+            self.results.pending_note = f"Summary made again, with {self.results.burn.value()}% left out."
+            self.fetch_results()  # draws the screen again, with that line on it
+        self.bg(lambda: self.job_computer().resummarise(job, s), done)
 
     # ---------------------------------------------------------------- citation
     def run_citation(self, as_html: bool = False) -> str:

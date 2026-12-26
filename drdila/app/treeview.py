@@ -56,9 +56,11 @@ class _View(QGraphicsView):
 
 class TreeViewer(QMainWindow):
     def __init__(self, root: T.Node, title: str = "Tree", parent=None, text_size: TextSize | None = None,
-                 dated: bool = False):
-        """dated: the branch lengths are time, in the units of the calibrations."""
+                 dated: bool = False, folder: Path | None = None):
+        """dated: the branch lengths are time, in the units of the calibrations.
+        folder: where the tree was opened from, so that saving starts there and not in her home folder."""
         super().__init__(parent)
+        self.folder = folder or Path.home()
         self.root = root
         self.dated = dated
         self.fitted = True  # the view shows the whole tree; zooming turns this off
@@ -119,7 +121,7 @@ class TreeViewer(QMainWindow):
         self.btn_reroot = QPushButton("Root")
         self.btn_collapse = QPushButton("Collapse")
         self.btn_colour = QPushButton("Colour…")
-        self.btn_clear = QPushButton("Clear")
+        self.btn_clear = QPushButton("Clear colours")
         self.btn_ladder = QPushButton("Ladderize")
         self.btn_reroot.setToolTip("Root the tree here")
         self.btn_clear.setToolTip("Clear all colours")
@@ -395,13 +397,14 @@ class TreeViewer(QMainWindow):
             self.draw()
 
     def export(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Export tree", str(Path.home() / "tree.pdf"),
+        path, _ = QFileDialog.getSaveFileName(self, "Export tree", str(self.folder / "tree.pdf"),
                                               "PDF (*.pdf);;SVG (*.svg);;PNG picture (*.png)")
         if path:
             self.render_to(path)
 
     def save_newick(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Save tree", str(Path.home() / "tree.nwk"), "Newick (*.nwk *.tre)")
+        path, _ = QFileDialog.getSaveFileName(self, "Save tree", str(self.folder / "tree.nwk"),
+                                              "Newick (*.nwk *.tre)")
         if path:
             Path(path).write_text(T.to_newick(self.root) + "\n")
 
@@ -413,7 +416,8 @@ def open_tree_file(path: str, parent=None, text_size: TextSize | None = None) ->
     except (OSError, T.TreeError) as e:
         QMessageBox.warning(parent, "DILAS", f"The tree could not be opened: {e}")
         return None
-    w = TreeViewer(root, Path(path).name, parent, text_size, dated="age_mean=" in text)  # MrBayes gives ages only with calibrations
+    # MrBayes gives ages only with calibrations. Saving starts in the run's own folder.
+    w = TreeViewer(root, Path(path).name, parent, text_size, dated="age_mean=" in text, folder=Path(path).parent)
     w.draw()
     w.show()
     return w
