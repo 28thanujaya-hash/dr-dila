@@ -18,7 +18,7 @@ SHOWN = "DILAS"
 _WORD = re.compile(r"(?<![\w/\\.-])drdila(?![\w/\\-])")
 _WORD_BYTES = re.compile(_WORD.pattern.encode())
 # Files that name the other files: the commands, the logs and the run's state. The samples and trees don't.
-_NAMING = {".nex", ".out", ".log", ".json"}
+_NAMING = {".nex", ".out", ".log", ".json", ".iqtree"}
 
 
 def shown(value):

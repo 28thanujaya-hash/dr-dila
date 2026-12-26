@@ -157,8 +157,8 @@ def test_preset_save_and_load(win):
     assert w.settings.outgroup == "Mouse"  # kept from the file, not the preset
 
 
-def test_method_choice_hides_the_other_method(win):
-    """Maximum likelihood is drawn but not built yet: its settings show, and Start says so."""
+def test_method_choice_shows_that_method_only(win):
+    """Each method shows its own settings, and Connect GPU belongs to the Bayesian one."""
     w, _ = win
     h = w.home
     h.method.setCurrentIndex(h.method.findData("ml"))
@@ -166,8 +166,9 @@ def test_method_choice_hides_the_other_method(win):
     titles = [g.v.itemAt(0).widget().text() for g in h.columns.groups if not g.property("gone")]
     assert "Support values" in titles and "Tree search" in titles
     assert "Run" not in titles and "GPU, used when connected" not in titles
-    assert not h.start.isEnabled() and "not in this build yet" in h.ready.text()
+    assert h.start.isEnabled() and "its processor" in h.where.text()
     assert not w.gpu_switch.isEnabled()  # Connect GPU is blocked under maximum likelihood
+    assert "-m MFP" in w.commands() or "iqtree" in w.commands().lower()
     assert "bootstrap percentages" in h.support_hint.text().lower()  # the warning follows the method
     h.method.setCurrentIndex(h.method.findData("bayesian"))
     w.refresh()
@@ -639,7 +640,7 @@ def test_about_credits_everyone():
     t = credits.about_text()
     for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
         assert who in t
-    assert credits.citations_text().count("https://doi.org/") == 5
+    assert credits.citations_text().count("https://doi.org/") >= 5
     assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
     assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
     assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()

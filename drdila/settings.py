@@ -10,12 +10,17 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
+METHODS = ("bayesian", "ml")  # Bayesian: MrBayes. Maximum likelihood: IQ-TREE.
+BOOTSTRAPS = ("ultrafast", "standard", "none")  # maximum likelihood: -B, -b, neither
 DATA_TYPES = ("dna", "protein", "standard")  # format datatype=
 GENETIC_CODES = (
     "universal", "vertmt", "invermt", "metmt", "yeast",
     "mycoplasma", "ciliate", "echinoderm", "euplotid",
 )  # lset code=
 RATES = ("equal", "gamma", "propinv", "invgamma")  # lset rates= (GPU-safe subset)
+# Maximum likelihood has one rate option MrBayes has not: free rates (+R), where each rate category
+# is estimated instead of following a gamma distribution.
+ML_RATES = RATES + ("freerate",)
 PROTEIN_MODELS = (
     "poisson", "jones", "dayhoff", "mtrev", "mtmam", "wag",
     "rtrev", "cprev", "vt", "blosum", "lg",
@@ -70,7 +75,9 @@ class Constraint:
 
 @dataclass
 class AnalysisSettings:
-    # Which program does the analysis: "bayesian" (MrBayes) or "ml" (IQ-TREE, built separately).
+    # Which method does the analysis. The data, outgroup, sites and sequences left out, the model
+    # and the partitions are shared; everything named ml_* belongs to maximum likelihood alone, and
+    # the MCMC, prior, clock and GPU settings belong to the Bayesian method alone.
     method: str = "bayesian"
 
     # Data
@@ -117,12 +124,12 @@ class AnalysisSettings:
     beagle_precision: str = "single"
     beagle_scaling: str = "dynamic"
 
-    # Maximum likelihood (IQ-TREE). The run path itself is built in another branch.
-    ml_bootstrap: str = "ultrafast"  # "ultrafast" (-B), "standard" (-b) or "none"
-    ml_replicates: int = 1000
-    ml_alrt: bool = False  # --alrt 1000
-    ml_runs: int = 1  # --runs
-    ml_nstop: int = 100  # --nstop
+    # Maximum likelihood (IQ-TREE). A Bayesian run ignores all of these.
+    ml_bootstrap: str = "ultrafast"  # "ultrafast" (-B), "standard" (-b), or "none"
+    ml_replicates: int = 1000  # -B / -b / --alrt replicates (IQ-TREE asks for at least 1,000)
+    ml_alrt: bool = False  # --alrt: the SH approximate likelihood ratio test, beside the bootstrap
+    ml_runs: int = 1  # --runs: whole tree searches from different starting trees
+    ml_nstop: int = 100  # --nstop: tree search rounds without improvement before it stops
 
     # Results
     burninfrac: float = 0.25
@@ -149,8 +156,44 @@ class AnalysisSettings:
         kw["constraints"] = [Constraint(**c) for c in kw.get("constraints", [])]
         return cls(**kw)
 
+    @property
+    def is_ml(self) -> bool:
+        return self.method == "ml"
+
     def changed_from_default(self) -> list[str]:
         """Names of top-level fields that differ from a fresh AnalysisSettings()."""
         base = AnalysisSettings().to_dict()
         mine = self.to_dict()
         return [k for k in mine if mine[k] != base[k]]
+
+
+# ---- the two methods' model lists ----
+# Each method offers the models its own engine has, so a manual pick may not exist in the other.
+ML_DNA_MODELS = tuple(k for k in DNA_MODELS if k != "MIXED")  # IQ-TREE has no nst=mixed
+
+
+def model_available(m: SiteModel, data_type: str, method: str) -> bool:
+    """Is this hand-picked model offered by `method`?"""
+    if data_type == "protein":
+        if m.protein_model == "mixed" and method == "ml":  # MrBayes's aamodelpr=mixed only
+            return False
+    elif m.dna_model not in (ML_DNA_MODELS if method == "ml" else tuple(DNA_MODELS)):
+        return False
+    return m.rates in (ML_RATES if method == "ml" else RATES)
+
+
+def switch_method(s: "AnalysisSettings", method: str) -> None:
+    """Change the method, keeping the shared settings.
+
+    A hand-picked model stays only if the new method has it; otherwise the model goes back to
+    "Choose the best model for me", with no message (each method has its own model list).
+    """
+    s.method = method
+    if not s.use_modelfinder and not model_available(s.model, s.data_type, method):
+        s.use_modelfinder = True
+        s.model = SiteModel()
+    for p in s.partitions:
+        if not model_available(p.model, s.data_type, method):
+            p.model = SiteModel()
+    if method == "ml":
+        s.use_gpu = False  # Connect GPU is for MrBayes with BEAGLE; IQ-TREE has no GPU option

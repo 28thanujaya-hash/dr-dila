@@ -26,7 +26,7 @@ from ..validate import blocking, check
 UNREACHABLE = ("The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU "
                "to run on this computer.")
 CONFIG = Path.home() / ".drdila" / "config.json"
-RESULT_GLOBS = ("drdila*", "mrbayes.out", "status.json", "settings.json", "settings.used.json",
+RESULT_GLOBS = ("drdila*", "mrbayes.out", "iqtree.out", "status.json", "settings.json", "settings.used.json",
                 "renamed_taxa.json", "job.nex", "modelfinder.iqtree")
 
 
@@ -158,6 +158,10 @@ class GpuComputer:
 
     def submit(self, alignment: Path, settings: AnalysisSettings, start_tree: str | None = None) -> str:
         """Copy a job to the GPU computer and queue it. Returns the job id."""
+        if settings.is_ml:
+            # IQ-TREE has no GPU version, so maximum likelihood always runs on this computer.
+            raise NotReady("Maximum likelihood runs on this computer's processor, so it can't be sent to the "
+                           "GPU computer. Turn Connect GPU off, or choose the Bayesian method.")
         if blocking(check(settings)):
             raise NotReady("Fix the problems marked 'Must fix' on the Review step first.")
         if settings.start_tree == "user" and not start_tree:

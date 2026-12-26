@@ -23,7 +23,7 @@ from PyQt5.QtWidgets import (
     QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from .. import citation, clockrate, credits, names, nexus, reports, updates, verdict
+from .. import citation, clockrate, credits, iqtree_block, names, nexus, reports, settings as settings_mod, updates, verdict
 from ..client.connection import UNREACHABLE, Config, GpuComputer, NotReady, Unreachable
 from ..client import pairing
 from ..client.local import ACTIVE, LocalComputer
@@ -366,7 +366,10 @@ class MainWindow(QMainWindow):
 
     def commands(self) -> str:
         if self.settings.method == "ml":
-            return "The maximum likelihood method is not in this build yet."
+            try:
+                return iqtree_block.command_text(self.settings, self.alignment, run_name=RUN_NAME)
+            except Exception as e:
+                return f"[Not ready: {e}]"
         try:
             block = build(self.settings, run_name=RUN_NAME, start_tree_newick=self.tree_for_run(),
                           alignment=self.alignment)
@@ -507,7 +510,17 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         if self._loading or not hasattr(self, "home"):
             return
+        before = self.settings.method
         self.home.store(self.settings)
+        if self.settings.method != before:
+            # Each method has its own model list, and Connect GPU belongs to the Bayesian one.
+            settings_mod.switch_method(self.settings, self.settings.method)
+            self._loading = True
+            self.home.load(self.settings)
+            self._loading = False
+            self.home.store(self.settings)
+            if self.use_gpu and self.settings.method == "ml":
+                self.gpu_switch.setChecked(False)
         self.settings.use_gpu = self.use_gpu
         issues = self.issues()
         self.home.refresh()
@@ -519,19 +532,20 @@ class MainWindow(QMainWindow):
         lost = self.use_gpu and not self.reachable and not ml
         self.home.gpu_msg.setVisible(lost and not running)
         blocked = self.start_blocked()
-        ready = (not any(i.level == ERROR for i in issues) and not lost and not ml
+        ready = (not any(i.level == ERROR for i in issues) and not lost
                  and self.home.og_chosen())
         self.home.start.setEnabled(ready and not blocked)
         self.home.start.setToolTip("Start the run on the GPU computer" if self.use_gpu and not ml else
                                    "Start the run on this computer")
+        self.home.where.setText(self.home.where.text())
         self.home.ready.setText("" if running else
-                                "The maximum likelihood method is not in this build yet." if ml else
                                 "Open a sequence file to begin." if not self.alignment else
                                 "Choose the outgroup to begin." if not self.home.og_chosen() else
                                 "Waiting for the GPU computer." if lost else
                                 blocked or "✓ Ready to start")
         self.home.where.setText("Click the button to see the run." if running else
                                 "" if not ready else
+                                "Runs on this computer, on its processor." if ml else
                                 "Runs on the GPU computer. You can close the laptop." if self.use_gpu else
                                 "Runs on this computer. Keep the lid open until it ends.")
         if self.run_window is not None and self.run_window.isVisible():
@@ -577,7 +591,7 @@ class MainWindow(QMainWindow):
 
     def start_run(self) -> None:
         self.refresh()
-        if not self.alignment_path or self.start_blocked() or self.settings.method == "ml":
+        if not self.alignment_path or self.start_blocked():
             return
         if self.run_active() and not (self.confirm_leave_run() and not self.start_blocked()):
             return
@@ -771,6 +785,17 @@ class MainWindow(QMainWindow):
             return
         p = Path(self.results_dir)
         if what == "tree":
+            if self.settings.method == "ml":
+                tre = p / iqtree_block.result_files(RUN_NAME)["tree"]
+                if not tre.exists():
+                    tre = None
+                if tre is not None:
+                    self.tree_window = open_tree_file(
+                        str(tre), self, self.text_size,
+                        support_names=tuple(iqtree_block.support_labels(self.settings)))
+                    return
+                QMessageBox.information(self, "DILAS", "This run has no tree file yet.")
+                return
             tre = next(iter(sorted(p.glob("*.con.tre"))), None)
             if tre is None:
                 QMessageBox.information(self, "DILAS", "This run has no summary tree (model comparison runs don't "
@@ -786,6 +811,10 @@ class MainWindow(QMainWindow):
 
     def resummarise(self) -> None:
         if not self.job_id:
+            return
+        if self.settings.method == "ml":
+            QMessageBox.information(self, "DILAS", "A maximum likelihood run gives one tree, and it is "
+                                                   "final. There is nothing to summarise again.")
             return
         s, job = self.settings, self.job_id
         s.burninfrac = self.results.burn.value() / 100
@@ -815,11 +844,18 @@ class MainWindow(QMainWindow):
             s.burninfrac, s.contype = self.settings.burninfrac, self.settings.contype
         p = (self.job_status or {}).get("progress") or {}
         make = citation.citation_html if as_html else citation.citation_text
+        model = (self.job_status or {}).get("modelfinder_model")
+        if s.method == "ml" and not model and self.results_dir:
+            report = Path(self.results_dir) / iqtree_block.result_files(RUN_NAME)["report"]
+            if report.exists():
+                model = citation.model_from_report(report.read_text(errors="replace"))
         nex = Path(self.results_dir or "") / "job.nex"
         if self.results_dir and nex.exists():
             beagle = citation.beagle_used(nex.read_text(errors="replace"))
         else:
             beagle = "gpu" if self.job_on_gpu else None
+        if s.method == "ml":
+            return make(s, None, None, None, model)
         return make(s, beagle, p.get("generation") or None, p.get("asdsf"))
 
     def show_citation(self) -> None:

@@ -30,6 +30,12 @@ MODELFINDER_REF = ("Kalyaanamoorthy, S., Minh, B. Q., Wong, T. K. F., von Haesel
 IQTREE_REF = ("Minh, B. Q., Schmidt, H. A., Chernomor, O., Schrempf, D., Woodhams, M. D., von Haeseler, A., & Lanfear, R. "
               "(2020). IQ-TREE 2: New models and efficient methods for phylogenetic inference in the genomic era. "
               "*Molecular Biology and Evolution, 37*(5), 1530–1534. https://doi.org/10.1093/molbev/msaa015")
+UFBOOT_REF = ("Hoang, D. T., Chernomor, O., von Haeseler, A., Minh, B. Q., & Vinh, L. S. (2018). UFBoot2: Improving "
+              "the ultrafast bootstrap approximation. *Molecular Biology and Evolution, 35*(2), 518–522. "
+              "https://doi.org/10.1093/molbev/msx281")
+ALRT_REF = ("Guindon, S., Dufayard, J.-F., Lefort, V., Anisimova, M., Hordijk, W., & Gascuel, O. (2010). New algorithms "
+            "and methods to estimate maximum-likelihood phylogenies: Assessing the performance of PhyML 3.0. "
+            "*Systematic Biology, 59*(3), 307–321. https://doi.org/10.1093/sysbio/syq010")
 BEAGLE3_REF = ("Ayres, D. L., Cummings, M. P., Baele, G., Darling, A. E., Lewis, P. O., Swofford, D. L., Huelsenbeck, J. P., "
                "Lemey, P., Rambaut, A., & Suchard, M. A. (2019). BEAGLE 3: Improved performance, scaling, and usability for "
                "a high-performance computing library for statistical phylogenetics. *Systematic Biology, 68*(6), 1052–1061. "
@@ -41,8 +47,12 @@ BEAGLE_REF = ("Ayres, D. L., Darling, A., Zwickl, D. J., Beerli, P., Holder, M. 
 
 # Which references a run needs, by what it used. Each list is in APA order (alphabetical).
 CITATIONS = [
-    ("For every analysis", [DILAS_REF, MRBAYES_REF]),
+    ("For every analysis", [DILAS_REF]),
+    ("For a Bayesian analysis", [MRBAYES_REF]),
+    ("For a maximum likelihood analysis", [IQTREE_REF]),
     ("Also, when ModelFinder chose the model", [MODELFINDER_REF, IQTREE_REF]),
+    ("Also, for the ultrafast bootstrap", [UFBOOT_REF]),
+    ("Also, for the SH-aLRT test", [ALRT_REF]),
     ("Also, when the run used BEAGLE, on a CPU or a GPU (BEAGLE asks for both papers)", [BEAGLE3_REF, BEAGLE_REF]),
 ]
 
@@ -84,7 +94,8 @@ THANKS = [
     "MrBayes: Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team (GPL-3.0)",
     "BEAGLE, the high-performance library for phylogenetic likelihood calculation, on CPUs or GPUs: Daniel L. Ayres, "
     "Marc A. Suchard and the Phylogenetic Likelihood Working Group (MIT)",
-    "IQ-TREE 2 and ModelFinder: Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues (GPL-2.0)",
+    "IQ-TREE 2, ModelFinder and the ultrafast bootstrap: Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and "
+    "colleagues (GPL-2.0)",
     "PhyloSuite: Dong Zhang and colleagues (design inspiration only; DILAS contains no PhyloSuite code)",
     "PyQt5 (Riverbank Computing) and Qt (The Qt Company), Python, NVIDIA CUDA, Tailscale, Ubuntu and WSL, "
     "PyInstaller and Inno Setup",
@@ -156,7 +167,8 @@ def about_html() -> str:
 
 
 def all_refs() -> list[str]:
-    return apa_sorted([r for _, refs in CITATIONS for r in refs])
+    """Every reference, each once: a paper can belong to more than one group (IQ-TREE to both)."""
+    return apa_sorted(list(dict.fromkeys(r for _, refs in CITATIONS for r in refs)))
 
 
 def citations_text() -> str:
