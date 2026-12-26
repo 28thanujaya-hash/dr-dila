@@ -348,13 +348,14 @@ def _background() -> dict:
 STOP_WAIT = 20.0  # seconds a polite stop is given before the run is ended outright
 
 
-def _stop(proc: subprocess.Popen, wait: float = STOP_WAIT) -> None:
+def _stop(proc: subprocess.Popen, wait: float | None = None) -> None:
     """Stop the analysis for certain.
 
     MrBayes catches the polite signal and can carry on regardless (it ignored two on a real run on
     2026-12-26), so after `wait` seconds the process and everything it started are ended outright.
     Nothing is lost by that: the checkpoint and every sample written so far stay on the disk.
     """
+    wait = STOP_WAIT if wait is None else wait
     if os.name == "nt":
         proc.terminate()
     else:
