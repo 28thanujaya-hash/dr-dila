@@ -14,7 +14,7 @@ programs that did the analysis (below), not only DILAS.
 
 | Program | What it does in DILAS | Licence | Cite |
 | --- | --- | --- | --- |
-| **MrBayes 3.2.10** (Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team), included in `third_party/mrbayes`; the laptop installer includes MrBayes's own Windows build (`mb_3.2.10_win_x64.exe` from the MrBayes release) | All Bayesian analyses | GPL-3.0 | Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space. *Systematic Biology* 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029 |
+| **MrBayes 3.2.10** (Fredrik Ronquist, John P. Huelsenbeck and the MrBayes team), included in `third_party/mrbayes`; the laptop installer includes MrBayes's own Windows build (`mb_3.2.10_win_x64.exe` from the MrBayes release) and the same version built with MPI | All Bayesian analyses | GPL-3.0 | Ronquist F, Teslenko M, van der Mark P, Ayres DL, Darling A, Höhna S, Larget B, Liu L, Suchard MA, Huelsenbeck JP. 2012. MrBayes 3.2: efficient Bayesian phylogenetic inference and model choice across a large model space. *Systematic Biology* 61(3): 539–542. https://doi.org/10.1093/sysbio/sys029 |
 | **BEAGLE 4.0.1** (Daniel L. Ayres, Marc A. Suchard and the Phylogenetic Likelihood Working Group), downloaded and built by the GPU computer installer | A high-performance library for phylogenetic likelihood calculation, on CPUs or GPUs. Connect GPU chooses the GPU | MIT, © 2021 Phylogenetic Likelihood Working Group | Ayres DL, Cummings MP, Baele G, Darling AE, Lewis PO, Swofford DL, Huelsenbeck JP, Lemey P, Rambaut A, Suchard MA. 2019. BEAGLE 3: improved performance, scaling, and usability for a high-performance computing library for statistical phylogenetics. *Systematic Biology* 68(6): 1052–1061. https://doi.org/10.1093/sysbio/syz020 — and the original BEAGLE paper, which MrBayes and BEAGLE also ask you to cite: Ayres DL, Darling A, Zwickl DJ, Beerli P, Holder MT, Lewis PO, Huelsenbeck JP, Ronquist F, Swofford DL, Cummings MP, Rambaut A, Suchard MA. 2012. BEAGLE: an application programming interface and high-performance computing library for statistical phylogenetics. *Systematic Biology* 61(1): 170–173. https://doi.org/10.1093/sysbio/syr100 |
 | **IQ-TREE 2 and ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and colleagues), included in the laptop installer (IQ-TREE 2.4.0 for Windows) and installed on the GPU computer | "Choose the best model for me" | GPL-2.0 | Minh BQ, Schmidt HA, Chernomor O, Schrempf D, Woodhams MD, von Haeseler A, Lanfear R. 2020. IQ-TREE 2: new models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution* 37(5): 1530–1534. https://doi.org/10.1093/molbev/msaa015 — and Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS. 2017. ModelFinder: fast model selection for accurate phylogenetic estimates. *Nature Methods* 14(6): 587–589. https://doi.org/10.1038/nmeth.4285 |
 
@@ -23,7 +23,10 @@ Inference of Lineages And Species* (Version 0.1.0) [Computer software].
 https://github.com/28thanujaya-hash/dr-dila
 
 Cite IQ-TREE 2 and ModelFinder only if "Choose the best model for me" was used. Cite BEAGLE
-whenever the run used it, on a CPU or a GPU.
+whenever the run used it, on a CPU or a GPU. When MrBayes ran on several processor threads (MPI), it
+also asks for: Altekar, G., Dwarkadas, S., Huelsenbeck, J. P., & Ronquist, F. (2004). Parallel
+Metropolis coupled Markov chain Monte Carlo for Bayesian phylogenetic inference. *Bioinformatics,
+20*(3), 407–415. https://doi.org/10.1093/bioinformatics/btg427
 
 In a methods section, name the engine first and DILAS last, for example: "Bayesian analyses
 were performed in MrBayes 3.2.10 with the BEAGLE library, using its GPU implementation, run via
@@ -53,6 +56,7 @@ really used.
 | --- | --- | --- |
 | Python | The language DILAS is written in | PSF License |
 | PyQt5 (Riverbank Computing) and Qt (The Qt Company) | The app's windows and the tree viewer | GPL-3.0 (PyQt5); LGPL-3.0 (Qt) |
+| Microsoft MPI 10.1.1 | Starts MrBayes on several processor threads, for runs on this computer; included in the laptop installer | MIT, © Microsoft Corporation |
 | CUDA Toolkit (NVIDIA) | Lets BEAGLE use the GPU. Downloaded from NVIDIA by the installer, not included here | NVIDIA's own licence |
 | Tailscale | The private link to the GPU computer, used only with Connect GPU. A separate service with its own terms; installed from Tailscale, not included here | BSD-3-Clause (client) |
 | Ubuntu and WSL (Canonical, Microsoft) | The Linux system on the GPU computer | Their own licences |

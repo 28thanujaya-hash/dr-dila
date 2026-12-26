@@ -965,7 +965,8 @@ class MainWindow(QMainWindow):
             beagle = "gpu" if self.job_on_gpu else None
         if s.method == "ml":
             return make(s, None, None, None, model)
-        return make(s, beagle, p.get("generation") or None, p.get("asdsf"))
+        return make(s, beagle, p.get("generation") or None, p.get("asdsf"),
+                    parallel=((self.job_status or {}).get("processes") or 1) > 1)
 
     def show_citation(self) -> None:
         d = QDialog(self)

@@ -47,6 +47,11 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
 - **On this computer (the default).** DILAS includes MrBayes 3.2.10 and IQ-TREE 2. The run
   happens in the background on your computer's processor, at low priority, so you can keep
   working. You can close DILAS while it runs; it carries on.
+- **Several processor threads at once.** For a Bayesian run on this computer, DILAS shares the
+  chains out over the processor's threads, so they are calculated at the same time. It chooses how
+  many by itself, and the run window shows the number. A chain can't be split, so the usual 8 chains
+  (2 runs of 4) use up to 8 threads. To repeat a run exactly, use the same seed on a computer that
+  gives it the same number of threads. A run on the GPU computer isn't shared out this way.
 - **On a GPU computer (optional).** Turn on **Connect GPU** at the top right. Runs then go to
   the GPU computer and use its graphics card. You can start runs, watch them and get the results from anywhere (home, office, phone hotspot),
   because the two computers are linked privately through **Tailscale**. You can switch your own
@@ -484,6 +489,7 @@ new version is downloaded; nothing about your computer or your data is sent.
 - **DILAS and MrBayes 3.2**: always.
 - **ModelFinder and IQ-TREE 2**: when **Choose the best model for me** was used.
 - **BEAGLE**: whenever the run used it, on a CPU or a GPU. BEAGLE's authors ask for both of its papers.
+- **Parallel MrBayes** (Altekar et al., 2004): when a run used several processor threads.
 
 In the methods section, name the engine first and DILAS last, for example: "Bayesian analyses
 were performed in MrBayes 3.2.10 with the BEAGLE library, using its GPU implementation, run via
@@ -505,7 +511,7 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | **Start** is greyed out | Read the words beside it: they say the one thing missing. If a run is going, wait until it finishes or stop it. |
 | Home says your last run is no longer on its computer | The run's folder was removed, or DILAS was installed again. Nothing is left to follow, so start a new run. |
 | The file check says the sequences are not aligned | All sequences must have the same length. The message names the ones that don't, and by how much. Align them first, then choose the file again. |
-| A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
+| A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work, on as many threads as the run has chains for. The computer must stay awake. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
 | The computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is on again (on this computer, when you open DILAS). |
 | The runs never reach the agreement target | Use **Continue this run** on the results screen to give it more steps, or lower **Chain heating**, or check the model. Large datasets can need tens of millions of steps. |

@@ -11,8 +11,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 openmpi-bin libopenmpi-dev
       - run: pip install -e ".[test,app]"
+      - name: MrBayes, ordinary and with MPI, for the tests with the real engine
+        run: |
+          for kind in without-mpi with-mpi; do
+            cp -r third_party/mrbayes "/tmp/$kind"
+            (cd "/tmp/$kind" && ./configure "--$kind" --without-beagle --disable-doc >/dev/null && make -C src -j4 >/dev/null 2>&1)
+          done
       - run: pytest -q
         env:
+          DRDILA_MB: /tmp/without-mpi/src/mb
+          DRDILA_MB_MPI: /tmp/with-mpi/src/mb
+          DRDILA_MPIEXEC: /usr/bin/mpirun
           QT_QPA_PLATFORM: offscreen

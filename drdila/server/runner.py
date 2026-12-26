@@ -43,6 +43,7 @@ from typing import Callable
 from .. import iqtree_block, modelfinder, nexus, progress
 from ..reports import AutoReporter
 from .courtesy import Courtesy, Policy, idle_seconds
+from .parallel import Mpi, processes_for, threads
 from ..mrbayes_block import build, generations
 from ..settings import AnalysisSettings
 
@@ -412,8 +413,12 @@ def read_status(job: Path) -> dict:
 
 class Job:
     def __init__(self, path: Path, mb: str = "mb", iqtree: str = "iqtree2",
-                 policy: Policy | None = None, idle=idle_seconds, gpu: bool = True):
-        """gpu=True on the GPU computer (BEAGLE on the GPU); False for a run on this computer (CPU)."""
+                 policy: Policy | None = None, idle=idle_seconds, gpu: bool = True, mpi: Mpi | None = None):
+        """gpu=True on the GPU computer (BEAGLE on the GPU); False for a run on this computer (CPU).
+
+        mpi: MrBayes built with MPI, to use several processor threads (parallel.py). Not for the GPU
+        computer: Courtesy's pauses do not reach the processes mpirun starts."""
+        self.mpi = mpi
         self.path, self.mb, self.iqtree, self.gpu = path, mb, iqtree, gpu
         self.policy, self.idle = policy, idle
         self.status = read_status(path) or {"state": "queued"}
@@ -501,6 +506,15 @@ class Job:
         f.write_text(text)
         return f
 
+    def _command(self, nex: Path, s: AnalysisSettings) -> tuple[list[str], int]:
+        """What to start, and how many processes it runs as."""
+        n = processes_for(s.nruns * s.nchains, threads()) if self.mpi else 1
+        # Once the parallel engine has failed to start in this job, or on the last try after it
+        # stopped mid-run, the ordinary one-thread MrBayes is used instead.
+        if n < 2 or self.status.get("mpi_problem") or int(self.status.get("auto_resumes") or 0) >= AUTO_RESUMES:
+            return [self.mb, nex.name], 1
+        return self.mpi.command(nex.name, n), n  # type: ignore[union-attr]
+
     def run(self, poll: float = 2.0) -> str:
         if self.method() == "ml":  # maximum likelihood: IQ-TREE, in its own file
             from .mljob import run_ml
@@ -550,12 +564,31 @@ class Job:
         except Exception as e:  # shown to the user and included in an error report
             self.save(state="failed", error=str(e))
             return "failed"
-        self.save(state="running", resumed=bool(resume), note=note,
+        cmd, processes = self._command(nex, self.settings(True))
+        self.save(state="running", resumed=bool(resume), note=note, processes=processes,
                   started=self.status.get("started") or time.time(),
                   **({"progress": asdict(progress.Progress())} if note and not resume else {}))
+        state, code, p, tail = self._engine(cmd, resume, poll)
+        if state == "failed" and processes > 1 and not p.generation:
+            # It never got going: this may be the parallel engine (an old processor, or security
+            # software that stops mpiexec), so the same commands go to the ordinary MrBayes.
+            why = mrbayes_reason(tail, code)
+            log.warning("job %s: MrBayes with %d processes did not start (%s); using one", self.path.name, processes, why)
+            self.save(mpi_problem="\n".join([why, *tail[-10:]]), processes=1)
+            if resume:  # its files are checked again first
+                return self.run(poll)
+            state, code, p, tail = self._engine([self.mb, nex.name], False, poll)
+        return self._ended(state, code, p, tail, poll)
+
+    def _engine(self, cmd: list[str], resume: bool, poll: float) -> tuple[str, int, progress.Progress, list[str]]:
+        """Run MrBayes to its end. Returns the state it ended in, its exit code, progress and last lines."""
         out = open(self.path / "mrbayes.out", "a" if resume else "w")
-        proc = subprocess.Popen(low_priority([self.mb, nex.name]), cwd=self.path, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True, bufsize=1, **_background())
+        try:
+            proc = subprocess.Popen(low_priority(cmd), cwd=self.path, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1, **_background())
+        except OSError as e:  # the program is missing, or Windows would not start it
+            out.close()
+            return "failed", -1, progress.Progress(), [f"Error: {Path(cmd[0]).name} could not be started: {e}"]
         share = None
         if self.policy is not None:  # give way to the PC's own user on the GPU
             share = Courtesy(proc.pid, lambda d: self.save(**d), lambda: (self.path / "CANCEL").exists(),
@@ -586,6 +619,10 @@ class Job:
             state = "stopped_early" if p.stopped_early else "done"
         else:
             state = "failed"
+        return state, code, p, tail
+
+    def _ended(self, state: str, code: int, p: progress.Progress, tail: list[str], poll: float) -> str:
+        """Record how the run ended, or carry on from the checkpoint if it stopped by itself."""
         extra = {"error": mrbayes_reason(tail, code), "log_tail": tail} if state == "failed" else {}
         tries = int(self.status.get("auto_resumes") or 0)
         if state == "failed" and not p.finished and _usable_checkpoint(self.path / f"{RUN}.ckp") and tries < AUTO_RESUMES:
@@ -628,7 +665,7 @@ def continue_run(job: Path, ngen: int | None = None, stoprule: bool | None = Non
     if asked and first.exists():  # read instead if the run has to start again, so it needs the new total too
         _write_json(first, {**json.loads(first.read_text()), **asked})
     keep = {k: v for k, v in st.items()
-            if k not in ("error", "log_tail", "note", "auto_resumes", "fresh_restarts", "finished")}
+            if k not in ("error", "log_tail", "note", "auto_resumes", "fresh_restarts", "finished", "mpi_problem")}
     keep["state"] = "running"
     keep["continued"] = True
     keep["progress"] = {**(st.get("progress") or {}), "finished": False, "stopped_early": False,
@@ -726,6 +763,6 @@ def resummarise(job: Path, s: AnalysisSettings, mb: str = "mb") -> None:
         raise RuntimeError("Summarising again failed: " + " ".join(tail)[-500:])
 
 
-def run_here(job: Path, mb: str, iqtree: str) -> str:
+def run_here(job: Path, mb: str, iqtree: str, mpi: Mpi | None = None) -> str:
     """One run on this computer, without the GPU (the laptop's default)."""
-    return Job(job, mb, iqtree, policy=None, gpu=False).run()
+    return Job(job, mb, iqtree, policy=None, gpu=False, mpi=mpi).run()

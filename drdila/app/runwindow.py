@@ -108,6 +108,8 @@ class RunWindow(QDialog):
                      "half": "half speed, because someone is using the GPU computer"}.get(st.get("gpu_share") or "")
             if share:
                 text += f" · {share}"
+            if not on_gpu and not ml and (st.get("processes") or 1) > 1:
+                text += f", using {st['processes']} processor threads"
         elif state in ("queued", "modelfinder"):
             text = f"{STATES[state]} on {where}"
         self.where.setText("Can't reach the GPU computer" if lost else text)

@@ -64,6 +64,41 @@ jobs:
           Get-ChildItem $tools
           & "$tools/iqtree2.exe" --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          # clang, not gcc: gcc on Windows doesn't keep the stack aligned for AVX (GCC bug 54412).
+          install: make tar mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-msmpi
+      - name: Take MrBayes's source without Windows line endings (configure can't run with them)
+        shell: pwsh
+        run: |
+          git -c core.autocrlf=false -c core.eol=lf archive -o mrbayes.tar HEAD third_party/mrbayes
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Build MrBayes with MPI, to use several processor threads on this computer
+        shell: msys2 {0}
+        run: |
+          set -e
+          mkdir mb-mpi && tar xf mrbayes.tar -C mb-mpi && cd mb-mpi/third_party/mrbayes
+          # The same source and processor extensions (SSE, AVX, FMA) as MrBayes's own Windows build.
+          ./configure --with-mpi --without-beagle --disable-doc CC=clang MPICC=clang LIBS=-lmsmpi LDFLAGS=-static || { tail -50 config.log; exit 1; }
+          grep -E "define (MPI_ENABLED|DISABLE_)" config.h
+          make -C src -j4
+          mkdir -p "$(cygpath -u "$GITHUB_WORKSPACE")/dist/Dilas/tools/mpi"
+          cp src/mb.exe "$(cygpath -u "$GITHUB_WORKSPACE")/dist/Dilas/tools/mpi/mb-mpi.exe"
+      - name: Add Microsoft MPI, which starts it (nothing to install separately)
+        shell: python
+        run: |
+          # Microsoft MPI 10.1.1 (MIT), built from Microsoft's source by conda-forge.
+          import hashlib, io, pathlib, tarfile, urllib.request
+          url = "https://conda.anaconda.org/conda-forge/win-64/msmpi-10.1.1-h3502643_7.tar.bz2"
+          data = urllib.request.urlopen(url, timeout=120).read()
+          assert hashlib.sha256(data).hexdigest() == "1c69dc018dbb249e988b4c9ce246ff51ad090eef0138798727632b4952f754a9"
+          to = pathlib.Path("dist/Dilas/tools/mpi")
+          with tarfile.open(fileobj=io.BytesIO(data)) as t:
+              for name in ("mpiexec.exe", "smpd.exe", "msmpi.dll"):
+                  (to / name).write_bytes(t.extractfile("Library/bin/" + name).read())
+              (to / "Microsoft-MPI-LICENSE.txt").write_bytes(t.extractfile("info/licenses/LICENSE.txt").read())
+          print(sorted(p.name for p in to.iterdir()))
       - name: Licences and notices of everything bundled
         shell: pwsh
         run: |
@@ -95,6 +130,12 @@ jobs:
           DRDILA_IQTREE: ${{ github.workspace }}/dist/Dilas/tools/iqtree2.exe
         run: |
           python installer/laptop/smoke_run.py third_party/mrbayes/examples/primates.nex
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: A real parallel run, started by the built app (threads, priority, ports, Cancel, Continue)
+        shell: pwsh
+        run: |
+          pip install psutil
+          python installer/laptop/smoke_mpi.py dist/Dilas/Dilas.exe third_party/mrbayes/examples/primates.nex
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Build the installer
         shell: pwsh
