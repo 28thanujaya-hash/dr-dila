@@ -70,14 +70,17 @@ class Constraint:
 
 @dataclass
 class AnalysisSettings:
-    # Step 1: data
+    # Which program does the analysis: "bayesian" (MrBayes) or "ml" (IQ-TREE, built separately).
+    method: str = "bayesian"
+
+    # Data
     data_type: str = "dna"
     genetic_code: str = "universal"
     outgroup: str | None = None
     exclude_sites: str = ""  # charset syntax, empty = none
     delete_taxa: list[str] = field(default_factory=list)
 
-    # Step 2: model
+    # Model
     use_modelfinder: bool = True
     model: SiteModel = field(default_factory=SiteModel)
     partitions: list[Partition] = field(default_factory=list)
@@ -91,7 +94,7 @@ class AnalysisSettings:
     calibrations: list[Calibration] = field(default_factory=list)
     stepping_stone: bool = False
 
-    # Step 3: run
+    # Run
     ngen: int = 1_000_000
     stoprule: bool = True  # DILAS default; MrBayes default is no
     stopval: float = 0.01  # DILAS default; MrBayes default is 0.05
@@ -114,7 +117,14 @@ class AnalysisSettings:
     beagle_precision: str = "single"
     beagle_scaling: str = "dynamic"
 
-    # Step 6: results
+    # Maximum likelihood (IQ-TREE). The run path itself is built in another branch.
+    ml_bootstrap: str = "ultrafast"  # "ultrafast" (-B), "standard" (-b) or "none"
+    ml_replicates: int = 1000
+    ml_alrt: bool = False  # --alrt 1000
+    ml_runs: int = 1  # --runs
+    ml_nstop: int = 100  # --nstop
+
+    # Results
     burninfrac: float = 0.25
     contype: str = "halfcompat"
     conformat: str = "figtree"

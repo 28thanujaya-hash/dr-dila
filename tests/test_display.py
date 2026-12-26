@@ -118,40 +118,70 @@ def main_window(qapp, tmp_path, monkeypatch):
     return w
 
 
+def _settle(w, tries=100):
+    """Qt lays a screen out over several rounds, more slowly on a busy computer. Look at the settled result."""
+    bad = _cut_or_overlapping(w)
+    for _ in range(tries):
+        if not bad:
+            break
+        QTest.qWait(20)
+        bad = _cut_or_overlapping(w)
+    return bad
+
+
+def _finished(w, tmp_path):
+    """The window showing the results of a run that has ended."""
+    w.job_id = "job-1"
+    w.results_dir = str(tmp_path)
+    w.job_status = {"state": "done", "progress": {"generation": 1000000, "total": 1000000, "asdsf": 0.0312}}
+    w.show_results_screen()
+
+
 @pytest.mark.parametrize("scale", [D.NORMAL, D.STEPS[-1]])
 @pytest.mark.parametrize("size", [(100, 100), (640, 632), (960, 1000), (1366, 688), (1920, 1000)])
-def test_every_step_stays_tidy_at_any_window_size(qapp, main_window, scale, size):
+def test_every_screen_stays_tidy_at_any_window_size(qapp, main_window, tmp_path, scale, size):
+    """Home, the results and the run window, at every text size and every window size."""
     w = main_window
     w.text_size._set(scale)
     qapp.processEvents()
     w.resize(*size)
-    for i, page in enumerate(w.pages):
-        w.show_step(i)
-        for c, _ in page.groups:
-            c.set_open(True)
-        # Qt lays a new step out over several rounds, more slowly on a busy computer. Look at the settled result.
-        for _ in range(100):
-            QTest.qWait(20)
-            bad = _cut_or_overlapping(w)
-            if not bad:
-                break
-        assert not bad, f"step {i + 1} at {w.width()} x {w.height()}: {bad[:5]}"
+    assert not _settle(w), f"Home at {w.width()} x {w.height()}"
+    _finished(w, tmp_path)
+    w.resize(*size)
+    assert not _settle(w), f"the results at {w.width()} x {w.height()}"
+    w.go_home(keep=True)
+    w.show_run_window()
+    w.run_window.resize(*size)
+    assert not _settle(w.run_window), f"the run window at {w.run_window.width()} x {w.run_window.height()}"
+    w.run_window.close()
+
+
+def test_the_settings_reflow_into_fewer_columns_as_the_window_narrows(qapp, main_window):
+    """Maximised, the settings use the whole width; narrowed, they fall back to two columns and one."""
+    w = main_window
+    for width, columns in ((1920, 3), (1366, 3), (1000, 2), (700, 1)):
+        for _ in range(6):  # the window shrinks a step at a time as the columns are shared out again
+            w.resize(width, 800)
+            for _ in range(4):
+                qapp.processEvents()
+                QTest.qWait(10)
+        assert w.home.columns.n == columns, f"{width} gave {w.home.columns.n} columns at {w.width()} px"
+    w.resize(1920, 1000)
+    for _ in range(8):
+        qapp.processEvents()
+        QTest.qWait(10)
+    # Nothing is held at a fixed width in the middle of the window: the settings fill it.
+    assert w.home.columns.width() >= w.width() - 120
 
 
 def test_smallest_window_fits_half_a_laptop_screen(qapp, main_window):
     # Half of a 1920 x 1080 screen at 150% is 640 wide; a 1366 x 768 one at 150% has about 424 of height free.
-    main_window.resize(1, 1)
-    qapp.processEvents()
+    for _ in range(6):
+        main_window.resize(1, 1)
+        for _ in range(4):
+            qapp.processEvents()
+            QTest.qWait(10)
     assert main_window.width() <= 640 and main_window.height() <= 424
-
-
-def test_settings_stay_readable_in_a_wide_window(qapp, main_window):
-    import drdila.app.main as M
-    w = main_window
-    w.resize(1920, 1000)
-    qapp.processEvents()
-    c = w.findChild(QtWidgets.QWidget, "column")
-    assert c.width() == M.COLUMN and abs(c.geometry().center().x() - w.width() // 2) <= 2
 
 
 def test_tree_viewer_buttons_wrap_and_the_tree_follows_the_window(qapp, tmp_path):

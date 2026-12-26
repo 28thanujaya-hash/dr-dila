@@ -30,7 +30,14 @@ QPushButton[role="primary"]:disabled {{ background: #9fb6c2; }}
 QPushButton[role="step"] {{ min-height: 44px; max-height: 44px; min-width: 82px; padding: 0 6px; border: 1px solid #d3dde2; border-radius: 6px; background: white; }}
 QPushButton[role="step"][state="cur"] {{ background: {ACCENT}; color: white; }}
 QPushButton[role="step"][state="done"] {{ background: #e2eff5; border-color: {ACCENT}; }}
-QPushButton[role="step"][bad="true"] {{ border-bottom: 3px solid #b3261e; }}
+QLabel[role="verdict"] {{ background: #f3f8fa; border: 1px solid #b9d3de; border-radius: 6px; padding: 8px 12px; }}
+QLabel[role="poor"] {{ background: #e6f0f4; border: 2px solid {ACCENT}; border-radius: 6px; padding: 8px 12px; }}
+QLabel[role="value"] {{ font-weight: 600; }}
+QLabel[role="group"] {{ color: {ACCENT}; font-weight: 600; border-bottom: 1px solid #d3dde2; padding-bottom: 2px; }}
+QLabel[role="ok"] {{ color: {ACCENT}; font-weight: 600; }}
+QWidget#band {{ background: #e6f0f4; border-radius: 6px; }}
+QWidget#card {{ background: white; border: 1px solid #cfd9de; border-radius: 8px; }}
+QWidget#foot {{ background: #f7fafb; border-top: 1px solid #cfd9de; }}
 """
 
 
@@ -43,6 +50,10 @@ class _Text(QLabel):
 def label(text: str = "", role: str | None = None, wrap: bool = True) -> QLabel:
     w = _Text(text)
     w.setWordWrap(wrap)
+    if wrap:  # a wrapped label needs its row made taller, which layouts only do when asked
+        policy = w.sizePolicy()
+        policy.setHeightForWidth(True)
+        w.setSizePolicy(policy)
     w.setTextInteractionFlags(Qt.TextSelectableByMouse)
     if role:
         w.setProperty("role", role)
@@ -278,22 +289,10 @@ def combo(items: list[tuple[str, Any]]) -> QComboBox:
     c = QComboBox()
     for text, data in items:
         c.addItem(text, data)
+    # A long choice must not hold the window wide: the box shows what fits and the full text on hover.
+    c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLength)
+    c.setMinimumContentsLength(12)
     return c
-
-
-class StepButton(QPushButton):
-    go = pyqtSignal(int)
-
-    def __init__(self, i: int, title: str):
-        super().__init__(f"{i + 1}  {title}")
-        self.i = i
-        self.setProperty("role", "step")
-        self.clicked.connect(lambda: self.go.emit(self.i))
-
-    def mark(self, state: str, bad: bool) -> None:
-        self.setProperty("state", state)
-        self.setProperty("bad", "true" if bad else "false")
-        restyle(self)
 
 
 class Switch(QCheckBox):
@@ -358,3 +357,153 @@ class Switch(QCheckBox):
         p.setFont(f)
         tx = x + 40 + 10
         p.drawText(QRectF(tx, 0, self.width() - tx, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+
+
+class Field(QWidget):
+    """One setting: its name, the MrBayes or IQ-TREE command it sets, and the control."""
+
+    def __init__(self, title: str, w: QWidget, cmd: str = "", help: str = "", wide: bool = False):
+        super().__init__()
+        self.control = w
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 3, 0, 3)
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(0)
+        self.title = label(title)
+        self.title.setStyleSheet("font-weight:600")
+        self.title.setBuddy(w)
+        left.addWidget(self.title)
+        self.cmd = label(cmd, "cmd")
+        self.cmd.setVisible(bool(cmd))
+        left.addWidget(self.cmd)
+        if help:
+            left.addWidget(label(help, "help"))
+        row.addLayout(left, 10)
+        row.addWidget(w, 16 if wide else 11)
+
+    def set_enabled(self, on: bool) -> None:
+        """Grey a control that has no effect, keeping it where it is (nothing moves about)."""
+        self.control.setEnabled(on)
+        self.title.setEnabled(on)
+
+
+class Tick(QWidget):
+    """A tick box with its command underneath, laid out like a Field.
+
+    The words sit in a label beside the box, not in the box itself, so that a long line wraps
+    instead of being cut off on a narrow window or at a large text size. Clicking them ticks it.
+    """
+
+    def __init__(self, text: str, cmd: str = "", extra: QWidget | None = None):
+        super().__init__()
+        self.box = QCheckBox()
+        self.label = label(text)
+        self.label.setBuddy(self.box)
+        self.label.mousePressEvent = lambda e: self.box.toggle()  # type: ignore[method-assign]
+        self.label.setCursor(Qt.PointingHandCursor)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 3, 0, 3)
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(0)
+        words = QHBoxLayout()
+        words.setContentsMargins(0, 0, 0, 0)
+        words.addWidget(self.box, 0, Qt.AlignTop)
+        words.addWidget(self.label, 1)
+        col.addLayout(words)
+        if cmd:
+            col.addWidget(label(cmd, "cmd"))
+        row.addLayout(col, 1)
+        if extra is not None:
+            row.addWidget(extra, 0)
+
+
+class Group(QWidget):
+    """A headed block of settings in one of the columns of the Home screen."""
+
+    def __init__(self, title: str):
+        super().__init__()
+        self.v = QVBoxLayout(self)
+        self.v.setContentsMargins(0, 6, 0, 6)
+        self.v.setSpacing(0)
+        self.v.addWidget(label(title, "group"))
+
+    def add(self, w: QWidget) -> QWidget:
+        self.v.addWidget(w)
+        return w
+
+
+class Columns(QWidget):
+    """Groups laid out in three columns, in two or one when the window is narrower.
+
+    The groups keep the order they were given; each goes to the shortest column so far, so no
+    column runs far past the others.
+    """
+
+    WIDE, MEDIUM = 1080, 740
+
+    def __init__(self, groups: list[QWidget], gap: int = 24):
+        super().__init__()
+        self.groups = groups
+        self.n = 0
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(gap)
+        row.setSizeConstraint(QLayout.SetNoConstraint)  # the columns must be able to shrink and reflow
+        self.holders = []
+        for _ in range(3):
+            holder = QWidget()
+            v = QVBoxLayout(holder)
+            v.setContentsMargins(0, 0, 0, 0)
+            v.setSpacing(0)
+            v.setSizeConstraint(QLayout.SetNoConstraint)
+            row.addWidget(holder, 1)
+            self.holders.append(holder)
+        self._place(3)
+
+    def columns_for(self, width: int) -> int:
+        return 3 if width >= self.WIDE else 2 if width >= self.MEDIUM else 1
+
+    def _place(self, n: int) -> None:
+        if n == self.n:
+            return
+        self.n = n
+        for h in self.holders:
+            lay = h.layout()
+            while lay.count():
+                item = lay.takeAt(0)
+                if item.widget():
+                    item.widget().setParent(None)
+        heights = [0] * n
+        for g in self.groups:
+            if g.property("gone"):  # belongs to the other method: left out altogether
+                continue
+            i = heights.index(min(heights))
+            self.holders[i].layout().addWidget(g)
+            g.setVisible(True)  # taking it out of its column hid it
+            heights[i] += max(1, g.sizeHint().height())
+        for i, h in enumerate(self.holders):
+            if i < n:
+                h.layout().addStretch(1)
+            h.setVisible(i < n)
+
+    def minimumSizeHint(self) -> QSize:
+        """One column's worth. Without this the three columns in place would keep the window
+        from ever being made narrow enough to fall back to two or one."""
+        s = super().minimumSizeHint()
+        widest = max((g.minimumSizeHint().width() for g in self.groups), default=s.width())
+        return QSize(min(widest, s.width()), s.height())
+
+    def set_columns(self, n: int) -> None:
+        """Share the groups out over n columns."""
+        self._place(n)
+
+    def relayout(self) -> None:
+        """Share the groups out again, for example after some of them were hidden."""
+        n, self.n = self.n, 0
+        self._place(n or 1)
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._place(self.columns_for(self.width()))

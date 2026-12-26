@@ -143,6 +143,14 @@ class LocalComputer:
                     out.append(to)
         return out
 
+    def continue_run(self, job_id: str, ngen: int | None = None, stoprule: bool | None = None,
+                     stopval: float | None = None) -> None:
+        """Carry on with a run that has ended, from its last saved point."""
+        from ..server.runner import continue_run
+        d = self._job(job_id)
+        continue_run(d, ngen, stoprule, stopval)
+        self._start(d)
+
     def resummarise(self, job_id: str, s: AnalysisSettings) -> None:
         from ..server.runner import resummarise
         resummarise(self._job(job_id), s, tool("mb", "DRDILA_MB"))
