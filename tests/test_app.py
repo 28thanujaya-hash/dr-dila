@@ -686,7 +686,7 @@ def test_about_credits_everyone():
     for who in ("Dilakshini Dayananda", "Ronquist", "Ayres", "Minh", "PhyloSuite", "Anthropic", "GNU GPL version 3"):
         assert who in t
     assert credits.citations_text().count("https://doi.org/") >= 5
-    assert credits.citations_text().startswith("Ayres, D. L., Cummings")  # APA: alphabetical
+    assert credits.citations_text().startswith("Altekar, G.")  # APA: alphabetical
     assert "Dayananda, D. (2026). DILAS: Divergence Inference of Lineages And Species (Version" in credits.citations_text()
     assert "<i>Systematic Biology, 61</i>(3)" in credits.citations_html()
     assert "(if" not in credits.about_text()

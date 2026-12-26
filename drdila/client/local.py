@@ -3,8 +3,10 @@
 Has the same methods as GpuComputer (connection.py), so the app treats both
 alike. Each run is a job folder under ~/.drdila/runs, laid out exactly as on the
 GPU computer, and is carried out by drdila.server.runner in a separate
-background process, so it keeps going when the app is closed. MrBayes here is
-its own Windows build, which uses the processor only (no BEAGLE, no GPU).
+background process, so it keeps going when the app is closed. MrBayes here uses
+the processor only (no BEAGLE, no GPU): an MPI build that shares the chains out
+over the processor's threads (server/parallel.py), with MrBayes's own Windows
+build, which uses one thread, for summaries and wherever MPI can't start.
 If the computer is shut down mid-run, the run continues from its MrBayes
 checkpoint the next time DILAS is opened.
 """
@@ -22,6 +24,7 @@ import time
 from pathlib import Path
 
 from .. import __version__, names, nexus
+from ..server.parallel import Mpi
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
 from .connection import MISSING, RESULT_GLOBS, NotReady, new_job_id
@@ -46,6 +49,19 @@ def tool(name: str, env: str) -> str:
         if exe.exists():
             return str(exe)
     return shutil.which(name) or name
+
+
+def mpi_engine() -> Mpi | None:
+    """MrBayes built with MPI and the program that starts it, or None if this copy has neither.
+
+    The installed app keeps both in tools/mpi; DRDILA_MB_MPI and DRDILA_MPIEXEC name others."""
+    mb, mpiexec = os.environ.get("DRDILA_MB_MPI"), os.environ.get("DRDILA_MPIEXEC")
+    if not (mb and mpiexec) and getattr(sys, "frozen", False):
+        d = Path(sys.executable).parent / "tools" / "mpi"
+        mb, mpiexec = str(d / "mb-mpi.exe"), str(d / "mpiexec.exe")
+    if mb and mpiexec and Path(mb).exists() and Path(mpiexec).exists():
+        return Mpi(mb, mpiexec)
+    return None
 
 
 def runner_command(job: Path) -> list[str]:
@@ -177,6 +193,10 @@ class LocalComputer:
         st = self.status(job_id)
         lines = [f"DILAS {__version__} on {platform.system()} {platform.release()}, run on this computer",
                  f"Job {job_id}: state {st.get('state')}",
-                 f"Error: {st.get('error', 'none recorded')}", "", "Last log lines:"]
+                 f"Error: {st.get('error', 'none recorded')}",
+                 f"MrBayes processes: {st.get('processes', 'not recorded')}"]
+        if st.get("mpi_problem"):
+            lines.append(f"Parallel MrBayes did not start: {st['mpi_problem']}")
+        lines += ["", "Last log lines:"]
         lines += st.get("log_tail", [])
         return "\n".join(lines)

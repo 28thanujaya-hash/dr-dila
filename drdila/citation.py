@@ -4,7 +4,8 @@ Only what the run really used is cited. For a Bayesian run that means BEAGLE onl
 it, and IQ-TREE/ModelFinder only if ModelFinder chose the model; `beagle` says where BEAGLE ran:
 "gpu", "cpu", or None for MrBayes's own calculations without BEAGLE, and beagle_used() reads it
 from the run's own commands. For a maximum likelihood run the engine is IQ-TREE itself, and the
-bootstrap and SH-aLRT papers are cited only when the run asked for them.
+bootstrap and SH-aLRT papers are cited only when the run asked for them. `parallel` says whether
+MrBayes ran as several processes (MPI), for which MrBayes asks for its own paper.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import re
 
 from . import __version__
 from .credits import (ALRT_REF, BEAGLE3_REF, BEAGLE_REF, DILAS_REF, DOI, IQTREE_REF, MODELFINDER_REF,
-                      MRBAYES_REF, UFBOOT_REF, apa_sorted, html_ref, plain)
+                      MRBAYES_REF, MPI_REF, UFBOOT_REF, apa_sorted, html_ref, plain)
 from .settings import AnalysisSettings, SiteModel
 
 
@@ -55,11 +56,12 @@ def beagle_used(job_nex: str) -> str | None:
     return "gpu" if "beagledevice=gpu" in line.group() else "cpu"
 
 
-def engine_sentence(beagle: str | None) -> str:
+def engine_sentence(beagle: str | None, parallel: bool = False) -> str:
     """The opening sentence: the engine that did the analysis first, DILAS last."""
     # BEAGLE is a likelihood library for CPUs and GPUs, so the hardware is named separately.
     lib = f" with the BEAGLE library (Ayres et al., 2012, 2019), using its {beagle.upper()} implementation" if beagle else ""
-    return (f"Bayesian analyses were performed in MrBayes 3.2.10 (Ronquist et al., 2012){lib}, "
+    mpi = ", in its parallel (MPI) version (Altekar et al., 2004)" if parallel else ""
+    return (f"Bayesian analyses were performed in MrBayes 3.2.10 (Ronquist et al., 2012){lib}{mpi}, "
             f"run via DILAS v{__version__} (Dayananda, 2026{'; ' + DOI if DOI else ''}).")
 
 
@@ -129,12 +131,12 @@ def model_from_report(text: str) -> str | None:
 
 
 def methods(s: AnalysisSettings, beagle: str | None, generations: int | None = None, asdsf: float | None = None,
-            model: str | None = None) -> str:
+            model: str | None = None, parallel: bool = False) -> str:
     """A methods paragraph for this run, in plain words, matching its real settings."""
     if s.is_ml:
         return ml_methods(s, model)
     used_mf = s.use_modelfinder and not s.partitions
-    out = [engine_sentence(beagle)]
+    out = [engine_sentence(beagle, parallel)]
     if s.partitions:
         out.append(f"The alignment was divided into {len(s.partitions)} partitions, each with its own model: "
                    + "; ".join(f"{p.name}, {model_name(p.model, s.data_type)}" for p in s.partitions) + ".")
@@ -166,7 +168,7 @@ def methods(s: AnalysisSettings, beagle: str | None, generations: int | None = N
     return " ".join(out)
 
 
-def references(s: AnalysisSettings, beagle: str | None) -> list[str]:
+def references(s: AnalysisSettings, beagle: str | None, parallel: bool = False) -> list[str]:
     """The run's reference list, APA 7th edition, alphabetical; *...* marks italics."""
     if s.is_ml:
         return ml_references(s)
@@ -175,19 +177,21 @@ def references(s: AnalysisSettings, beagle: str | None) -> list[str]:
         refs += [MODELFINDER_REF, IQTREE_REF]
     if beagle:
         refs += [BEAGLE3_REF, BEAGLE_REF]
+    if parallel:
+        refs.append(MPI_REF)
     return apa_sorted(refs)
 
 
 def citation_text(s: AnalysisSettings, beagle: str | None, generations: int | None = None,
-                  asdsf: float | None = None, model: str | None = None) -> str:
-    return ("Methods\n\n" + methods(s, beagle, generations, asdsf, model) + "\n\nReferences\n\n"
-            + "\n\n".join(plain(r) for r in references(s, beagle)))
+                  asdsf: float | None = None, model: str | None = None, parallel: bool = False) -> str:
+    return ("Methods\n\n" + methods(s, beagle, generations, asdsf, model, parallel) + "\n\nReferences\n\n"
+            + "\n\n".join(plain(r) for r in references(s, beagle, parallel)))
 
 
 def citation_html(s: AnalysisSettings, beagle: str | None, generations: int | None = None,
-                  asdsf: float | None = None, model: str | None = None) -> str:
+                  asdsf: float | None = None, model: str | None = None, parallel: bool = False) -> str:
     """The same, with italics, for pasting into Word."""
     import html
-    return (f"<h3>Methods</h3><p>{html.escape(methods(s, beagle, generations, asdsf, model), quote=False)}</p>"
+    return (f"<h3>Methods</h3><p>{html.escape(methods(s, beagle, generations, asdsf, model, parallel), quote=False)}</p>"
             f"<h3>References</h3>"
-            + "".join(f"<p>{html_ref(r)}</p>" for r in references(s, beagle)))
+            + "".join(f"<p>{html_ref(r)}</p>" for r in references(s, beagle, parallel)))

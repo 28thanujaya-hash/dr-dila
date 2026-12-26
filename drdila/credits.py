@@ -24,6 +24,9 @@ MRBAYES_REF = ("Ronquist, F., Teslenko, M., van der Mark, P., Ayres, D. L., Darl
                "Suchard, M. A., & Huelsenbeck, J. P. (2012). MrBayes 3.2: Efficient Bayesian phylogenetic inference and "
                "model choice across a large model space. *Systematic Biology, 61*(3), 539–542. "
                "https://doi.org/10.1093/sysbio/sys029")
+MPI_REF = ("Altekar, G., Dwarkadas, S., Huelsenbeck, J. P., & Ronquist, F. (2004). Parallel Metropolis coupled Markov "
+           "chain Monte Carlo for Bayesian phylogenetic inference. *Bioinformatics, 20*(3), 407–415. "
+           "https://doi.org/10.1093/bioinformatics/btg427")
 MODELFINDER_REF = ("Kalyaanamoorthy, S., Minh, B. Q., Wong, T. K. F., von Haeseler, A., & Jermiin, L. S. (2017). ModelFinder: "
                    "Fast model selection for accurate phylogenetic estimates. *Nature Methods, 14*(6), 587–589. "
                    "https://doi.org/10.1038/nmeth.4285")
@@ -49,6 +52,7 @@ BEAGLE_REF = ("Ayres, D. L., Darling, A., Zwickl, D. J., Beerli, P., Holder, M. 
 CITATIONS = [
     ("For every analysis", [DILAS_REF]),
     ("For a Bayesian analysis", [MRBAYES_REF]),
+    ("Also, when MrBayes ran on several processor threads (MPI)", [MPI_REF]),
     ("For a maximum likelihood analysis", [IQTREE_REF]),
     ("Also, when ModelFinder chose the model", [MODELFINDER_REF, IQTREE_REF]),
     ("Also, for the ultrafast bootstrap", [UFBOOT_REF]),
@@ -80,6 +84,7 @@ NOTICES = [
     ("DILAS", COPYRIGHT + ".", "GNU GPL version 3"),
     ("MrBayes 3.2.10", "Copyright 2003 by John P. Huelsenbeck and Fredrik Ronquist; source files (c) 2002-2023.",
      "GNU GPL version 3"),
+    ("Microsoft MPI 10.1.1", "Copyright (c) Microsoft Corporation. All rights reserved.", "MIT License"),
     ("IQ-TREE 2.4.0 and ModelFinder", "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler.",
      "GNU GPL version 2"),
     ("Intel OpenMP runtime (shipped with IQ-TREE)", "Copyright (C) 1997-2014, Intel Corporation. All rights reserved.",
@@ -97,7 +102,7 @@ THANKS = [
     "IQ-TREE 2, ModelFinder and the ultrafast bootstrap: Bui Quang Minh, Lars S. Jermiin, Robert Lanfear and "
     "colleagues (GPL-2.0)",
     "PhyloSuite: Dong Zhang and colleagues (design inspiration only; DILAS contains no PhyloSuite code)",
-    "PyQt5 (Riverbank Computing) and Qt (The Qt Company), Python, NVIDIA CUDA, Tailscale, Ubuntu and WSL, "
+    "PyQt5 (Riverbank Computing) and Qt (The Qt Company), Python, Microsoft MPI, NVIDIA CUDA, Tailscale, Ubuntu and WSL, "
     "PyInstaller and Inno Setup",
     "Software development: Claude (Anthropic), AI software engineer",
 ]

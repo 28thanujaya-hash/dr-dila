@@ -12,6 +12,15 @@ MrBayes 3.2.10 (tools/mb.exe, the official Windows build, unmodified)
   Source: https://github.com/NBISweden/MrBayes (tag v3.2.10), also in
   Dilas-third-party-source.zip on the DILAS releases page.
 
+MrBayes 3.2.10 with MPI (tools/mpi/mb-mpi.exe)
+  The same MrBayes, built by the DILAS project from the unmodified 3.2.10 source with MPI turned on.
+  Copyright, licence and source as above.
+
+Microsoft MPI 10.1.1 (tools/mpi/mpiexec.exe, smpd.exe and msmpi.dll)
+  "Copyright (c) Microsoft Corporation. All rights reserved."
+  MIT License: tools/mpi/Microsoft-MPI-LICENSE.txt. Built from Microsoft's source by conda-forge.
+  Source: https://github.com/microsoft/Microsoft-MPI (tag v10.1.1)
+
 IQ-TREE 2.4.0 and ModelFinder (tools/iqtree2.exe, the official Windows build, unmodified)
   "Copyright (C) 2006 by BUI Quang Minh, Steffen Klaere, Arndt von Haeseler".
   GNU General Public License, version 2: tools/IQ-TREE-LICENSE.txt.
