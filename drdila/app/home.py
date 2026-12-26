@@ -249,6 +249,7 @@ class HomePage(QWidget):
 
     def _dated(self) -> Group:
         g = Group("Dated tree")
+        self.only[g] = "bayesian"  # a dated tree is a MrBayes clock model; IQ-TREE has none here
         self.clock = self._tick(g, "Dated tree (molecular clock)", "prset brlenspr=clock", "clock",
                                 method="bayesian")
         self.clock_box = QWidget()
@@ -342,6 +343,7 @@ class HomePage(QWidget):
                                                  setattr(s.model, "ngammacat", v)))
         self.parts_on = self._tick(g, "Separate model for each gene or codon position",
                                    "charset, partition, unlink", "partitions_on")
+        self.parts_cmd = self.parts_on.parent().findChildren(QLabel)[-1]
         self.binds.pop()  # partitions are stored by hand, from the table
         self.parts_box = QWidget()
         v = QVBoxLayout(self.parts_box)
@@ -365,7 +367,7 @@ class HomePage(QWidget):
         self._field(g, "Branch-length prior", brl, "prset brlenspr", bind=Bound(brl, "brlens_prior"),
                     method="bayesian")
         cons = QLineEdit(placeholderText="names, with spaces")
-        self._field(g, "Keep as one group", cons, "prset topologypr",
+        self.cons_field = self._field(g, "Keep as one group", cons, "prset topologypr",
                     bind=Bound(cons, "constraints",
                                get=lambda s: " ".join(s.constraints[0].taxa) if s.constraints else "",
                                put=lambda s, v: setattr(s, "constraints",
@@ -713,6 +715,10 @@ class HomePage(QWidget):
         self.model_field.set_enabled(not parts)
         self.model_field.cmd.setText(("-m MFP" if ml else "ModelFinder") if auto else
                                      "-m" if ml else "prset aamodelpr" if s.data_type == "protein" else "lset nst")
+        self.rates_field.cmd.setText("-m, the +I +G part" if ml else "lset rates")
+        self.ngam_field.cmd.setText("-m, the +G number" if ml else "lset ngammacat")
+        self.cons_field.cmd.setText("-g, a constraint tree" if ml else "prset topologypr")
+        self.parts_cmd.setText("-p, a partition file" if ml else "charset, partition, unlink")
         for f, w in ((self.rates_field, self.rates), (self.ngam_field, self.ngam)):
             off = auto or parts
             f.set_enabled(not off)
