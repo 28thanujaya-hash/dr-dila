@@ -3,7 +3,7 @@
 *Divergence Inference of Lineages And Species*
 
 DILAS runs Bayesian phylogenetic analyses with MrBayes. You choose your file and settings,
-and DILAS runs MrBayes, shows the results and [draws the tree](#11-the-tree-viewer), ready to export as a
+and DILAS runs MrBayes, shows the results and [draws the tree](#12-the-tree-viewer), ready to export as a
 picture. By default the run happens on the computer
 DILAS is installed on. If you also have a computer with an NVIDIA graphics card (a **GPU
 computer**), the **Connect GPU** switch sends runs there instead, which is much faster.
@@ -15,7 +15,7 @@ the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood W
 is the high-performance library that calculates the likelihoods, on a processor (CPU) or a
 graphics card (GPU), and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert
 Lanfear and colleagues) chooses the model. Please cite them; see
-[About and citing](#13-about-and-citing).
+[About and citing](#14-about-and-citing).
 
 The pictures in this manual use MrBayes's own example file, `primates.nex` (12 primate
 sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself: it is in
@@ -26,18 +26,19 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
 1. [How it works](#1-how-it-works)
 2. [Installing](#2-installing)
 3. [Connect GPU: using a GPU computer (optional)](#3-connect-gpu-using-a-gpu-computer-optional)
-4. [The main window](#4-the-main-window)
-5. [Step 1: Data](#5-step-1-data)
-6. [Step 2: Model](#6-step-2-model)
-7. [Step 3: Settings](#7-step-3-settings)
-8. [Step 4: Review](#8-step-4-review)
-9. [Step 5: Running](#9-step-5-running)
-10. [Step 6: Results](#10-step-6-results)
-11. [The tree viewer](#11-the-tree-viewer)
-12. [Sending an error report](#12-sending-an-error-report)
-13. [About and citing](#13-about-and-citing)
-14. [Troubleshooting](#14-troubleshooting)
-15. [Words used in this manual](#15-words-used-in-this-manual)
+4. [The Home screen](#4-the-home-screen)
+5. [Your sequences](#5-your-sequences)
+6. [The model](#6-the-model)
+7. [The run](#7-the-run)
+8. [While the run is going](#8-while-the-run-is-going)
+9. [The results](#9-the-results)
+10. [If a run stops before it finishes](#10-if-a-run-stops-before-it-finishes)
+11. [Earlier runs](#11-earlier-runs)
+12. [The tree viewer](#12-the-tree-viewer)
+13. [Bug reports](#13-bug-reports)
+14. [About and citing](#14-about-and-citing)
+15. [Troubleshooting](#15-troubleshooting)
+16. [Words used in this manual](#16-words-used-in-this-manual)
 
 ---
 
@@ -116,127 +117,122 @@ After the first time, nothing is asked again. Turning the switch on or off is al
 A run that has already started stays where it is: if you turn the switch off during a GPU run,
 that run carries on on the GPU computer and DILAS still shows its progress.
 
-## 4. The main window
+## 4. The Home screen
 
-![The main window, step 1](images/1-data.png)
+Everything is on one page. You open your sequence file, check the settings, and press **Start**.
+
+![The Home screen](images/1-home.png)
 
 **Along the top**
 
 - **Connect GPU**: one switch that shows its own state. Off, it reads **Connect GPU** and runs
   happen on this computer. Switched on, it reads **Connecting…** (amber knob), then **GPU connected**
-  (green knob) or **GPU offline** (red knob; a banner explains why, for example "The GPU computer can't be
-  reached. Check that it is switched on, or turn off Connect GPU to run on this computer"). It
-  checks every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
+  (green knob) or **GPU offline** (red knob, with a line under the band saying why). It checks
+  every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
 
   ![Connect GPU: off, connecting, connected and offline](images/connect-gpu-states.png)
 
-- **About**: who made DILAS and the programs it is built on, the licences, and what to cite ([section 13](#13-about-and-citing)).
+- **Commands**: the exact commands DILAS will send to MrBayes, with a **Copy** button, for a
+  methods section or a colleague.
 
-**The six step buttons** (1 Data, 2 Model, 3 Settings, 4 Review, 5 Running, 6 Results): click
-any of them to go straight to that step. The step you are on is dark blue, and steps you have
-already visited are light blue.
+  ![The commands DILAS will send](images/commands.png)
 
-**At the bottom**
+- **About**: who made DILAS and the programs it is built on, the licences, and what to cite
+  ([section 14](#14-about-and-citing)).
 
-- **← Back**: the previous step (shown on steps 2 to 4).
-- **Next →**: the next step (shown on steps 1 to 3).
+**The band at the top of the page** holds the three things every run needs:
 
-**On every step**
+- **Method**: **Bayesian (MrBayes)**. (Maximum likelihood with IQ-TREE is being added; in this
+  version choosing it only says so.)
+- **Sequence file**: **Open…** picks your alignment. Beside the heading it says what was read,
+  for example **12 seqs, 898 sites**. The box shows the file's name; hold the mouse over it for
+  the whole path.
+- **Outgroup**: the sequence the tree is rooted on. Pick it from the list, or choose
+  **No outgroup**.
 
-- **Bold title**: the setting. **Grey text** under it explains it. **Blue text** names the MrBayes
-  or BEAGLE command it sets, so you can match it to the MrBayes manual or a methods section.
-- **▸ Advanced: …** sections are closed at first. Click the title to open or close them. The
-  defaults are sensible, so most runs never need them. If you change something inside, the
-  title shows how many settings differ from the default, and each changed setting has a
-  **Reset** button that puts back the default.
+**Under the band** are the settings, in groups: Sequences, Dated tree, Saved settings, GPU,
+Model, Starting point and Run. Most runs need none of them.
+
+- **Bold title**: the setting. **Blue text** under it names the MrBayes or BEAGLE command it
+  sets, so you can match it to the MrBayes manual or a methods section.
+- A setting that cannot change anything is **greyed out** and says why, for example **Chosen for
+  you** while DILAS is choosing the model. Nothing is hidden from you.
 - Red messages under a setting mean it must be fixed before the run can start.
+
+**At the foot**
+
+- **▶ Start**, and beside it either **✓ Ready to start** or the one thing still missing.
+  Next to that, where the run will happen.
+- **Results**: the list of your earlier runs ([section 11](#11-earlier-runs)).
 
 **Text size.** DILAS follows the display scaling set in Windows. To make the text
 larger or smaller, hold **Ctrl** and press **+** or **-**. **Ctrl** and **0** puts back the normal size.
 DILAS remembers your choice.
 
-**Window size.** Make the window as large or small as you like. The buttons stay in their places, and
-longer steps scroll. In a wide window the settings stay in a column in the middle. The window stops
-shrinking when the buttons would no longer fit.
+**Window size.** Make the window as large or small as you like, and the page uses the room it
+is given: the settings sit in three columns in a wide window, two in a smaller one and one in a
+narrow one, and the band and the buttons follow.
 
-## 5. Step 1: Data
+![The Home screen in a narrow window](images/1-home-narrow.png)
 
-**Start from saved settings.** Choose settings you saved earlier on step 4. This fills in
-steps 2 and 3 for you. **None, use defaults** starts fresh. Saved settings never contain your
-sequences or results.
+## 5. Your sequences
 
-**Sequence file (FASTA, NEXUS or PHYLIP, already aligned)**
+**Sequence file (FASTA, NEXUS or PHYLIP, already aligned).** **Open…** picks your alignment
+(`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`, `.phy`, `.phylip`). PHYLIP files can be sequential or
+interleaved, with short or long names. DILAS does not align sequences; align them first.
 
-- **Open…**: pick your alignment (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`, `.phy`,
-  `.phylip`). PHYLIP files can be sequential or interleaved, with short or long names. DILAS does
-  not align sequences; align them first.
-- After choosing, it shows for example **✓ 12 sequences · 898 sites · aligned**. If something is
-  wrong with the file, a red message says what. If a sequence has the wrong length, it names the sequence and
-  says how many sites it has too few or too many.
+- After choosing, the band says for example **12 seqs, 898 sites**. If something is wrong with
+  the file, a red message says what. If a sequence has the wrong length, it names the sequence
+  and says how many sites it has too few or too many.
 - Sequence names with symbols MrBayes can't read are changed to safe names automatically.
   The list of original and changed names is saved with the results (`renamed_taxa.json`).
 
-**Data type.** DNA, Protein (amino acids) or Morphology. It is detected from the file. Change
-it only if the detection is wrong. (Morphology data can't use the GPU, so the review step will
-tell you it can't run on DILAS.)
-
-**Genetic code.** For protein-coding genes: Standard, Vertebrate mitochondrial, Invertebrate
-mitochondrial, and others. Leave it on Standard unless your genes use another code.
-
 **Outgroup.** The sequence the tree is rooted on when it is drawn. Pick it from the list or type
-the name. It must be one of the sequences in your file.
+the name. It must be one of the sequences in your file. **No outgroup** is also a choice.
 
-**Advanced: leave out data**
+**In the Sequences group**
 
+- **Data type**: DNA, Protein (amino acids) or Morphology. It is detected from the file. Change
+  it only if the detection is wrong. (Morphology data can't be run by DILAS, and it says so.)
 - **Sites to leave out**: column ranges to exclude, for example `1-20 1801-1820` (badly aligned
   ends). MrBayes command `exclude`.
 - **Sequences to leave out**: names separated by spaces. MrBayes command `delete`.
 
-## 6. Step 2: Model
+**In the Saved settings group**
 
-![Step 2: Model](images/2-model.png)
+- **Load**: settings you saved earlier. **None, use defaults** starts fresh. Saved settings never
+  contain your sequences or results.
+- **Save as**: type a name, for example `COI, 2 runs, strict`, and press **Save**. If that name
+  already exists, DILAS asks before replacing it.
 
-**Substitution model**
+## 6. The model
 
-- **Choose the best model for me**: recommended. Before the analysis starts, ModelFinder
-  (part of IQ-TREE) tests the models MrBayes can use and picks the best one for
-  your data. The chosen model is shown on the Running screen and saved with the results.
-- **Set it myself**: choose the model in the lists below.
-- **Substitution model** (DNA): GTR, SYM, HKY, K80 (K2P), F81 or JC. "Estimated base
-  frequencies" or "equal base frequencies" says how base frequencies are treated.
-- **Protein model** (shown instead for protein data): WAG, JTT, LG, Dayhoff, mtREV, mtMAM, rtREV,
-  cpREV, VT, BLOSUM62, Poisson, or **Average over models**, which lets MrBayes average over them.
-- **Rate variation across sites**: Gamma + invariant sites, Gamma, Invariant sites only, or
-  None. Lets some sites change faster than others.
+**Model.** The first choice in the list is **Choose the best model for me**, and it is
+recommended: before the analysis starts, ModelFinder (part of IQ-TREE) tests the models MrBayes
+can use and picks the best one for your data. The chosen model is shown while the run goes and
+saved with the results. The rest of the list is the models themselves: GTR, SYM, HKY, K80 (K2P),
+F81 or JC for DNA; WAG, JTT, LG, Dayhoff, mtREV, mtMAM, rtREV, cpREV, VT, BLOSUM62, Poisson or
+**Average over models** for protein data.
 
-**Partitions**
-
+- **Rates across sites** and **Gamma categories** are greyed out while DILAS is choosing the
+  model, because ModelFinder chooses those too. Pick a model yourself and they come back.
 - **Separate model for each gene or codon position**: tick it to give parts of the alignment
-  their own model. A table appears:
+  their own model. A table appears, starting with one part covering the whole alignment:
   - **Name**: any short name, for example `COI_pos1`.
   - **Sites**: which columns, in MrBayes's charset style. `1-660` is columns 1 to 660;
     `1-660\3` is every third column starting at 1 (first codon positions).
   - **Model** and **Rates**: the model for that part.
   - **Add** adds a row; **Remove** deletes the row you clicked.
-  - **Let each partition evolve at its own overall rate**: usually ticked for codon positions
-    or different genes. MrBayes command `prset ratepr=variable`.
-- With partitions, ModelFinder isn't used: choose each partition's model in the table.
-
-![Step 2 with the Advanced sections open](images/2-model-advanced.png)
-
-**Advanced: priors and constraints**
-
-- **Average over all substitution models instead of picking one**: MrBayes moves between all
-  DNA models during the run (`lset nst=mixed`).
-- **Gamma categories**: how finely rate variation is approximated (default 4, 2 to 19).
+  - With parts, ModelFinder isn't used: choose each part's model in the table.
 - **Branch-length prior**: Exponential with mean 0.1 (MrBayes's default) or Gamma-Dirichlet.
-- **Keep these sequences together as one group**: names separated by spaces. Only trees where
-  they form one group are allowed. Also used as the group for a calibration.
+- **Keep as one group**: names separated by spaces. Only trees where they form one group are
+  allowed. Also used as the group for a calibration.
+- **Estimate the marginal likelihood**: runs MrBayes's stepping-stone analysis (`ss`). Use it to
+  compare two models by running each one. It takes longer and doesn't make a summary tree.
 
-**Advanced: dated tree**
+**Dated tree (molecular clock).** Tick it for a tree with ages instead of plain branch lengths.
+You need at least one calibration. It opens:
 
-- **Dated tree (molecular clock)**: tick for a tree with ages instead of plain branch lengths.
-  You need at least one calibration.
 - **Clock type**: Strict, or one of the relaxed clocks (IGR, ILN, TK02, CPP, WN), or
   **Average over clock models**.
 - **Tree prior**: Uniform or Birth-death.
@@ -245,149 +241,140 @@ the name. It must be one of the sequences in your file.
   (usually millions of years). If you know the rate, choose Fixed, Normal, Lognormal,
   Exponential or Gamma and type the numbers in the box beside it, for example `0.2, 0.02`.
 - **Calibrations**: **Add** adds a row. In **Group or tip** type the group name from
-  "Keep these sequences together" (it is called `group1`) or a sequence name. In **Age prior**
-  type the age in MrBayes's style, for example `uniform(60,90)` (between 60 and 90 million
-  years) or `offsetexponential(55,60)`. **Remove** deletes the row you clicked.
+  **Keep as one group** (it is called `group1`) or a sequence name. In **Age prior** type the age
+  in MrBayes's style, for example `uniform(60,90)` (between 60 and 90 million years) or
+  `offsetexponential(55,60)`. **Remove** deletes the row you clicked.
 
-**Advanced: compare models**
+## 7. The run
 
-- **Estimate the marginal likelihood**: runs MrBayes's
-  stepping-stone analysis (`ss`). Use it to compare two models by running each one. It takes
-  longer and doesn't make a summary tree.
-
-## 7. Step 3: Settings
-
-![Step 3: Settings](images/3-settings.png)
-
-**Length and stopping**
+**In the Run group**
 
 - **Run length**: **Standard: 1,000,000 steps**, **Quick test: 100,000 steps** (to check that
   everything works), or **Custom** (type any number). Large datasets often need several million.
-- **Stop early when the runs agree**: recommended and on by default. MrBayes stops by itself
-  once the independent runs found similar trees, so you don't have to guess the length. If they
-  haven't agreed by the end of the run length, the run stops at the run length.
-- **Agreement target**: **0.01 (strict)** is the usual standard for publication, and the default
-  here. 0.05 is looser (it is MrBayes's own default). This is the "average standard deviation of split
-  frequencies".
-
-**Runs and sampling**
-
+- **Stop early when the runs agree, below**: recommended and on by default. MrBayes stops by
+  itself once the independent runs found similar trees, so you don't have to guess the length.
+  If they haven't agreed by the end of the run length, the run stops there. **0.01** is the usual
+  standard for publication and the default here; **0.05** is looser (it is MrBayes's own
+  default). This is the "average standard deviation of split frequencies".
 - **Independent runs**: default 2. They are compared to check agreement.
 - **Chains per run**: default 4. One samples; the others are "heated" to help it explore.
+- **Chain heating**: default 0.1. Lower it (for example to 0.05) if the runs struggle to agree.
 - **Save a tree every**: 1,000 steps (default here), 500 (MrBayes's own default) or 5,000. Larger
   numbers make smaller result files for long runs.
+- **Print every**, **Check agreement every**, **Save checkpoint every**: how often MrBayes
+  reports progress, measures agreement and saves a restart point. The defaults are fine.
 
-**Computer.** **Runs on** says where the run will happen: *This computer, using its processor*,
-or *The GPU computer, using its graphics card* when Connect GPU is on. Change it with the
-switch at the top right. Options that would make MrBayes silently stop using the GPU
-(morphology data, per-site reports, the covarion model, Gibbs sampling of gamma rates) are not
-offered.
+**In the Starting point group**
 
-![Step 3 with Advanced open](images/3-settings-advanced.png)
-
-**Advanced: sampler and GPU**
-
-- **Chain heating**: default 0.1. Lower it (for example to 0.05) if the runs struggle to agree.
+- **Random seed**: leave it as **random** for a new seed (recorded in the results). Type a number
+  to repeat a run exactly.
 - **Starting tree**: **Random** (default) or **A tree I provide**. With your own tree,
   **Browse…** picks a Newick file (`.nwk`, `.tre`, `.tree`, `.treefile`) with the same
   sequence names, for example a maximum-likelihood tree from IQ-TREE.
-- **Random changes to the start tree**: how many random changes are made to your start tree
-  in each chain, so the chains don't all start identically (default 0).
-- **Print every**, **Check agreement every**, **Save checkpoint every**: how often MrBayes
-  reports progress, measures agreement and saves a restart point. The defaults are fine.
-- **Random seed**: leave empty for a new random seed (recorded in the results). Type a number to
-  repeat a run exactly.
-- **GPU precision**: **Single** (faster, the default) or **Double** (slower, more exact; useful to
-  confirm results on very large datasets). Used only with Connect GPU on.
+
+**In the GPU group** (used only with Connect GPU on)
+
+- **Precision**: **Single** (faster, the default) or **Double** (slower, more exact; useful to
+  confirm results on very large datasets).
 - **Rescaling**: **Dynamic** (faster, the default) or **Always**. Try Always if a GPU run stops
-  with a numerical error. Used only with Connect GPU on.
+  with a numerical error.
 
-## 8. Step 4: Review
+**Starting.** **▶ Start** is greyed out while something must be fixed, while a run is already
+going, or, with Connect GPU on, while the GPU computer can't be reached. The words beside it say
+which. Press it and the run opens in a window of its own.
 
-![Step 4: Review](images/4-review.png)
+## 8. While the run is going
 
-**Checks.** Problems found in your settings, each with a **Fix** button that takes you
-to the setting:
+![The run](images/2-run.png)
 
-- **Must fix**: MrBayes would reject this. The run can't start until it is fixed.
-- **Check**: allowed, but it looks unintended. Read it and decide.
-- **Note**: for information.
+The run has its own window. **Closing it never stops the run** — only **Cancel** does. The main
+window waits behind it with the settings greyed out and a **Running** button where **Start** was:
+press that to see the run again.
 
-The checks catch mistakes. They don't tell you whether the model is the right one for your data.
+![Home, locked while the run is going](images/2-home-locked.png)
 
-**Summary.** One line per choice: data, outgroup, model, partitions, dated tree, run length,
-runs and chains, sampling, computer and seed. **Edit** next to a line takes you to that step.
+You can close DILAS altogether. The run carries on, and the app picks it up again when you open
+it.
 
-**Save these settings.** Type a name, for example `COI, 2 runs, strict`, and press
-**Save**. Next time, pick it in **Start from saved settings** on step 1.
-
-**▸ Commands that will be sent.** Click to open the exact MrBayes commands. **Copy**
-copies them, for example for a methods section or a colleague.
-
-**▶ Start** (it runs on this computer, or on the GPU computer when Connect GPU is
-on). Starts the run. It is greyed out while there is a **Must fix** problem, or, with Connect
-GPU on, while the GPU computer can't be reached. It is also greyed out while a run is going:
-DILAS follows one run at a time, so wait until it finishes, or cancel it on step 5. A message
-above the button says which.
-
-## 9. Step 5: Running
-
-![Step 5: Running](images/5-running.png)
-
-You can close DILAS now. The run carries on, and the app picks it up again when you open it.
-
-- **The status line**: Waiting to start, Choosing the best model, Running, Finished,
-  Finished: the runs agreed, so it stopped early, Cancelled, or The run stopped with an error.
-  On the GPU computer, while running it also says **full speed** (nobody is using the GPU
-  computer) or **half speed** (someone is using it).
-- **The progress bar**, **Step … of …** and **Estimated time left**.
-- **Agreement between runs**: the current average standard deviation of split frequencies, and
-  the target. The run stops by itself when it goes below the target.
+- **The line under the title**: Waiting to start, Choosing the best model, Running, Stopping the
+  run…, Finished, Cancelled, or The run stopped with an error. On the GPU computer, while running
+  it also says **full speed** (nobody is using the GPU computer) or **half speed** (someone is).
+- **The progress bar** slides until the first step is reported, then shows how far along the run
+  is. Under it: **Step … of …**, **Time left**, **Model** and **Agreement**.
 - **Cancel**: asks "Are you sure you want to stop this run?" and stops it only if you press
-  **Yes**. The trees saved so far are kept on the computer that ran it, but there is no final
-  tree, and DILAS has no button to continue a cancelled run. (Switching a computer off does not
-  cancel a run; it continues later.) If the GPU computer can't be reached, DILAS tells you that
-  the run could not be cancelled.
-- **Report…**: see [section 12](#12-sending-an-error-report).
+  **Yes**. The line changes to **Stopping the run…** at once. Everything saved so far is kept,
+  and the results screen then offers **Continue** to carry on from that point.
 
-When the run finishes, the results are copied to your **DILAS results** folder and step 6 opens.
+When the run ends, its window closes itself and the results take over the main window.
 
-## 10. Step 6: Results
+## 9. The results
 
-![Step 6: Results](images/6-results.png)
+![The results](images/3-results.png)
 
-- **Results saved in …**: results go in the **DILAS results** folder in your user folder, one
-  folder per run.
-- **Tree**: opens the summary (consensus) tree in DILAS's tree viewer
-  ([section 11](#11-the-tree-viewer)).
-- **Results**: opens the results folder in Windows Explorer. It holds the MrBayes output
-  files: the consensus tree (`.con.tre`), the sampled trees (`.t`), the parameter files (`.p`),
-  the parameter summary (`.pstat`), MrBayes's full screen output (`mrbayes.out`), the exact
-  commands used (`job.nex`), the settings, and ModelFinder's report if it was used.
-- **Citation**: a methods paragraph and the reference list for this run, ready to paste into a
-  paper, with a **Copy** button. It names MrBayes first and DILAS last, and only what the run
-  used: BEAGLE if the run used it, on the CPU or the GPU, and ModelFinder and IQ-TREE
-  only if they chose the model. Check it against your analysis before you use it.
+**The verdict** is the first line: either *The runs agreed. The checks look good.* or *The runs
+did not agree yet. Do not use this tree.*, with the reason and what to do about it. It is based
+on three numbers MrBayes reports, all shown in the row under it:
 
-  ![Citation](images/citation.png)
+- **Agreement**: how differently the independent runs see the tree, against your target.
+- **Lowest ESS**: the smallest effective sample size of any parameter; 100 or more is the least
+  usually accepted.
+- **PSRF**: should be close to 1.
 
-- **Burn-in**: the share of early samples to throw away, taken before the runs settled. Default
-  25%. Move the slider, then press **Re-summarise**.
-- **Tree file format**: **With support values** (default; a NEXUS tree file with the posterior
-  probabilities and their ranges) or **Simple Newick**.
-- **Advanced: consensus**
-  - **Consensus type**: **Majority rule (50%)** (default) shows groups found in more than half
-    of the trees. **All compatible groups** also adds smaller groups that fit.
-  - **List the most probable trees (credible set)**: also lists the individual trees that make
-    up most of the probability.
-- **Re-summarise**: re-makes the summary tree and tables on the GPU
-  computer with the new burn-in and options, without re-running MrBayes. It takes a minute.
+**Tree** opens the summary tree in DILAS's tree viewer ([section 12](#12-the-tree-viewer)).
 
-**Is the run good?** Before using a tree, check that the agreement between runs reached your
-target, and in the `.pstat` file that the PSRF values are close to 1.0 and the ESS values are
-above 200. If not, run longer.
+**Files** opens the folder the run is saved in: your **DILAS results** folder, one folder per
+run. It holds the consensus tree (`DILAS.con.tre`), the parameter summary (`.pstat`), MrBayes's
+full screen output, the exact commands used (`job.nex`), the settings, and ModelFinder's report
+if it was used. For a run on this computer, the sampled trees and parameter files themselves stay
+in the job folder rather than being copied twice; **Continue** and **Re-summarise** read them
+where they are.
 
-## 11. The tree viewer
+**Citation** gives a methods paragraph and the reference list for this run, ready to paste into a
+paper, with a **Copy** button. It names MrBayes first and DILAS last, and only what the run used.
+Check it against your analysis before you use it.
+
+![Citation](images/citation.png)
+
+**Continue this run** carries on from where the run ended, keeping every sample so far.
+
+- **New total steps**: the total the run should reach, counting the steps already done. It must
+  be larger than those; DILAS says so if it isn't.
+- **Stopping**: **At the new total** (the default) runs the whole way. The other choices stop
+  early again if the runs agree below 0.01 or 0.05. (If the old target has already been met, the
+  run would stop again at once, which is why **At the new total** is the default.)
+- **Continue** sends it off, and the run window opens again.
+
+**Re-summarise** makes the summary tree again from the samples already taken, without running
+MrBayes again. Move **Burn-in** (the share of early samples thrown away, default 25%), choose the
+**Consensus type** (Majority rule, or all compatible groups) and the **Tree file format** (with
+support values, or simple Newick), then press it. It says when it is done.
+
+**Home** goes back to the Home screen with this run's settings filled in. Nothing runs until you
+press Start. **New run** does the same with an empty screen, for a new sequence file. The run you
+were looking at is kept either way.
+
+## 10. If a run stops before it finishes
+
+If you cancel a run, or it stops with an error DILAS could not get past, the same screen appears
+with the title **Run stopped**.
+
+![A run that was stopped](images/4-run-stopped.png)
+
+It says what happened, how many steps were saved, and offers **Continue**: the run carries on
+from its last saved point with the same settings. Nothing is deleted when a run is stopped, and
+switching a computer off does not cancel a run — it continues later.
+
+## 11. Earlier runs
+
+**Results** at the foot of the Home screen opens the list of your earlier runs, newest first.
+
+![Earlier runs](images/5-earlier-runs.png)
+
+Each line says the file, the method and model, and how the run ended. **Open** brings that run
+back: its results if it has finished, its run window if it is still going. The Home screen is
+left as you had it.
+
+## 12. The tree viewer
 
 DILAS draws the summary tree itself. Press **Tree** on the Results screen to open it.
 
@@ -429,25 +416,41 @@ Export the picture before you close it.
 
 **Zoom.** Hold **Ctrl** and turn the mouse wheel. Use the scroll bars or the wheel to move.
 
-## 12. Sending an error report
+## 13. Bug reports
 
-If something goes wrong, press **Report…** on the Running screen (step 5). If the app
-itself shows an error message, it also tells you to use this button.
+The first time you open DILAS, it asks once whether it may send a bug report by itself when
+something goes wrong.
 
-![Error report](images/error-report.png)
+![The bug report notice](images/bug-reports.png)
 
-- **The large box** shows exactly what will be sent: the error, the last lines of the logs and
-  the app version. It **never** contains your sequences.
-- **The small box** is for an optional note: what were you doing when it went wrong?
-- **Send**: sends it to your own private reports repository. It is greyed out until
-  error reports are set up, which happens when Connect GPU first connects to a GPU computer
-  that has a reports key. DILAS refuses to send anything to a repository that isn't private.
-- **Copy**: copies the report so you can paste it into an email or message.
+**I agree** means that when a run fails, or part of a window does not fit your screen, DILAS
+sends one short report to its developers so the next update can fix it. **No thanks** means
+nothing is ever sent; if a run then fails, DILAS offers to send that one report only, and you can
+read it first. You can change your mind at any time under **About**.
 
-The GPU computer also sends its own reports to the same private repository by itself: straight
-away when a run fails, and a batch of logs every 6 hours if there is anything new.
+**DILAS never collects your sequences, your trees or your results.** A report is a fixed, short
+list and nothing else:
 
-## 13. About and citing
+- the error message, with names and file locations taken out;
+- the settings of that run as menu choices and numbers, never what you typed into a box (a box
+  you used is reported only as "used");
+- how many sequences and sites the file has;
+- the step the run reached and how long it ran;
+- your computer's processor, number of cores and memory, and whether a GPU was used;
+- your screen size, display scaling and text size, and any button or text that did not fit;
+- a fresh random number for each report, so reports cannot be tied to one computer.
+
+Your computer's name is never sent, and neither are log lines.
+
+![What a report looks like](images/bug-report-example.png)
+
+**See an example** shows a complete report, exactly as it would be sent.
+
+If you also run a GPU computer with a reports key of your own, it sends its own reports to your
+own private repository: straight away when a run fails, and a batch of logs every 6 hours if
+there is anything new.
+
+## 14. About and citing
 
 Press **About** at the top right. The same credits are shown during installation, and
 `CREDITS.md` and the licences are installed in DILAS's folder.
@@ -484,24 +487,25 @@ PhyloSuite only inspired DILAS's design, so cite it only if you use PhyloSuite i
 The easiest way is the **Citation** button on the Results screen: it gives the methods
 paragraph and reference list for that run, and **Copy** keeps the italics when pasted into Word.
 
-## 14. Troubleshooting
+## 15. Troubleshooting
 
 | What you see | What to do |
 | --- | --- |
-| Red **GPU computer not reachable** and a banner saying it can't be reached | Check that the GPU computer is switched on; DILAS starts there by itself, nobody needs to log in. Wait a minute. Or turn off **Connect GPU** to run on this computer instead. |
-| The banner says Tailscale isn't installed or is signed out on this computer | Turn **Connect GPU** off and on again. DILAS opens Tailscale's download page or sign-in. |
+| **GPU offline**, and a line under the band saying it can't be reached | Check that the GPU computer is switched on; DILAS starts there by itself, nobody needs to log in. Wait a minute. Or turn off **Connect GPU** to run on this computer instead. |
+| The line says Tailscale isn't installed or is signed out on this computer | Turn **Connect GPU** off and on again. DILAS opens Tailscale's download page or sign-in. |
 | Connect GPU stopped working after months without use | Tailscale signs computers out after a while (180 days by default). Open Tailscale on each computer and sign in again. |
-| The banner says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
-| **Start** is greyed out | Read the message above it. If a run is going, wait until it finishes. Fix every **Must fix** on the Review step, or (with Connect GPU on) switch the GPU computer on. |
+| The line says no computer called `gpu-pc` is in the Tailscale account | The GPU computer's setup wasn't finished, or it signed in to a different Tailscale account. |
+| **Start** is greyed out | Read the words beside it: they say the one thing missing. If a run is going, wait until it finishes or stop it. |
 | The file check says the sequences are not aligned | All sequences must have the same length. The message names the ones that don't, and by how much. Align them first, then choose the file again. |
 | A run on this computer is slow | That is expected for large datasets: this computer's processor does all the work. Use a GPU computer with Connect GPU if you have one. |
 | A GPU run is slower than expected | Someone is probably using the GPU computer, so DILAS is at half speed. It goes back to full speed 5 minutes after they stop. |
 | The computer was switched off during a run | Nothing to do. The run continues from its last checkpoint when it is on again (on this computer, when you open DILAS). |
-| The runs never reach the agreement target | Run longer (Custom length), or lower **Chain heating** (Advanced, step 3), or check the model. Large datasets can need tens of millions of steps. |
-| The run stopped with an error | Press **Report…**, add a note, and send it. Or **Copy** and email it. |
-| The app shows "Something went wrong" | Press **Report…** on the Running screen to share the details. |
+| The runs never reach the agreement target | Use **Continue this run** on the results screen to give it more steps, or lower **Chain heating**, or check the model. Large datasets can need tens of millions of steps. |
+| The run stopped with an error | The results screen says so and offers **Continue** to carry on from the last saved point. |
+| Cancel seems to take a while | DILAS asks the analysis to stop, says **Stopping the run…**, and ends it outright if it has not stopped within 20 seconds. Nothing saved is lost. |
+| The app shows "Something went wrong" | If you agreed to bug reports, one has already been sent. Otherwise the results screen offers to send that one report. |
 
-## 15. Words used in this manual
+## 16. Words used in this manual
 
 - **Alignment**: your sequences lined up so each column holds the same position.
 - **Burn-in**: the early samples thrown away, taken before the runs settled.
