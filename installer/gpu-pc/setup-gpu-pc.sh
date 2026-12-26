@@ -4,7 +4,7 @@
 #
 # Optional environment variables:
 #   TS_AUTHKEY      Tailscale auth key, to join without a browser sign-in
-#   REPORTS_REPO    private GitHub repo for error reports, e.g. owner/dr-dila-reports
+#   REPORTS_REPO    private GitHub repo for error reports, e.g. owner/dilas-reports
 #   REPORTS_TOKEN   fine-grained token that can only write issues in REPORTS_REPO
 #   DRDILA_BRANCH   code branch to install (default main)
 # Safe to run again: finished steps are skipped or refreshed.

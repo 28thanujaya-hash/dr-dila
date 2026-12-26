@@ -105,8 +105,8 @@ def build(s: AnalysisSettings, *, run_name: str = "run", start_tree_newick: str 
     if s.partitions:
         for p in s.partitions:
             c(f"charset {p.name} = {p.sites};")
-        c(f"partition drdila = {len(s.partitions)}: {', '.join(p.name for p in s.partitions)};")
-        c("set partition = drdila;")
+        c(f"partition {run_name} = {len(s.partitions)}: {', '.join(p.name for p in s.partitions)};")
+        c(f"set partition = {run_name};")
         for i, p in enumerate(s.partitions, 1):
             L.extend(_site_model_cmds(p.model, s.data_type, str(i)))
         c("unlink statefreq=(all) revmat=(all) shape=(all) pinvar=(all) tratio=(all);")

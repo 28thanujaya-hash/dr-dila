@@ -15,7 +15,7 @@ Both installers are on the [Releases page](../../../releases/tag/laptop-latest).
 2. **In that account's admin console,** allow background connections. See
    [gpu-pc-setup.md](gpu-pc-setup.md#tailscale-ssh-allow-the-laptop-without-a-browser-check).
    This takes one minute.
-3. **Optional: a private GitHub repository for error reports** (make one yourself, for example `yourname/dr-dila-reports`, and keep it private), and a reports key for it. This is a GitHub
+3. **Optional: a private GitHub repository for error reports** (make one yourself, for example `yourname/dilas-reports`, and keep it private), and a reports key for it. This is a GitHub
    fine-grained token with access to **only** your private reports repository, and only the
    **Issues: read and write** permission. Without it, DILAS keeps reports on the GPU
    computer until a key is added.

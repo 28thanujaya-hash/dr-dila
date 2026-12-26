@@ -109,7 +109,7 @@ def test_partitions_reach_settings(win):
     m._add_part(Partition("p2", "6-10"))
     w.refresh()
     assert [p.sites for p in w.settings.partitions] == ["1-5", "6-10"]
-    assert "set partition = drdila;" in w.pages[3].cmds.toPlainText()
+    assert "set partition = DILAS;" in w.pages[3].cmds.toPlainText()
 
 
 def test_preset_save_and_load(win):

@@ -142,7 +142,7 @@ def check(s: AnalysisSettings) -> list[Issue]:
     if s.contype not in ("halfcompat", "allcompat"):
         add(ERROR, STEP_RESULTS, "contype", "Consensus type must be majority rule or all compatible.")
     if s.conformat not in ("figtree", "simple"):
-        add(ERROR, STEP_RESULTS, "conformat", "Tree file format must be FigTree or simple.")
+        add(ERROR, STEP_RESULTS, "conformat", "Tree file format must be with support values or simple.")
     return out
 
 

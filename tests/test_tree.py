@@ -1,5 +1,6 @@
 """The built-in tree viewer: reading MrBayes summary trees, rerooting, exporting."""
 import os
+import re
 
 import pytest
 
@@ -76,3 +77,41 @@ def test_viewer_layouts_collapse_colour_and_export(tmp_path):
         w.render_to(str(out))
         assert out.stat().st_size > 500
     assert "<svg" in (tmp_path / "tree.svg").read_text()
+
+
+def _viewer(root, **kw):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PyQt5.QtWidgets")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841
+    from drdila.app.treeview import TreeViewer
+    w = TreeViewer(root, "x", **kw)
+    w._app = app
+    return w
+
+
+def test_a_very_large_tree_is_exported_whole(tmp_path):
+    root = T.Node()
+    for i in range(900):
+        root.add(T.Node(name=f"tip{i}", length=0.1))
+    w = _viewer(root)
+    w.draw()
+    w.render_to(str(tmp_path / "t.png"))
+    from PyQt5.QtGui import QImage
+    img = QImage(str(tmp_path / "t.png"))
+    assert max(img.width(), img.height()) <= 32000
+    last = img.copy(0, int(img.height() * 0.9), img.width(), int(img.height() * 0.05))  # used to be blank
+    assert any(last.pixelColor(x, y).value() < 200 for x in range(0, last.width(), 5) for y in range(0, last.height(), 3))
+    w.render_to(str(tmp_path / "t.pdf"))
+    box = re.search(rb"/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]", (tmp_path / "t.pdf").read_bytes())
+    assert max(float(box.group(1)), float(box.group(2))) <= 14400
+
+
+def test_scale_bar_says_time_only_for_calibrated_trees(tmp_path):
+    from drdila.app import treeview
+    _viewer(T.read_nexus_tree(CON_TRE))
+    for extra, want in (("", "expected changes per site"), ("[age_mean=1.0]", "time units")):
+        f = tmp_path / "x.con.tre"
+        f.write_text(CON_TRE + extra)
+        w = treeview.open_tree_file(str(f))
+        assert any(want in i.toPlainText() for i in w.scene.items() if hasattr(i, "toPlainText"))
+        w.close()

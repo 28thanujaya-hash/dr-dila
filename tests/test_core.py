@@ -151,7 +151,7 @@ def test_block_partitions():
                         Partition("s16", "1541-1820", SiteModel("HKY", rates="gamma"))])
     b = lines(build(s))
     assert "charset coi1 = 1-1540\\3;" in b
-    assert "partition drdila = 2: coi1, s16;" in b and "set partition = drdila;" in b
+    assert "partition run = 2: coi1, s16;" in b and "set partition = run;" in b
     assert "lset applyto=(2) nst=2 rates=gamma ngammacat=4;" in b
     assert "unlink statefreq=(all) revmat=(all) shape=(all) pinvar=(all) tratio=(all);" in b
     assert "prset applyto=(all) ratepr=variable;" in b
