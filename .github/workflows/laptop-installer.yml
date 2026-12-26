@@ -80,7 +80,10 @@ jobs:
           set -e
           mkdir mb-mpi && tar xf mrbayes.tar -C mb-mpi && cd mb-mpi/third_party/mrbayes
           # The same source and processor extensions (SSE, AVX, FMA) as MrBayes's own Windows build.
-          ./configure --with-mpi --without-beagle --disable-doc CC=clang MPICC=clang LIBS=-lmsmpi || { tail -50 config.log; exit 1; }
+          # MS_VCPP_VEC: on Windows, src/utils.c allocates with _aligned_malloc but frees with _aligned_free
+          # only if this is defined (it looks for another name than bayes.h sets). Without it MrBayes
+          # crashes at the end of a run (heap corruption, 0xc0000374).
+          ./configure --with-mpi --without-beagle --disable-doc CC=clang MPICC=clang LIBS=-lmsmpi CPPFLAGS=-DMS_VCPP_VEC || { tail -50 config.log; exit 1; }
           grep -E "define (MPI_ENABLED|DISABLE_)" src/config.h
           make -C src -j4
           # It must need only Windows itself and Microsoft MPI, not a library left behind on this machine.
