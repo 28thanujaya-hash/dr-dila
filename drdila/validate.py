@@ -1,8 +1,8 @@
 """Checks shown on the Review step.
 
-Only rules that MrBayes itself enforces, or that make a setting have no effect,
-are errors. The limits come from the MrBayes 3.2.10 source, as noted next to each rule.
-Passing these checks does not mean the analysis is scientifically right.
+Only rules that the engine itself enforces, or that make a setting have no effect, are errors. The
+limits come from the MrBayes 3.2.10 source, or from IQ-TREE 2.4.0 for a maximum likelihood run, as
+noted next to each rule. Passing these checks does not mean the analysis is scientifically right.
 """
 
 from __future__ import annotations
@@ -12,11 +12,17 @@ import re
 from dataclasses import dataclass
 
 from .settings import (
-    CLOCK_MODELS, DATA_TYPES, DNA_MODELS, GENETIC_CODES, PROTEIN_MODELS, RATES,
+    BOOTSTRAPS, CLOCK_MODELS, DATA_TYPES, DNA_MODELS, GENETIC_CODES, METHODS, PROTEIN_MODELS, RATES,
     AnalysisSettings, SiteModel,
 )
 
 ERROR, WARNING, NOTE = "error", "warning", "note"
+MIN_UFBOOT, MIN_BOOT = 1000, 100  # IQ-TREE's own smallest replicate counts for -B and -b
+# Bootstrap percentages and posterior probabilities are different measures and must never be read
+# as the same number (IQ-TREE's FAQ: trust an ultrafast bootstrap from 95%, SH-aLRT from 80%).
+SUPPORT_NOTE = ("Maximum likelihood gives bootstrap percentages, not the posterior probabilities of a "
+                "Bayesian run. The two aren't on the same scale, so don't compare them with each other: "
+                "a group is well supported from about 95% for the ultrafast bootstrap, or 80% for SH-aLRT.")
 SS_MIN_SAMPLES = 51 * 4  # (nsteps 50 + burn-in step) x a few samples each
 STEP_DATA, STEP_MODEL, STEP_RUN, STEP_RESULTS = 1, 2, 3, 6
 
@@ -27,6 +33,64 @@ class Issue:
     step: int  # screen that holds the setting
     field: str  # AnalysisSettings field name, for "Go to setting"
     message: str
+
+
+def _check_ml_site_model(m: SiteModel, data_type: str, where: str, out: list[Issue]) -> None:
+    """A hand-picked model for a maximum likelihood run: it must be one IQ-TREE has."""
+    from .iqtree_block import InvalidSettings, model_name  # here: iqtree_block imports nothing from this file
+
+    if data_type == "protein" and m.protein_model not in PROTEIN_MODELS and m.protein_model != "mixed":
+        out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: unknown protein model '{m.protein_model}'."))
+        return
+    if data_type != "protein" and m.dna_model not in DNA_MODELS:
+        out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: unknown DNA model '{m.dna_model}'."))
+        return
+    try:
+        model_name(m, data_type)
+    except InvalidSettings as e:
+        out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: {e}"))
+        return
+    # model.c in IQ-TREE: the number of rate categories must be at least 2.
+    if not 2 <= m.ngammacat <= 19:
+        out.append(Issue(ERROR, STEP_MODEL, "model", f"{where}: rate categories must be between 2 and 19."))
+
+
+def _check_ml(s: AnalysisSettings, out: list[Issue]) -> None:
+    """Checks for a maximum likelihood (IQ-TREE) run. The Bayesian settings are not used by it."""
+    add = lambda *a: out.append(Issue(*a))  # noqa: E731
+    if s.use_gpu:
+        # IQ-TREE has no GPU version, so Connect GPU belongs to the Bayesian method alone.
+        add(ERROR, STEP_RUN, "use_gpu", "Maximum likelihood runs on this computer's processor, so Connect GPU "
+            "can't be used with it. Turn Connect GPU off, or choose the Bayesian method.")
+    if s.ml_bootstrap not in BOOTSTRAPS:
+        add(ERROR, STEP_RUN, "ml_bootstrap", f"Unknown bootstrap setting '{s.ml_bootstrap}'.")
+    elif s.ml_bootstrap == "ultrafast" and s.ml_replicates < MIN_UFBOOT:
+        # IQ-TREE: "-B, --ufboot NUM  Replicates for ultrafast bootstrap (>=1000)"
+        add(ERROR, STEP_RUN, "ml_replicates", f"The ultrafast bootstrap needs at least {MIN_UFBOOT:,} replicates.")
+    elif s.ml_bootstrap == "standard" and s.ml_replicates < MIN_BOOT:
+        add(ERROR, STEP_RUN, "ml_replicates", f"The standard bootstrap needs at least {MIN_BOOT} replicates.")
+    if s.ml_alrt and s.ml_replicates < MIN_UFBOOT:
+        add(ERROR, STEP_RUN, "ml_replicates", f"The SH-aLRT test needs at least {MIN_UFBOOT:,} replicates.")
+    if s.ml_replicates > 1_000_000:
+        add(ERROR, STEP_RUN, "ml_replicates", "That is far more replicates than IQ-TREE can run. Use 1,000 to 10,000.")
+    if s.ml_runs < 1:
+        add(ERROR, STEP_RUN, "ml_runs", "Tree searches must be at least 1.")
+    if s.ml_nstop < 1:
+        add(ERROR, STEP_RUN, "ml_nstop", "Rounds without improvement must be at least 1.")
+    if s.ml_bootstrap == "none" and not s.ml_alrt:
+        add(WARNING, STEP_RUN, "ml_bootstrap", "Without a bootstrap or the SH-aLRT test the tree has no support "
+            "values, so there is nothing to say how well each group is supported.")
+    if s.clock:
+        add(WARNING, STEP_MODEL, "clock", "Dated tree is a Bayesian setting, so a maximum likelihood run ignores it "
+            "and its calibrations. The branch lengths will be expected changes per site.")
+    if s.stepping_stone:
+        add(WARNING, STEP_MODEL, "stepping_stone", "Estimating the marginal likelihood is a Bayesian setting, so a "
+            "maximum likelihood run ignores it.")
+    if s.use_modelfinder:
+        add(NOTE, STEP_MODEL, "use_modelfinder", "The best model is chosen at the start of the run, from IQ-TREE's "
+            "whole model set." + (" Each partition gets its own." if s.partitions else ""))
+    # The warning the person asked for, shown beside Method and with the results.
+    add(NOTE, 1, "method", SUPPORT_NOTE)
 
 
 def _check_site_model(m: SiteModel, data_type: str, where: str, out: list[Issue]) -> None:
@@ -46,11 +110,15 @@ def check(s: AnalysisSettings) -> list[Issue]:
     out: list[Issue] = []
     add = lambda *a: out.append(Issue(*a))  # noqa: E731
 
+    # ---- method ----
+    if s.method not in METHODS:
+        add(ERROR, 1, "method", f"Unknown method '{s.method}'.")
+
     # ---- data ----
     if s.data_type == "standard":
         # mcmc.c: BEAGLE is never used for standard (morphology) data
         add(ERROR, STEP_DATA, "data_type", "Morphology data can't use the GPU, so DILAS can't run it there. Choose DNA or protein data."
-            if s.use_gpu else "DILAS doesn't offer morphology models yet. Choose DNA or protein data.")
+            if s.use_gpu and not s.is_ml else "DILAS doesn't offer morphology models yet. Choose DNA or protein data.")
     elif s.data_type not in DATA_TYPES:
         add(ERROR, STEP_DATA, "data_type", f"Unknown data type '{s.data_type}'.")
     if s.genetic_code not in GENETIC_CODES:
@@ -59,7 +127,10 @@ def check(s: AnalysisSettings) -> list[Issue]:
         add(ERROR, STEP_DATA, "outgroup", "The outgroup is in the list of sequences to leave out. Choose another outgroup or keep it in.")
 
     # ---- model ----
-    if not s.use_modelfinder or s.partitions:
+    # A Bayesian run with partitions always needs each partition's model picked by hand (ModelFinder
+    # is not offered then); IQ-TREE's ModelFinder does choose a model for each partition.
+    picked = _check_ml_site_model if s.is_ml else _check_site_model
+    if not s.use_modelfinder or (s.partitions and not s.is_ml):
         if s.partitions:
             names = [p.name for p in s.partitions]
             if len(set(names)) != len(names):
@@ -67,9 +138,18 @@ def check(s: AnalysisSettings) -> list[Issue]:
             for p in s.partitions:
                 if not p.sites.strip():
                     add(ERROR, STEP_MODEL, "partitions", f"Partition '{p.name}' has no sites.")
-                _check_site_model(p.model, s.data_type, f"Partition '{p.name}'", out)
+                picked(p.model, s.data_type, f"Partition '{p.name}'", out)
         else:
-            _check_site_model(s.model, s.data_type, "Model", out)
+            picked(s.model, s.data_type, "Model", out)
+    elif s.partitions:  # maximum likelihood with ModelFinder: the sites still have to make sense
+        if len({p.name for p in s.partitions}) != len(s.partitions):
+            add(ERROR, STEP_MODEL, "partitions", "Two partitions have the same name. Give each a different name.")
+        for p in s.partitions:
+            if not p.sites.strip():
+                add(ERROR, STEP_MODEL, "partitions", f"Partition '{p.name}' has no sites.")
+    if s.is_ml:
+        _check_ml(s, out)
+        return out
     if s.clock:
         if s.clock_model not in CLOCK_MODELS:
             add(ERROR, STEP_MODEL, "clock_model", f"Unknown clock model '{s.clock_model}'.")

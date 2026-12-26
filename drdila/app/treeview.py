@@ -1,7 +1,9 @@
 """DILAS's own tree viewer.
 
-Shows MrBayes's summary tree with posterior probabilities, and lets the user
-reroot, collapse and colour clades, switch layouts, and export PNG, SVG or PDF.
+Shows a run's tree with its support values, and lets the user reroot, collapse and colour clades,
+switch layouts, and export PNG, SVG or PDF. A Bayesian run's support values are posterior
+probabilities (0 to 1); a maximum likelihood run's are percentages, and there can be two on one
+node (SH-aLRT and bootstrap), so the viewer says which it is showing.
 """
 
 from __future__ import annotations
@@ -56,11 +58,15 @@ class _View(QGraphicsView):
 
 class TreeViewer(QMainWindow):
     def __init__(self, root: T.Node, title: str = "Tree", parent=None, text_size: TextSize | None = None,
-                 dated: bool = False):
-        """dated: the branch lengths are time, in the units of the calibrations."""
+                 dated: bool = False, percent: bool = False, support_names: tuple[str, ...] = ()):
+        """dated: the branch lengths are time, in the units of the calibrations.
+        percent: the support values came in percent (IQ-TREE), so they are shown that way.
+        support_names: what the numbers are, in the order they are written on a node."""
         super().__init__(parent)
         self.root = root
         self.dated = dated
+        self.percent = percent
+        self.support_names = support_names
         self.fitted = True  # the view shows the whole tree; zooming turns this off
         self.selected: T.Node | None = None
         self.setWindowTitle(f"DILAS tree viewer: {title}")
@@ -81,7 +87,8 @@ class TreeViewer(QMainWindow):
         self.layout_box.currentIndexChanged.connect(lambda *_: (self.draw(), self.fit()))
         bar.addWidget(QLabel("Layout"))
         bar.addWidget(self.layout_box)
-        self.show_support = QCheckBox("Support values")
+        self.show_support = QCheckBox("Support values" if not support_names else
+                                      " and ".join(support_names).capitalize())
         self.show_support.setChecked(True)
         self.show_support.toggled.connect(self.draw)
         bar.addWidget(self.show_support)
@@ -89,6 +96,10 @@ class TreeViewer(QMainWindow):
         self.min_support.setRange(0, 100)
         self.min_support.setValue(0)
         self.min_support.setSuffix("% and above")
+        self.min_support.setToolTip("Hide support values below this. "
+                                    + ("A group is well supported from about 95% for the ultrafast bootstrap, "
+                                       "or 80% for SH-aLRT." if percent else
+                                       "A posterior probability of 0.95 and above is usually called well supported."))
         self.min_support.setAccessibleName("Show support values from")
         self.min_support.valueChanged.connect(self.draw)
         bar.addWidget(self.min_support)
@@ -161,7 +172,7 @@ class TreeViewer(QMainWindow):
             self.hint.setText("Click a branch point or a name to choose a clade.")
         else:
             n = len(node.leaves())
-            sup = f", support {node.support * 100:.0f}%" if node.support is not None and not node.is_leaf else ""
+            sup = f", {self._support_words(node)}" if node.support is not None and not node.is_leaf else ""
             self.hint.setText(f"Chosen: {node.name or 'clade'} ({n} tip{'s' if n != 1 else ''}{sup})")
             self.btn_collapse.setText("Expand" if node.collapsed else "Collapse")
         self.draw()
@@ -255,12 +266,28 @@ class TreeViewer(QMainWindow):
         dot.setToolTip("Click to choose this clade")
         self.scene.addItem(dot)
 
+    def _values(self, n: T.Node) -> list[float]:
+        """The node's support values as they are written: SH-aLRT first, then the bootstrap."""
+        return [v for v in (n.alrt, n.support) if v is not None]
+
     def _support_text(self, n: T.Node) -> str | None:
         if not self.show_support.isChecked() or n.is_leaf or n.support is None or n is self.root:
             return None
         if n.support * 100 < self.min_support.value():
             return None
-        return f"{n.support:.2f}"
+        if not self.percent:
+            return f"{n.support:.2f}"
+        return "/".join(f"{v * 100:.4g}" for v in self._values(n))
+
+    def _support_words(self, n: T.Node) -> str:
+        """The chosen clade's support in words, for the line under the buttons."""
+        vals = self._values(n)
+        if not self.percent:
+            return f"support {n.support * 100:.0f}%"
+        names = self.support_names if len(self.support_names) == len(vals) else ()
+        if names:
+            return ", ".join(f"{name} {v * 100:.4g}%" for name, v in zip(names, vals))
+        return "support " + "/".join(f"{v * 100:.4g}" for v in vals) + "%"
 
     def _tip_label(self, n: T.Node, px: float, py: float, font: QFont, angle: float = 0.0) -> None:
         text = n.name.replace("_", " ") if n.is_leaf else f"{n.name or 'clade'} ({len(n.leaves())} tips)"
@@ -403,17 +430,21 @@ class TreeViewer(QMainWindow):
     def save_newick(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "Save tree", str(Path.home() / "tree.nwk"), "Newick (*.nwk *.tre)")
         if path:
-            Path(path).write_text(T.to_newick(self.root) + "\n")
+            Path(path).write_text(T.to_newick(self.root, percent=self.percent) + "\n")
 
 
-def open_tree_file(path: str, parent=None, text_size: TextSize | None = None) -> TreeViewer | None:
+def open_tree_file(path: str, parent=None, text_size: TextSize | None = None,
+                   support_names: tuple[str, ...] = ()) -> TreeViewer | None:
+    """support_names: what a maximum likelihood run's numbers are (see iqtree_block.support_labels)."""
     try:
         text = Path(path).read_text(errors="replace")
         root = T.read_nexus_tree(text)
     except (OSError, T.TreeError) as e:
         QMessageBox.warning(parent, "DILAS", f"The tree could not be opened: {e}")
         return None
-    w = TreeViewer(root, Path(path).name, parent, text_size, dated="age_mean=" in text)  # MrBayes gives ages only with calibrations
+    percent = T.percent_support(text)
+    w = TreeViewer(root, Path(path).name, parent, text_size, dated="age_mean=" in text,  # MrBayes gives ages only with calibrations
+                   percent=percent, support_names=support_names if percent else ())
     w.draw()
     w.show()
     return w

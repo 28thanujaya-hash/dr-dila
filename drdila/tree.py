@@ -1,8 +1,13 @@
-"""Read and change the summary tree that MrBayes writes (`*.con.tre`).
+"""Read and change the tree a run writes.
 
 Handles MrBayes's FigTree format (`conformat=figtree`: a translate table and
-`[&prob=...]` comments) and its simple format (support as internal node labels).
-Support values are posterior probabilities (0 to 1).
+`[&prob=...]` comments) and its simple format (support as internal node labels), where support
+values are posterior probabilities (0 to 1), and IQ-TREE's `.treefile` and `.contree`, where they
+are percentages and two tests can share one label ("90.4/91" is SH-aLRT, then bootstrap).
+
+Whatever the file, `Node.support` is kept as a fraction from 0 to 1, with the second value, when
+there is one, in `Node.alrt`. Only the viewer needs to know which way round to show them, so
+`percent_support()` says whether the file counted in percent.
 """
 
 from __future__ import annotations
@@ -15,7 +20,8 @@ from dataclasses import dataclass, field
 class Node:
     name: str = ""
     length: float | None = None
-    support: float | None = None  # posterior probability of the clade below this node
+    support: float | None = None  # support for the clade below this node, as a fraction of 1
+    alrt: float | None = None  # a second support value on the same node (IQ-TREE's SH-aLRT)
     children: list["Node"] = field(default_factory=list)
     parent: "Node | None" = None
     collapsed: bool = False
@@ -46,11 +52,25 @@ class TreeError(ValueError):
 
 # ---------------------------------------------------------------- reading
 
+def percent_support(text: str) -> bool:
+    """True if this tree file counts support in percent, as IQ-TREE does, not from 0 to 1.
+
+    MrBayes writes its summary tree inside a NEXUS trees block; IQ-TREE writes a bare Newick file.
+    For a tree from somewhere else, a support value above 1 settles it.
+    """
+    if re.search(r"begin\s+trees\s*;", text, re.I):
+        return False
+    return any(float(m.group(1)) > 1 for m in re.finditer(r"\)\s*(\d+(?:\.\d+)?)", text))
+
+
 def read_nexus_tree(text: str) -> Node:
-    """The first tree in a NEXUS trees block, with the translate table applied."""
+    """The first tree in a NEXUS trees block, with the translate table applied.
+
+    A file without a trees block is read as plain Newick, in percent when it uses percent.
+    """
     m = re.search(r"begin\s+trees\s*;(.*?)end\s*;", text, re.I | re.S)
     if not m:
-        return parse_newick(text)
+        return parse_newick(text, percent=percent_support(text))
     body = m.group(1)
     names: dict[str, str] = {}
     tm = re.search(r"translate(.*?);", body, re.I | re.S)
@@ -69,7 +89,8 @@ def read_nexus_tree(text: str) -> Node:
     return root
 
 
-def parse_newick(text: str) -> Node:
+def parse_newick(text: str, *, percent: bool = False) -> Node:
+    """percent: the support values are percentages (IQ-TREE), so they are divided by 100."""
     s = text.strip()
     if not s.endswith(";"):
         s += ";"
@@ -120,11 +141,16 @@ def parse_newick(text: str) -> Node:
                 raise TreeError(f"Unexpected '{s[i]}' in the tree.")
         label = name()
         info = comment()
-        if n.children:  # an internal label is a support value in MrBayes's simple format
+        if n.children:  # an internal label is a support value, or two of them: "SH-aLRT/bootstrap"
+            parts = label.split("/") if label else []
             try:
-                n.support = float(label) if label else None
+                vals = [float(x) / (100 if percent else 1) for x in parts]
             except ValueError:
                 n.name = label
+            else:
+                # IQ-TREE writes SH-aLRT first and the bootstrap last; the bootstrap is the main value.
+                n.support = vals[-1] if vals else None
+                n.alrt = vals[0] if len(vals) > 1 else None
         else:
             n.name = label
         pm = re.search(r"(?<![\w(])prob=([0-9.eE+-]+)", info)
@@ -147,14 +173,16 @@ def parse_newick(text: str) -> Node:
 
 # ---------------------------------------------------------------- writing and changing
 
-def to_newick(root: Node) -> str:
+def to_newick(root: Node, *, percent: bool = False) -> str:
+    """Newick text. percent: write support back as percentages, as it was read from IQ-TREE."""
     def q(n: str) -> str:
         return n if re.fullmatch(r"[A-Za-z0-9_.\-]+", n or "") else "'" + (n or "").replace("'", "''") + "'"
 
     def w(n: Node) -> str:
         out = "(" + ",".join(w(c) for c in n.children) + ")" if n.children else q(n.name)
         if n.children and n.support is not None and n.parent is not None:
-            out += f"{n.support:.3g}"
+            vals = [v * (100 if percent else 1) for v in (n.alrt, n.support) if v is not None]
+            out += "/".join(f"{v:.4g}" for v in vals)
         if n.length is not None and n.parent is not None:
             out += f":{n.length:.6g}"
         return out
@@ -169,7 +197,7 @@ def reroot(root: Node, target: Node) -> Node:
     while path[-1].parent is not None:
         path.append(path[-1].parent)
     lengths = [n.length or 0.0 for n in path]
-    supports = [n.support for n in path]
+    supports = [(n.support, n.alrt) for n in path]
     for c, p in zip(path, path[1:]):
         p.children.remove(c)
     new = Node()
@@ -182,7 +210,7 @@ def reroot(root: Node, target: Node) -> Node:
         prev.add(n)
         # The branch between path[i-1] and path[i] keeps its length and support; only its direction flips.
         n.length = half if i == 1 else lengths[i - 1]
-        n.support = supports[0] if i == 1 else supports[i - 1]
+        n.support, n.alrt = supports[0] if i == 1 else supports[i - 1]
         prev = n
     old = path[-1]
     if len(old.children) == 1:  # splice out the old root
