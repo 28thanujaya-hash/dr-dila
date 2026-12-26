@@ -63,7 +63,7 @@ def test_full_round_trip(gpu, tmp_path):
 
     files = g.fetch_results(job, tmp_path / "results")
     names = {f.name for f in files}
-    assert {"status.json", "mrbayes.out", "job.nex", "settings.json", "drdila.ckp"} <= names
+    assert {"status.json", "mrbayes.out", "job.nex", "settings.json", "DILAS.ckp"} <= names
     assert all(f.exists() for f in files)
 
 
@@ -128,5 +128,5 @@ def test_local_computer_runs_and_restarts(tmp_path, monkeypatch):
     assert (d / "CANCEL").exists()
     (d / "drdila.con.tre").write_text("tree")
     got = lc.fetch_results(job, tmp_path / "out")
-    assert (tmp_path / "out" / "drdila.con.tre").exists() and any(p.name == "settings.json" for p in got)
+    assert (tmp_path / "out" / "DILAS.con.tre").exists() and any(p.name == "settings.json" for p in got)
     assert "this computer" in lc.error_report(job)

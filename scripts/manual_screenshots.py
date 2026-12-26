@@ -4,8 +4,8 @@ Run from the repository root:  QT_QPA_PLATFORM=offscreen python scripts/manual_s
 
 It uses MrBayes's own example file third_party/mrbayes/examples/primates.nex and a
 stand-in for the GPU computer, so the pictures hold nothing from anyone's computers.
-The example tree is a quick neighbour-joining tree of the same file, made only to show
-the tree viewer. It is not a MrBayes result.
+The example tree, docs/manual/examples/primates.con.tre, is a short MrBayes run on that file
+(200,000 steps, 2 runs of 4 chains, seed 1).
 """
 
 from __future__ import annotations
@@ -23,11 +23,12 @@ from PyQt5.QtCore import QRect
 from PyQt5.QtWidgets import QApplication, QDialog  # noqa: E402
 
 import drdila.app.main as M  # noqa: E402
-from drdila import nexus, reports, tree as T  # noqa: E402
+from drdila import reports, tree as T  # noqa: E402
 from drdila.app.treeview import TreeViewer  # noqa: E402
 
 OUT = ROOT / "docs" / "manual" / "images"
 SAMPLE = ROOT / "third_party" / "mrbayes" / "examples" / "primates.nex"
+TREE = ROOT / "docs" / "manual" / "examples" / "primates.con.tre"
 
 
 class StandIn:
@@ -60,43 +61,14 @@ def shot(w, name, width=900, height=None):
     print("saved", name)
 
 
-def nj_tree(path: Path) -> T.Node:
-    """Neighbour-joining on p-distances. Only for the tree viewer picture."""
-    aln = nexus.read(path.read_text())
-    names = [aln.renamed.get(n, n) for n in aln.names]
-    seqs = [s.upper() for s in aln.seqs]
-
-    def p(a, b):
-        sites = [(x, y) for x, y in zip(a, b) if x in "ACGT" and y in "ACGT"]
-        return sum(x != y for x, y in sites) / max(1, len(sites))
-    nodes = [T.Node(name=n) for n in names]
-    d = {(i, j): p(seqs[i], seqs[j]) for i in range(len(seqs)) for j in range(len(seqs))}
-    active = list(range(len(nodes)))
-    while len(active) > 2:
-        n = len(active)
-        r = {i: sum(d[i, k] for k in active) for i in active}
-        i, j = min(((a, b) for a in active for b in active if a < b),
-                   key=lambda ab: (n - 2) * d[ab] - r[ab[0]] - r[ab[1]])
-        li = 0.5 * d[i, j] + (r[i] - r[j]) / (2 * (n - 2))
-        lj = d[i, j] - li
-        nodes[i].length, nodes[j].length = max(li, 0.0), max(lj, 0.0)
-        u = T.Node(children=[nodes[i], nodes[j]])
-        nodes[i].parent = nodes[j].parent = u
-        nodes.append(u)
-        k = len(nodes) - 1
-        for m in active:
-            if m not in (i, j):
-                d[k, m] = d[m, k] = 0.5 * (d[i, m] + d[j, m] - d[i, j])
-        d[k, k] = 0.0
-        active = [m for m in active if m not in (i, j)] + [k]
-    a, b = active
-    nodes[b].length = d[a, b]
-    root = T.Node(children=[nodes[a], nodes[b]])
-    nodes[a].parent = nodes[b].parent = root
-    nodes[a].length = 0.0
-    tree = T.parse_newick(T.to_newick(root))
-    lemur = next(n for n in tree.leaves() if n.name.startswith("Lemur"))
-    return T.reroot(tree, lemur)  # root on a strepsirrhine, as a primatologist would
+def example_tree() -> T.Node:
+    """The example tree, rooted on the lemur, with the apes and the macaques coloured."""
+    tree = T.read_nexus_tree(TREE.read_text())
+    tree = T.reroot(tree, next(n for n in tree.leaves() if n.name == "Lemur_catta"))
+    for colour, tips in (("#1f6a8a", {"Homo_sapiens", "Pan", "Gorilla", "Pongo", "Hylobates"}),
+                         ("#b45f06", {"Macaca_fuscata", "M_mulatta", "M_fascicularis", "M_sylvanus"})):
+        next(n for n in tree.walk() if {t.name for t in n.leaves()} == tips).colour = colour
+    return tree
 
 
 def main() -> None:
@@ -176,11 +148,13 @@ def main() -> None:
     grab_dialog(w.error_report, "error-report.png", 640, 480)
 
     # Tree viewer
-    tv = TreeViewer(nj_tree(SAMPLE), "example tree")
+    tv = TreeViewer(example_tree(), "example tree")
     tv.show()
     tv.draw()
     tv.fit()
-    shot(tv, "tree-viewer.png", width=980, height=700)
+    shot(tv, "tree-viewer.png", width=980, height=620)
+    tv.layout_box.setCurrentIndex(tv.layout_box.findData("circular"))
+    shot(tv, "tree-viewer-circular.png", width=980, height=820)
 
 
 if __name__ == "__main__":

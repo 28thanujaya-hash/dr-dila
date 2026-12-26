@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from .. import __version__, nexus
+from .. import __version__, names, nexus
 from ..settings import AnalysisSettings
 from ..validate import blocking, check
 from .connection import RESULT_GLOBS, NotReady, new_job_id
@@ -126,7 +126,7 @@ class LocalComputer:
                 pid = 0
             if not _alive(pid):  # the computer was shut down mid-run: continue from the checkpoint
                 self._start(d)
-        return st
+        return names.shown(st)
 
     def cancel(self, job_id: str) -> None:
         (self._job(job_id) / "CANCEL").touch()
@@ -137,8 +137,10 @@ class LocalComputer:
         for pattern in RESULT_GLOBS:
             for f in sorted(self._job(job_id).glob(pattern)):
                 if f.is_file():
-                    shutil.copy2(f, dest / f.name)
-                    out.append(dest / f.name)
+                    to = names.result_path(dest, f.name)
+                    shutil.copy2(f, to)
+                    names.relabel(to)
+                    out.append(to)
         return out
 
     def resummarise(self, job_id: str, s: AnalysisSettings) -> None:

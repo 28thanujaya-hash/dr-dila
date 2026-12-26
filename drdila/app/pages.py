@@ -780,7 +780,7 @@ class ResultsPage(Page):
         h = QHBoxLayout()
         self.open_tree = QPushButton("Tree")
         self.open_dir = QPushButton("Results")
-        self.open_tree.setToolTip("Show the summary tree in DILAS's tree viewer")
+        self.open_tree.setToolTip("Draw the summary tree: root, colour, collapse and export it")
         self.open_dir.setToolTip("Open the results folder")
         self.cite = QPushButton("Citation")
         self.cite.setToolTip("A methods paragraph and the references for this run, ready to paste")
@@ -806,7 +806,7 @@ class ResultsPage(Page):
         self.binds[-1].set = lambda v: self.burn.setValue(int(v))  # type: ignore[method-assign]
         self.msgs["burninfrac"] = message("error")
         self.lay.addWidget(self.msgs["burninfrac"])
-        cf = combo([("With support values (FigTree format)", "figtree"), ("Simple Newick", "simple")])
+        cf = combo([("With support values", "figtree"), ("Simple Newick", "simple")])
         self.row("Tree file format", cf, cmd="MrBayes: sumt conformat", bind=Bound(cf, "conformat"))
         self.advanced("Advanced: consensus")
         ct = combo([("Majority rule (50%)", "halfcompat"), ("All compatible groups", "allcompat")])

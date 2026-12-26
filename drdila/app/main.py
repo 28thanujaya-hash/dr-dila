@@ -485,7 +485,7 @@ class MainWindow(QMainWindow):
 
     def commands(self) -> str:
         try:
-            return build(self.settings, run_name="drdila", start_tree_newick=self.tree_for_run(), alignment=self.alignment)
+            return build(self.settings, run_name="DILAS", start_tree_newick=self.tree_for_run(), alignment=self.alignment)
         except Exception as e:
             return f"[Not ready: {e}]"
 
@@ -773,7 +773,7 @@ class MainWindow(QMainWindow):
                     status.setText("Sent. Thank you.")
                     send.setText("Sent")
             self.bg(lambda: reports.file_issue(f"DILAS: error report ({self.job_status.get('state', 'no run')})",
-                                               body, ["dr-dila", "laptop"], cfg), done)
+                                               body, ["dilas", "laptop"], cfg), done)
         send.clicked.connect(do_send)
         h.addWidget(copy)
         h.addStretch()
