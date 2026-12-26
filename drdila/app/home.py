@@ -169,6 +169,12 @@ class HomePage(QWidget):
 
     BAND = property(lambda self: (self.method_box, self.file_box, self.og_box, self.gpu_box))
 
+    def band_fits_one_row(self) -> bool:
+        """Do the method, the file, the outgroup and the switch fit across? At a large text size
+        they need more room, so this is measured rather than guessed from the window's width."""
+        need = sum(b.minimumSizeHint().width() for b in self.BAND) + 18 * (len(self.BAND) - 1)
+        return self.width() - self.MARGIN >= need
+
     def fit_band(self, one_row: bool) -> None:
         """Method, file, outgroup and where it runs side by side; on a narrow window the file goes underneath."""
         want = 1 if one_row else 2
@@ -518,7 +524,7 @@ class HomePage(QWidget):
         h.addWidget(self.leave)
         self.ready = label("", "ok", wrap=False)
         h.addWidget(self.ready)
-        self.where = label("", "help", wrap=False)
+        self.where = label("", "help")  # wraps, so a long sentence can never push the foot wider
         h.addWidget(self.where, 1)
         right = QWidget()  # Commands, About and Results: they go onto a second line in a narrow window
         self.extras = FlowLayout(gap=8)
@@ -797,7 +803,7 @@ class HomePage(QWidget):
         # From the whole screen's width, not the columns' own: the columns can only shrink once
         # they have been shared out again, so waiting for their resize would hold the window wide.
         self.columns.set_columns(self.columns.columns_for(self.width() - self.MARGIN))
-        self.fit_band(one_row=self.width() >= self.ROOMY)
+        self.fit_band(one_row=self.band_fits_one_row())
 
     def _fit_foot(self) -> None:
         roomy = self.width() >= self.ROOMY
