@@ -238,7 +238,7 @@ def test_results_say_whether_the_tree_can_be_trusted(win, tmp_path):
         "TL\t1\t0\t0\t2\t1\t41\t60\t1.084\n")
     w.job_status = {"state": "done", "progress": {"generation": 1000000, "total": 1000000, "asdsf": 0.0312}}
     w.show_results_screen()
-    assert "did not agree" in w.results.verdict.text() or "Do not use this tree" in w.results.verdict.text()
+    assert "did not agree" in w.results.verdict.text() and "Do not use this tree" in w.results.verdict.text()
     assert w.results.verdict.property("role") == "poor"
     figures = w.results.shown_figures
     assert figures["Lowest ESS (100 or more)"] == "41" and figures["PSRF (close to 1)"] == "1.084"
@@ -274,6 +274,51 @@ def test_continue_needs_more_steps_than_the_run_already_did(win):
     r.cont.click()
     assert gpu.continued == [("job-1", 2_000_000, False, None)]
     assert w.run_window is not None and w.run_window.isVisible()
+
+
+def test_too_few_samples_is_not_called_a_disagreement(win, tmp_path):
+    """The runs can agree perfectly and still have too few samples; the headline has to say which."""
+    w, _ = win
+    w.job_id, w.results_dir = "job-1", str(tmp_path)
+    (tmp_path / "DILAS.pstat").write_text("ID\tminESS\tPSRF\nTL\t53\t1.001\n")
+    w.job_status = {"state": "done", "progress": {"generation": 100000, "total": 100000, "asdsf": 0.0}}
+    w.show_results_screen()
+    text = w.results.verdict.text()
+    assert "too few samples" in text and "did not agree" not in text
+    assert w.results.verdict.property("role") == "poor"
+
+
+def test_a_stopped_run_goes_to_the_total_typed_for_it(win):
+    w, gpu = win
+    w.home.start.click()
+    w.on_status({"state": "cancelled", "progress": {"generation": 31000, "total": 100000}})
+    r = w.results
+    assert r.new_total() == 100_000  # left alone, Continue finishes the run as planned
+    r.total.setText("130000")
+    w.show_results_screen()  # drawn again meanwhile: the typed number stays
+    assert r.new_total() == 130_000
+    r.cont.click()
+    assert gpu.continued == [("job-1", 130_000, None, None)]  # its own stop rule is kept
+    # Once it has finished, the next suggestion is past what is done, and "as set" is no longer offered.
+    w.on_status({"state": "done", "progress": {"generation": 130000, "total": 130000}})
+    assert r.new_total() > 130_000 and r.cont.isEnabled() and r.stopping.currentData() is None
+
+
+def test_a_stopped_run_can_be_given_another_stop_rule(win):
+    w, gpu = win
+    w.home.start.click()
+    w.on_status({"state": "cancelled", "progress": {"generation": 31000, "total": 100000}})
+    w.results.stopping.setCurrentIndex(w.results.stopping.findData(0.05))
+    w.results.cont.click()
+    assert gpu.continued == [("job-1", 100_000, True, 0.05)]
+
+
+def test_maximum_likelihood_shows_its_own_word_for_the_starting_tree(win):
+    w, _ = win
+    h = w.home
+    assert h.start_field.cmd.text() == "startvals"
+    h.method.setCurrentIndex(h.method.findData("ml"))
+    assert h.start_field.cmd.text() == "-t"
 
 
 def test_a_stopped_run_can_be_continued(win):

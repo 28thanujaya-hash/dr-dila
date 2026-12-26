@@ -75,6 +75,8 @@ def test_each_check_can_fail_on_its_own(tmp_path):
     only_psrf = verdict.Checks(asdsf=0.004, ess=500.0, psrf=1.2)
     assert not only_psrf.good(0.01) and "PSRF" in only_psrf.why(0.01)
     assert verdict.Checks(asdsf=0.03, ess=500.0, psrf=1.0).good(0.05)  # a looser target passes
+    assert "did not agree" in c.headline(0.01)
+    assert "too few samples" in only_ess.headline(0.01) and "same values" in only_psrf.headline(0.01)
 
 
 def test_the_lowest_ess_and_the_highest_psrf_are_the_ones_shown(tmp_path):

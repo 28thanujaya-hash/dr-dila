@@ -90,8 +90,8 @@ class TreeViewer(QMainWindow):
         self.layout_box.currentIndexChanged.connect(lambda *_: (self.draw(), self.fit()))
         bar.addWidget(QLabel("Layout"))
         bar.addWidget(self.layout_box)
-        self.show_support = QCheckBox("Support values" if not support_names else
-                                      " and ".join(support_names).capitalize())
+        names = " and ".join(support_names) or "support values"
+        self.show_support = QCheckBox(names[0].upper() + names[1:])  # capitalize() would write "Sh-alrt"
         self.show_support.setChecked(True)
         self.show_support.toggled.connect(self.draw)
         bar.addWidget(self.show_support)

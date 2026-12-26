@@ -315,9 +315,10 @@ When the run ends, its window closes itself and the results take over the main w
 
 ![The results](images/3-results.png)
 
-**The verdict** is the first line: either *The runs agreed. The checks look good.* or *The runs
-did not agree yet. Do not use this tree.*, with the reason and what to do about it. It is based
-on three numbers MrBayes reports, all shown in the row under it:
+**The verdict** is the first line: either *The runs agreed. The checks look good.*, or which check
+failed (the runs did not agree yet, there are too few samples yet, or the runs have not settled on
+the same values yet) and *Do not use this tree.*, with what to do about it. It is based on three
+numbers MrBayes reports, all shown in the row under it:
 
 - **Agreement**: how differently the independent runs see the tree, against your target.
 - **Lowest ESS**: the smallest effective sample size of any parameter; 100 or more is the least
@@ -365,7 +366,9 @@ with the title **Run stopped**.
 ![A run that was stopped](images/4-run-stopped.png)
 
 It says what happened, how many steps were saved, and offers **Continue**: the run carries on
-from its last saved point with the same settings. Nothing is deleted when a run is stopped, and
+from its last saved point. **New total steps** starts at the total the run was set up with, and
+**Stopping** at **As planned**, so pressing **Continue** straight away finishes the run as
+planned. Change either one first if you want a longer run or another stop. Nothing is deleted when a run is stopped, and
 switching a computer off does not cancel a run — it continues later.
 
 ## 11. Earlier runs
