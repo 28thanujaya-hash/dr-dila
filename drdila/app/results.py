@@ -108,7 +108,7 @@ class ResultsPage(QWidget):
         left.addWidget(self.cont_title)
         self.cont_help = label("Runs more steps from where this run ended. Keeps all the samples so far.", "help")
         left.addWidget(self.cont_help)
-        cont.addWidget(_block(left))
+        cont.addWidget(_block(left, 250))  # wide enough that the sentence does not wrap into a column
         self._offered: tuple | None = None  # the run and steps the suggested total was made for
         self.total = QLineEdit()
         self.total.setAccessibleName("New total steps")
@@ -142,10 +142,12 @@ class ResultsPage(QWidget):
         burn_col.addWidget(self.burn_title)
         burn_col.addWidget(label("sump, sumt burninfrac", "cmd"))
         burn_col.addWidget(self.burn)
-        srow.addWidget(_block(burn_col))
+        srow.addWidget(_block(burn_col, 250))
         self.contype = combo([("Majority rule (50%)", "halfcompat"), ("All compatible groups", "allcompat")])
+        self.contype.setMinimumContentsLength(20)  # the whole wording, not "Majority rule (50…"
         srow.addWidget(_block(_titled("Consensus type", self.contype, "sumt contype")))
         self.conformat = combo([("With support values", "figtree"), ("Simple Newick", "simple")])
+        self.conformat.setMinimumContentsLength(19)
         srow.addWidget(_block(_titled("Tree file format", self.conformat, "sumt conformat")))
         self.resum = QPushButton("Re-summarise")
         self.resum.setToolTip("Make the summary tree again with these settings")
@@ -397,10 +399,12 @@ def failure_reason(status: dict) -> str:
     return out + (f"DILAS tried to carry on {tries} time{'' if tries == 1 else 's'}. " if tries else "")
 
 
-def _block(layout) -> QWidget:
+def _block(layout, wide: int = 0) -> QWidget:
     """A layout as a widget, so that it can sit in a row that wraps."""
     w = QWidget()
     w.setLayout(layout)
+    if wide:
+        w.setMinimumWidth(wide)
     return w
 
 

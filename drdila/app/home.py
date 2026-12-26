@@ -17,7 +17,8 @@ from PyQt5.QtWidgets import (
 )
 
 from ..settings import Calibration, Constraint, Partition, SiteModel
-from .widgets import Bound, Columns, Field, Group, NoWheel, Tick, combo, label, message, no_wheel, set_message
+from .widgets import (Bound, Columns, Field, FlowLayout, Group, NoWheel, Tick, combo, label, message, no_wheel,
+                      set_message)
 
 DNA_ITEMS = [("GTR, estimated base frequencies", "GTR"), ("SYM, equal base frequencies", "SYM"),
              ("HKY, estimated base frequencies", "HKY"), ("K80 (K2P), equal base frequencies", "K80"),
@@ -152,6 +153,11 @@ class HomePage(QWidget):
         self.binds.append(b)
         self.og.currentTextChanged.connect(lambda *_: self.app.refresh())
         self.og_box = self._stack("Outgroup", self.og, "outgroup")
+
+        self.gpu_slot = QWidget()  # the Connect GPU switch is put here by the main window
+        gl = QHBoxLayout(self.gpu_slot)
+        gl.setContentsMargins(0, 0, 0, 0)
+        self.gpu_box = self._stack("Where it runs", self.gpu_slot, "")
         self._band_rows = 0
         self.fit_band(one_row=True)
         self.body.addWidget(band)
@@ -161,29 +167,48 @@ class HomePage(QWidget):
         self.msgs["outgroup"] = self.file_msg
         self.body.addWidget(self.file_msg)
 
+    BAND = property(lambda self: (self.method_box, self.file_box, self.og_box, self.gpu_box))
+
+    def band_fits_one_row(self) -> bool:
+        """Do the method, the file, the outgroup and the switch fit across? At a large text size
+        they need more room, so this is measured rather than guessed from the window's width."""
+        need = sum(b.minimumSizeHint().width() for b in self.BAND) + 18 * (len(self.BAND) - 1)
+        return self.width() - self.MARGIN >= need
+
     def fit_band(self, one_row: bool) -> None:
-        """Method, sequence file and outgroup side by side; on a narrow window the file goes underneath."""
+        """Method, file, outgroup and where it runs side by side; on a narrow window the file goes underneath."""
         want = 1 if one_row else 2
         if want == self._band_rows:
             return
         self._band_rows = want
         g = self.band_grid
-        for box in (self.method_box, self.file_box, self.og_box):
+        for box in self.BAND:
             g.removeWidget(box)
         if one_row:
             g.addWidget(self.method_box, 0, 0)
             g.addWidget(self.file_box, 0, 1)
             g.addWidget(self.og_box, 0, 2)
-            for col, weight in ((0, 3), (1, 5), (2, 3)):
+            g.addWidget(self.gpu_box, 0, 3)
+            for col, weight in ((0, 3), (1, 5), (2, 3), (3, 0)):
                 g.setColumnStretch(col, weight)
         else:
             g.addWidget(self.method_box, 0, 0)
             g.addWidget(self.og_box, 0, 1)
-            g.addWidget(self.file_box, 1, 0, 1, 3)
-            for col, weight in ((0, 1), (1, 1), (2, 0)):
+            g.addWidget(self.file_box, 1, 0, 1, 4)
+            g.addWidget(self.gpu_box, 2, 0, 1, 4)  # a third row, so a narrow window stays narrow
+            for col, weight in ((0, 1), (1, 1), (2, 0), (3, 0)):
                 g.setColumnStretch(col, weight)
-        for box in (self.method_box, self.file_box, self.og_box):
+        for box in self.BAND:
             box.setVisible(True)
+
+    def put_controls(self, gpu_switch, *buttons) -> None:
+        """The main window hands over the Connect GPU switch and the Commands and About buttons,
+        so that the heading holds nothing but the DILAS logo."""
+        self.gpu_slot.layout().addWidget(gpu_switch)
+        self.extras.removeWidget(self.earlier)  # Results stays the last of them
+        for b in buttons:
+            self.extras.addWidget(b)
+        self.extras.addWidget(self.earlier)
 
     def _stack(self, title: str, w: QWidget, cmd: str) -> QWidget:
         box = QWidget()
@@ -499,14 +524,17 @@ class HomePage(QWidget):
         h.addWidget(self.leave)
         self.ready = label("", "ok", wrap=False)
         h.addWidget(self.ready)
-        self.where = label("", "help", wrap=False)
+        self.where = label("", "help")  # wraps, so a long sentence can never push the foot wider
         h.addWidget(self.where, 1)
-        self.earlier_hint = label("Opens the list of your earlier runs.", "help", wrap=False)
-        h.addWidget(self.earlier_hint)
+        right = QWidget()  # Commands, About and Results: they go onto a second line in a narrow window
+        self.extras = FlowLayout(gap=8)
+        self.extras.setContentsMargins(0, 0, 0, 0)
+        right.setLayout(self.extras)
         self.earlier = QPushButton("Results")
-        self.earlier.setToolTip("Your earlier runs")
+        self.earlier.setToolTip("Opens the list of your earlier runs")
         self.earlier.clicked.connect(self.app.show_earlier_runs)
-        h.addWidget(self.earlier)
+        self.extras.addWidget(self.earlier)
+        h.addWidget(right)
         box.addWidget(foot)
 
     # ------------------------------------------------------------------ bits and pieces
@@ -775,12 +803,11 @@ class HomePage(QWidget):
         # From the whole screen's width, not the columns' own: the columns can only shrink once
         # they have been shared out again, so waiting for their resize would hold the window wide.
         self.columns.set_columns(self.columns.columns_for(self.width() - self.MARGIN))
-        self.fit_band(one_row=self.width() >= self.ROOMY)
+        self.fit_band(one_row=self.band_fits_one_row())
 
     def _fit_foot(self) -> None:
         roomy = self.width() >= self.ROOMY
         self.where.setVisible(roomy)
-        self.earlier_hint.setVisible(roomy and self.earlier.isVisible())
 
     def lock(self, locked: bool, running: bool) -> None:
         """While a run is going the settings are read-only and Start becomes Running."""

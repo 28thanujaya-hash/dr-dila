@@ -65,6 +65,7 @@ class RunWindow(QDialog):
         self.values = {}
         for key, name in (("step", "Step"), ("left", "Time left"), ("model", "Model"), ("agree", "Agreement")):
             one = QWidget()
+            one.setMinimumWidth(120)  # the four figures line up in even columns
             col = QVBoxLayout(one)
             col.setContentsMargins(0, 0, 0, 0)
             col.setSpacing(0)
