@@ -179,7 +179,9 @@ narrow one, and the band and the buttons follow.
 
 **Sequence file (FASTA, NEXUS or PHYLIP, already aligned).** **Open…** picks your alignment
 (`.fasta`, `.fas`, `.fa`, `.nex`, `.nexus`, `.phy`, `.phylip`). PHYLIP files can be sequential or
-interleaved, with short or long names. DILAS does not align sequences; align them first.
+interleaved, with short or long names. A NEXUS file may use a matching character for bases that are
+the same as in the first sequence (`matchchar=.` in its FORMAT line); DILAS writes them out in full.
+DILAS does not align sequences; align them first.
 
 - After choosing, the band says for example **12 seqs, 898 sites**. If something is wrong with
   the file, a red message says what. If a sequence has the wrong length, it names the sequence
@@ -324,6 +326,9 @@ numbers MrBayes reports, all shown in the row under it:
 - **Lowest ESS**: the smallest effective sample size of any parameter; 100 or more is the least
   usually accepted.
 - **PSRF**: should be close to 1.
+
+If the run stopped because of an error, this line says what the error was instead, and whether there
+is saved work to **Continue** from.
 
 **Tree** opens the summary tree in DILAS's tree viewer ([section 12](#12-the-tree-viewer)).
 

@@ -35,6 +35,16 @@ class AlignmentError(ValueError):
     pass
 
 
+def _refuse_dots(seqs: list[str], kind: str) -> None:
+    """Stop at a dot whose meaning the file doesn't give. MrBayes refuses it, and IQ-TREE would
+    silently read it as missing data, which gives a wrong tree if it means "the same base"."""
+    if any("." in s for s in seqs):
+        declare = ", or add matchchar=. to its FORMAT line if they mean that" if kind == "NEXUS" else ""
+        raise AlignmentError(f"This {kind} file has dots (.) in the sequences. Some programs use them for gaps and "
+                             "others for \"same as the first sequence\", so DILAS can't tell which. Save it with - "
+                             f"for gaps and every base written out{declare}.")
+
+
 def read_fasta(text: str) -> Alignment:
     names, seqs, cur = [], [], None
     for line in text.splitlines():
@@ -49,11 +59,46 @@ def read_fasta(text: str) -> Alignment:
             raise AlignmentError("The file doesn't start with a '>' name line, so it isn't FASTA.")
         else:
             seqs[cur] += re.sub(r"\s", "", line)
+    _refuse_dots(seqs, "FASTA")
     return _finish(names, seqs)
 
 
+_MATRIX = re.compile(r"(?is)\bmatrix\b(.*?);")
+
+
+def _nexus_symbols(text: str) -> dict[str, str]:
+    """The characters the file's FORMAT line declares, for "matchchar", "gap" and "missing"."""
+    m = _MATRIX.search(text)
+    head = re.sub(r"\[[^\]]*\]", " ", text[:m.start()] if m else text)
+    formats = re.findall(r"(?is)\bformat\b([^;]*);", head)
+    found = {}
+    for key in ("matchchar", "gap", "missing"):
+        k = re.search(rf"""(?i)\b{key}\s*=\s*(?:(['"])(\S)\1|(\S))""", formats[-1]) if formats else None
+        if k:
+            found[key] = k.group(2) or k.group(3)
+    return found
+
+
+def _plain_symbols(names: list[str], seqs: list[str], symbols: dict[str, str]) -> list[str]:
+    """The sequences written out in full, with - for a gap and ? for missing data.
+
+    DILAS writes its own file for MrBayes and IQ-TREE, without the FORMAT line of the user's file, so
+    whatever that line gave a meaning to is replaced here. A matching character stands for whatever
+    the first sequence has at the same site (as MrBayes reads it, src/command.c).
+    """
+    match = symbols.get("matchchar")
+    if match and seqs and match in seqs[0]:
+        raise AlignmentError(f"The first sequence ({names[0]}) has the character {match}, which this file uses for "
+                             "\"same as the first sequence\". Write the first sequence out in full.")
+    if match:
+        first = seqs[0] if seqs else ""
+        seqs = ["".join(first[i] if c == match and i < len(first) else c for i, c in enumerate(s)) for s in seqs]
+    standard = {symbols[key]: plain for key, plain in (("gap", "-"), ("missing", "?")) if key in symbols}
+    return [s.translate(str.maketrans(standard)) for s in seqs]
+
+
 def read_nexus_matrix(text: str) -> Alignment:
-    m = re.search(r"(?is)\bmatrix\b(.*?);", text)
+    m = _MATRIX.search(text)
     if not m:
         raise AlignmentError("No MATRIX found in the NEXUS file.")
     names, seqs, index = [], [], {}
@@ -70,6 +115,8 @@ def read_nexus_matrix(text: str) -> Alignment:
             index[name] = len(names)
             names.append(name)
             seqs.append(chunk)
+    seqs = _plain_symbols(names, seqs, _nexus_symbols(text))
+    _refuse_dots(seqs, "NEXUS")
     return _finish(names, seqs)
 
 
@@ -175,10 +222,7 @@ def read_phylip(text: str) -> Alignment:
     if not found:
         raise AlignmentError(_explain_phylip(lines, n, nchar))
     names, seqs = [r[0] for r in found[0]], [r[1] for r in found[0]]
-    if any("." in s for s in seqs):
-        raise AlignmentError("This PHYLIP file has dots (.) in the sequences. Some programs use them for gaps and others "
-                             "for \"same as the first sequence\", so DILAS can't tell which. Save it with - for gaps "
-                             "and every base written out.")
+    _refuse_dots(seqs, "PHYLIP")
     return _finish(names, seqs)
 
 
@@ -223,12 +267,18 @@ def to_fasta(a: Alignment) -> str:
 
 def job_file(path: Path) -> tuple[str, bytes]:
     """The file name and contents to give a run. PHYLIP is sent as FASTA, so a GPU computer with an
-    older DILAS can read it too; other files are sent as they are."""
+    older DILAS can read it too, and so is NEXUS with a matching character or its own signs for gaps
+    and missing data; other files are sent as they are."""
     raw = path.read_bytes()
     text = raw.decode("utf-8", errors="replace")
     if is_phylip(text):
         return "alignment.fasta", to_fasta(read_phylip(text)).encode("utf-8")
-    return "alignment.nex" if text.lstrip().upper().startswith("#NEXUS") else "alignment.fasta", raw
+    if not text.lstrip().upper().startswith("#NEXUS"):
+        return "alignment.fasta", raw
+    symbols = _nexus_symbols(text)
+    if "matchchar" in symbols or symbols.get("gap", "-") != "-" or symbols.get("missing", "?") != "?":
+        return "alignment.fasta", to_fasta(read_nexus_matrix(text)).encode("utf-8")
+    return "alignment.nex", raw
 
 
 def read(text: str) -> Alignment:

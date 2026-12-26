@@ -924,3 +924,16 @@ def test_a_late_answer_about_another_run_is_ignored(win, monkeypatch):
     fn, cb = waiting[0]
     cb(fn(), None)
     assert w.job_id == "job-2" and w.job_status == {"state": "running"}
+
+
+def test_a_run_that_could_not_start_says_why(win):
+    w, _ = win
+    w.home.start.click()
+    w.on_status({"state": "failed", "error": "The analysis stopped: bad <sign> & more", "progress": {}})
+    t = w.results.verdict.text()
+    assert "could not start" in t and "Bad &lt;sign&gt; &amp; more." in t
+    assert "tried" not in t and "Continue" not in t and w.results.cont_box.isHidden()
+    w.on_status({"state": "failed", "error": "x", "auto_resumes": 2, "progress": {"generation": 5000, "total": 9000}})
+    w.show_results_screen()
+    t = w.results.verdict.text()
+    assert "carry on 2 times" in t and "Press Continue" in t and not w.results.cont_box.isHidden()

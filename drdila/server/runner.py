@@ -326,6 +326,25 @@ def low_priority(cmd: list[str]) -> list[str]:
     return cmd
 
 
+def _unknown_character(lines: list[str]) -> str | None:
+    """MrBayes's "Unrecognized Protein character '.'" in plain words, or None if that isn't the problem.
+
+    A letter and the sequence's name are in quotation marks on purpose: bug reports leave out
+    anything in quotation marks, so neither can reach one. A punctuation mark holds no data. For the same
+    reason there is no apostrophe here: the filter would take it for an opening quotation mark.
+    """
+    at = next((i for i, l in enumerate(lines) if re.match(r"Unrecognized .*character '.'", l)), None)
+    if at is None:
+        return None
+    c = re.search(r"character '(.)'", lines[at]).group(1)  # type: ignore[union-attr]
+    shown = "a dot (.)" if c == "." else f'"{c}"' if c.isalnum() else f"the sign {c}"
+    site = next((m.group(1) for l in lines[at:] if (m := re.search(r"reading character position (\d+)", l))), None)
+    name = next((m.group(1) for l in reversed(lines[:at]) if (m := re.match(r"Taxon\s+\d+ -> (\S+)", l))), None)
+    return ("The analysis stopped: the sequences have a character that MrBayes cannot read, "
+            + shown + (f", at site {site}" if site else "") + (f' of the sequence "{name}"' if name else "")
+            + ". Correct the sequence file, or check that the right data type (DNA or protein) is chosen.")
+
+
 def mrbayes_reason(tail: list[str], code: int) -> str:
     """MrBayes's own words for why it stopped, for the Running screen."""
     lines = [l.strip() for l in tail]
@@ -333,6 +352,9 @@ def mrbayes_reason(tail: list[str], code: int) -> str:
         # MrBayes's own explanation is about its .p/.t files and means nothing to the user.
         return ("The analysis could not carry on from where it stopped, because the results already "
                 "in the run's folder do not match these settings. Start the analysis again.")
+    unknown = _unknown_character(lines)
+    if unknown:
+        return unknown
     first = next((i for i, l in enumerate(lines) if "error" in l.lower()), None)
     if first is not None:
         # MrBayes usually explains the problem on the line just before its first "Error ..." line.
