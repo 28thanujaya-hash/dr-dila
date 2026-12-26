@@ -85,7 +85,7 @@ jobs:
           make -C src -j4
           # It must need only Windows itself and Microsoft MPI, not a library left behind on this machine.
           needs=$(objdump -p src/mb.exe | grep "DLL Name" | sort -u); echo "$needs"
-          ! echo "$needs" | grep -viE "kernel32|msmpi|api-ms-win-crt|ucrtbase"
+          if echo "$needs" | grep -viE "kernel32|msmpi|api-ms-win-crt|ucrtbase"; then echo "needs another library"; exit 1; fi
           mkdir -p "$(cygpath -u "$GITHUB_WORKSPACE")/dist/Dilas/tools/mpi"
           cp src/mb.exe "$(cygpath -u "$GITHUB_WORKSPACE")/dist/Dilas/tools/mpi/mb-mpi.exe"
       - name: Add Microsoft MPI, which starts it (nothing to install separately)

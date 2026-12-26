@@ -47,13 +47,14 @@ def wait(pc: L.LocalComputer, job: str, until, seconds: float) -> dict:
     end = time.time() + seconds
     while True:
         st = pc.status(job)
-        if until(st):
+        failed = st.get("state") == "failed"
+        if until(st) and not failed:
             return st
-        if time.time() > end or st.get("state") == "failed":
+        if time.time() > end or failed:
             print(json.dumps(st, indent=1))
             out = pc._job(job) / "mrbayes.out"
             print(out.read_text(errors="replace")[-3000:] if out.exists() else "no mrbayes.out")
-            check(False, "the run did not get there in time")
+            check(False, "the run failed" if failed else "the run did not get there in time")
         time.sleep(0.5)
 
 
@@ -63,7 +64,7 @@ def main() -> None:
     pc = L.LocalComputer(Path(tempfile.mkdtemp()) / "Dilakshini é runs")
     settings = dict(samplefreq=100, printfreq=1000, diagnfreq=10_000, checkfreq=1000, stoprule=False,
                     use_modelfinder=False, seed=1, swapseed=1)
-    ended = lambda st: st["state"] in ("done", "failed")  # noqa: E731
+    ended = lambda st: st["state"] == "done"  # noqa: E731  (wait() reports a failed run itself)
     before = windows()
 
     job = pc.submit(aln, AnalysisSettings(ngen=100_000, **settings))
