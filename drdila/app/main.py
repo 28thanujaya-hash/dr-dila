@@ -37,7 +37,7 @@ from .notice import AboutBox, Prefs, ReportNotice, report_text, safe_error
 from .results import EarlierRuns, ResultsPage
 from .runwindow import RunWindow
 from .treeview import open_tree_file
-from .widgets import ACCENT, Artwork, FlowLayout, Switch, ask_yes_no, label
+from .widgets import ACCENT, NAVY, Artwork, FlowLayout, Switch, ask_yes_no, label
 
 HOME = Path.home() / ".drdila"
 PRESETS = HOME / "presets"
@@ -149,6 +149,7 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- the top bar
     def _topbar(self, outer: QVBoxLayout) -> None:
+        self.top_buttons: list = []
         bar = QWidget()
         bar.setObjectName("topbar")
         bar.setAttribute(Qt.WA_StyledBackground, True)
@@ -187,7 +188,22 @@ class MainWindow(QMainWindow):
             b.setToolTip(tip)
             b.clicked.connect(slot)
             head.addWidget(b)
+            self.top_buttons.append(b)
         outer.addWidget(bar)
+        self.bar = bar
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self.fit_banner()
+
+    def fit_banner(self) -> None:
+        """Keep the logo lockup and the rest of the top bar on one line by shrinking the lockup."""
+        art = getattr(self, "tagline", None)
+        if not isinstance(art, Artwork):
+            return
+        rest = sum(w.sizeHint().width() + 8 for w in [self.gpu_switch] + self.top_buttons)
+        room = self.width() - rest - 40  # the window's own width: the bar catches up only afterwards
+        art.set_height(room * art.pm.height() / max(art.pm.width(), 1))
 
     @property
     def gpu(self):
@@ -952,9 +968,9 @@ def _log_errors() -> None:
 
 
 TOPBAR_STYLE = f"""
-#topbar {{ background: {ACCENT}; border-radius: 8px; }}
+#topbar {{ background: {NAVY}; border-radius: 8px; }}
 #topbar QLabel {{ color: white; }}
-#topbar QPushButton#topbutton {{ background: white; color: {ACCENT}; font-weight: 600; border: none;
+#topbar QPushButton#topbutton {{ background: white; color: {NAVY}; font-weight: 600; border: none;
     border-radius: 6px; padding: 0 14px; min-height: 36px; max-height: 36px; min-width: 90px; }}
 #topbar QPushButton#topbutton:hover {{ background: #e6f1f5; }}
 """

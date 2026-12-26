@@ -246,7 +246,7 @@ class AboutBox(QDialog):
         v = QVBoxLayout(self)
         if logo and logo.exists():
             from .widgets import Artwork
-            art = Artwork(str(logo), 90, smallest=60)
+            art = Artwork(str(logo), 140, smallest=80)
             art.setToolTip(f"DILAS: {credits.TAGLINE}")
             v.addWidget(art, 0, Qt.AlignLeft)
         row = QWidget()

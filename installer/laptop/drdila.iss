@@ -31,6 +31,7 @@ AppComments=Divergence Inference of Lineages And Species
 UninstallDisplayIcon={app}\Dilas.exe
 SetupIconFile=..\..\drdila\app\assets\drdila.ico
 WizardSmallImageFile=..\..\drdila\app\assets\installer-small.bmp
+WizardImageFile=..\..\drdila\app\assets\installer-side.bmp
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a DILAS icon on the desktop"; Flags: checkedonce
