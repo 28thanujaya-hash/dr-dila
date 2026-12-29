@@ -5,7 +5,7 @@ Run from the repository root: python scripts/make_icon.py
 """
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parents[1] / "drdila" / "app" / "assets"
 ART = OUT / "artwork"
@@ -14,6 +14,7 @@ BLUE, WHITE = (31, 106, 138), (255, 255, 255)
 ICON = "01_DILAS_app_icon.png"
 HEADER = "02_DILAS_header_light_transparent.png"  # light lettering, for the app's navy top bar
 NAVY, PALE = (16, 41, 65), (236, 240, 244)
+TEAL, EDGE = (0, 165, 146), (176, 190, 202)
 SIDE = "06_DILAS_installer_side.png"
 ABOUT = "08_DILAS_about.png"
 
@@ -59,6 +60,46 @@ def _trim(im: Image.Image) -> Image.Image:
     return im.crop(box) if box else im
 
 
+# Every size Windows asks for, up to 200 % display scaling.
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
+
+
+def _thicken(mark: Image.Image, by: int) -> Image.Image:
+    """Heavier strokes, so the mark survives being drawn a few pixels wide. Colours do not change."""
+    if by < 1:
+        return mark
+    room = Image.new("RGBA", (mark.width + by * 2, mark.height + by * 2), (0, 0, 0, 0))
+    room.paste(mark, (by, by))
+    dark = Image.new("L", room.size, 0)
+    teal = Image.new("L", room.size, 0)
+    src, dk, tl = room.load(), dark.load(), teal.load()
+    for y in range(room.height):
+        for x in range(room.width):
+            r, g, b, a = src[x, y]
+            if a > 127:
+                (tl if g > 100 else dk)[x, y] = 255
+    out = Image.new("RGBA", room.size, (0, 0, 0, 0))
+    for mask, colour in ((dark, NAVY), (teal, TEAL)):
+        out.paste(colour + (255,), (0, 0), mask.filter(ImageFilter.MaxFilter(by * 2 + 1)))
+    # The original on top keeps the crossing of the two halves where the artwork has it.
+    out.alpha_composite(room)
+    return out
+
+
+def tile(mark: Image.Image, size: int) -> Image.Image:
+    """The app icon: the mark on a white rounded tile. Without the tile its navy half vanishes on a dark wallpaper."""
+    s = 1024
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    edge = max(8, round(s / size)) if size < 64 else 10  # at least one real pixel, to show on a white wallpaper
+    ImageDraw.Draw(im).rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.18), fill=WHITE, outline=EDGE, width=edge)
+    small = size <= 32
+    mark = _thicken(mark, {16: 14, 20: 14, 24: 12, 32: 8}.get(size, 0))
+    room = round(s * (0.8 if size == 16 else 0.86 if small else 0.78))
+    mark = mark.resize((round(mark.width * room / max(mark.size)), round(mark.height * room / max(mark.size))), Image.LANCZOS)
+    im.alpha_composite(mark, ((s - mark.width) // 2, (s - mark.height) // 2))
+    return im.resize((size, size), Image.LANCZOS)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     art = _open(ICON)
@@ -67,9 +108,9 @@ def main() -> None:
     fit = big.copy()
     fit.thumbnail((940, 940), Image.LANCZOS)
     square.paste(fit, ((1024 - fit.width) // 2, (1024 - fit.height) // 2), fit)
-    square.resize((512, 512), Image.LANCZOS).save(OUT / "drdila.png")
-    square.save(OUT / "drdila.ico",
-                sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    icons = [tile(big, n) if art else big.resize((n, n), Image.LANCZOS) for n in ICO_SIZES]
+    (tile(big, 512) if art else big.resize((512, 512), Image.LANCZOS)).save(OUT / "drdila.png")
+    icons[-1].save(OUT / "drdila.ico", sizes=[(n, n) for n in ICO_SIZES], append_images=icons[:-1])
 
     header = _open(HEADER)
     if header:  # the lockup for the top bar: the mark, DILAS, the rule and the subtitle
