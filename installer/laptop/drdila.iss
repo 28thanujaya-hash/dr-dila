@@ -29,6 +29,9 @@ InfoBeforeFile=..\..\dist\credits.txt
 UninstallDisplayName=DILAS
 AppComments=Divergence Inference of Lineages And Species
 UninstallDisplayIcon={app}\Dilas.exe
+; Tells Windows to redraw its icons when setup ends. An update keeps the same .exe path, so the desktop could
+; otherwise go on showing the picture it remembers from the older copy.
+ChangesAssociations=yes
 SetupIconFile=..\..\drdila\app\assets\drdila.ico
 WizardSmallImageFile=..\..\drdila\app\assets\installer-small.bmp
 WizardImageFile=..\..\drdila\app\assets\installer-side.bmp

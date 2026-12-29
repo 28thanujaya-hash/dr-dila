@@ -776,6 +776,21 @@ def test_branding_icon_and_name(qapp):
     assert not qapp.windowIcon().isNull() and qapp.applicationName() == "DILAS"
 
 
+def test_icon_shows_on_any_wallpaper():
+    """The desktop icon has its own tile behind the mark, at every size Windows asks for (person's report, 29 December)."""
+    from PyQt5.QtGui import QImageReader
+    r, sizes = QImageReader(str(M.ICON / "drdila.ico")), set()
+    for i in range(r.imageCount()):
+        r.jumpToImage(i)
+        im = r.read()
+        n = im.width()
+        sizes.add(n)
+        inside = [im.pixelColor(x, y) for x in range(n // 5, n - n // 5) for y in range(n // 5, n - n // 5)]
+        assert all(c.alpha() == 255 for c in inside), f"see-through at {n} px"
+        assert im.pixelColor(n // 4, n * 3 // 4).lightness() > 200 and any(c.lightness() < 90 for c in inside), n
+    assert sizes == {16, 20, 24, 32, 40, 48, 64, 96, 128, 256}
+
+
 def test_header_artwork_used_when_supplied(qapp, tmp_path, monkeypatch):
     """Once the logo's header picture is in assets, the top bar shows it."""
     import shutil

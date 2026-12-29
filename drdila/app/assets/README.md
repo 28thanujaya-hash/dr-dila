@@ -16,6 +16,10 @@ names, and `make_icon.py` cuts everything else from it, so nothing else in the a
 changing. The pieces it reads are the app icon, the header with light lettering, the
 installer side panel and the About picture; the rest of the set is kept for other uses.
 
+The app icon (`drdila.png`, `drdila.ico`) is the mark on a white rounded tile. On a transparent
+background its navy half disappeared on a dark wallpaper or taskbar. The sizes up to 32 px are
+drawn with heavier strokes so the mark still reads.
+
 The top bar wears the logo's navy, `NAVY` in `drdila/app/widgets.py`, which is the same
 colour as the set's navy header, so the lockup sits on it without a seam. On that navy the
 mark's dark half would disappear, so `make_icon.py` draws it in the set's pale colour, the
