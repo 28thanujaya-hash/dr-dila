@@ -1015,3 +1015,13 @@ def test_a_run_that_could_not_start_says_why(win):
     w.show_results_screen()
     t = w.results.verdict.text()
     assert "carry on 2 times" in t and "Press Continue" in t and not w.results.cont_box.isHidden()
+
+
+def test_a_copy_that_cannot_send_reports_does_not_say_it_sent_one(win, monkeypatch):
+    """The public installer carries no reports key, so a failed run must not claim a report went out."""
+    w = win[0]
+    w.prefs.on = True
+    for can, words in ((False, "No bug report was sent"), (True, "A bug report was sent by itself")):
+        monkeypatch.setattr(w, "can_send_reports", lambda can=can: can)
+        w.results.show_run(None, {"state": "failed", "error": "x"}, M.verdict.Checks(), "GTR", True, False)
+        assert w.results.sent_note.text().startswith(words)

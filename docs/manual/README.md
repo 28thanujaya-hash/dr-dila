@@ -2,24 +2,25 @@
 
 *Divergence Inference of Lineages And Species*
 
-DILAS runs Bayesian phylogenetic analyses with MrBayes. You choose your file and settings,
-and DILAS runs MrBayes, shows the results and [draws the tree](#12-the-tree-viewer), ready to export as a
-picture. By default the run happens on the computer
+DILAS builds phylogenetic trees, by Bayesian inference with MrBayes or by maximum likelihood with
+IQ-TREE. You choose your file and settings, and DILAS runs the analysis, shows the results and
+[draws the tree](#12-the-tree-viewer), ready to export as a picture. By default the run happens on the computer
 DILAS is installed on. If you also have a computer with an NVIDIA graphics card (a **GPU
 computer**), the **Connect GPU** switch sends runs there instead, which is much faster.
-You never type commands. Every choice in the app is a real MrBayes or BEAGLE setting, and the
+You never type commands. Every choice in the app is a real MrBayes, BEAGLE or IQ-TREE setting, and the
 small blue text under each choice shows the exact command it sets.
 
 DILAS relies on the work of others: **MrBayes** (Fredrik Ronquist, John P. Huelsenbeck and
-the MrBayes team) does every analysis, **BEAGLE** (the Phylogenetic Likelihood Working Group)
+the MrBayes team) does the Bayesian analyses, **BEAGLE** (the Phylogenetic Likelihood Working Group)
 is the high-performance library that calculates the likelihoods, on a processor (CPU) or a
 graphics card (GPU), and **IQ-TREE / ModelFinder** (Bui Quang Minh, Lars S. Jermiin, Robert
-Lanfear and colleagues) chooses the model. Please cite them; see
+Lanfear and colleagues) does the maximum likelihood analyses and chooses the model. Please cite them; see
 [About and citing](#14-about-and-citing).
 
 The pictures in this manual use MrBayes's own example file, `primates.nex` (12 primate
-sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself: it is in
-`third_party/mrbayes/examples` in this repository.
+sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself: open
+[primates.nex](https://raw.githubusercontent.com/28thanujaya-hash/dr-dila/main/third_party/mrbayes/examples/primates.nex)
+in your browser and press **Ctrl** and **S** to save it.
 
 ## Contents
 
@@ -52,10 +53,10 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
   many by itself, and the run window shows the number. A chain can't be split, so the usual 8 chains
   (2 runs of 4) use up to 8 threads. To repeat a run exactly, use the same seed on a computer that
   gives it the same number of threads. A run on the GPU computer isn't shared out this way.
-- **On a GPU computer (optional).** Turn on **Connect GPU** at the top right. Runs then go to
+- **On a GPU computer (optional).** Turn on **Connect GPU** on the Home screen. Bayesian runs then go to
   the GPU computer and use its graphics card. You can start runs, watch them and get the results from anywhere (home, office, phone hotspot),
   because the two computers are linked privately through **Tailscale**. You can switch your own
-  computer off while a GPU run is going.
+  computer off while a GPU run is going. Maximum likelihood runs always happen on this computer.
 - **BEAGLE, on either.** BEAGLE calculates the likelihoods for MrBayes, on a CPU or a GPU.
   **Connect GPU** only chooses where a run happens. In version 0.1.0, runs on this computer
   still use MrBayes's own calculations; BEAGLE on the CPU is planned for a later version. The
@@ -63,16 +64,31 @@ sequences, 898 sites; Hayasaka, Gojobori & Horai 1988). You can try it yourself:
 - **Sharing the GPU computer.** When nobody has touched its keyboard or mouse for 5 minutes,
   DILAS uses the graphics card fully. While someone is using it, DILAS uses about half, so
   the computer stays usable. The person at the computer always comes first.
-- If the computer running MrBayes is switched off in the middle of a run, MrBayes continues
+- If the computer doing the run is switched off in the middle of it, the run continues
   from its last saved point when it is on again (on your own computer, when you next open
   DILAS).
 
 ## 2. Installing
 
-**On your computer (about 5 minutes)**
+**On your computer (about 5 minutes).** You need a 64-bit Windows computer. Nothing else has to be
+installed first.
 
-1. Download **Dilas-Setup.exe** and double-click it.
-2. Open DILAS from the Start menu. That's all: runs happen on this computer.
+1. Download **[Dilas-Setup.exe](https://github.com/28thanujaya-hash/dr-dila/releases/download/laptop-latest/Dilas-Setup.exe)**
+   and double-click it.
+2. Windows may show a blue box saying **Windows protected your PC**, because DILAS does not have a
+   paid publisher's certificate yet. Press **More info**, then **Run anyway**. Do this only if you
+   downloaded the file from the link above.
+3. Follow the installer, then open DILAS from the Start menu. That's all: runs happen on this computer.
+
+This manual is installed too: in the Start menu, open **DILAS**, then **DILAS user manual**.
+
+**Your first run (a few minutes)**
+
+1. Open your aligned sequence file with **Open…**, and pick the **Outgroup**.
+2. Set **Run length** to **Quick test: 100,000 steps**, to see that everything works.
+3. Press **▶ Start**. When the run ends, the results open by themselves. Press **Tree** to see the tree.
+
+A quick test is often too short for a tree you can publish, and the results screen says so when it is.
 
 **Only if you will use a GPU computer.** Full details are in
 [Installing DILAS](../installing.md). In short:
@@ -101,10 +117,13 @@ is saved only on your own computer, in a folder called `.drdila` in your user fo
 
 ## 3. Connect GPU: using a GPU computer (optional)
 
-**Connect GPU** is the switch at the top right of the main window.
+**Connect GPU** is the switch under **Where it runs**, in the band at the top of the Home screen.
 
 - **Off (the default):** runs happen on this computer.
-- **On:** new runs go to the GPU computer.
+- **On:** new Bayesian runs go to the GPU computer.
+
+The switch turns off by itself, and can't be used, while the method is maximum likelihood: IQ-TREE runs
+on this computer's processor.
 
 ![The Connect GPU switch, on](images/connect-gpu.png)
 
@@ -128,38 +147,29 @@ Everything is on one page. You open your sequence file, check the settings, and 
 
 ![The Home screen](images/1-home.png)
 
-**Along the top**
+**The band at the top of the page** holds the choices every run needs:
 
-- **Connect GPU**: one switch that shows its own state. Off, it reads **Connect GPU** and runs
-  happen on this computer. Switched on, it reads **Connecting…** (amber knob), then **GPU connected**
-  (green knob) or **GPU offline** (red knob, with a line under the band saying why). It checks
-  every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
-
-  ![Connect GPU: off, connecting, connected and offline](images/connect-gpu-states.png)
-
-- **Commands**: the exact commands DILAS will send to MrBayes, with a **Copy** button, for a
-  methods section or a colleague.
-
-  ![The commands DILAS will send](images/commands.png)
-
-- **About**: who made DILAS and the programs it is built on, the licences, and what to cite
-  ([section 14](#14-about-and-citing)).
-
-**The band at the top of the page** holds the three things every run needs:
-
-- **Method**: **Bayesian (MrBayes)**. (Maximum likelihood with IQ-TREE is being added; in this
-  version choosing it only says so.)
+- **Method**: **Bayesian (MrBayes)** or **Maximum likelihood (IQ-TREE)**. The settings below change to
+  suit the method. Bayesian support values are probabilities from 0 to 1; maximum likelihood support
+  values are bootstrap percentages. Don't compare one with the other.
 - **Sequence file**: **Open…** picks your alignment. Beside the heading it says what was read,
   for example **12 seqs, 898 sites**. The box shows the file's name; hold the mouse over it for
   the whole path.
 - **Outgroup**: the sequence the tree is rooted on. Pick it from the list, or choose
   **No outgroup**.
+- **Where it runs**: the **Connect GPU** switch, which shows its own state. Off, it reads
+  **Connect GPU** and runs happen on this computer. Switched on, it reads **Connecting…** (amber knob),
+  then **GPU connected** (green knob) or **GPU offline** (red knob, with a line under the band saying
+  why). It checks every 15 seconds. See [section 3](#3-connect-gpu-using-a-gpu-computer-optional).
+
+  ![Connect GPU: off, connecting, connected and offline](images/connect-gpu-states.png)
 
 **Under the band** are the settings, in groups: Sequences, Dated tree, Saved settings, GPU,
-Model, Starting point and Run. Most runs need none of them.
+Model, Starting point and Run. Maximum likelihood has Support values and Tree search instead of Dated
+tree, GPU and Run. Most runs need no change to any of them.
 
-- **Bold title**: the setting. **Blue text** under it names the MrBayes or BEAGLE command it
-  sets, so you can match it to the MrBayes manual or a methods section.
+- **Bold title**: the setting. **Blue text** under it names the MrBayes, BEAGLE or IQ-TREE command it
+  sets, so you can match it to that program's manual or a methods section.
 - A setting that cannot change anything is **greyed out** and says why, for example **Chosen for
   you** while DILAS is choosing the model. Nothing is hidden from you.
 - Red messages under a setting mean it must be fixed before the run can start.
@@ -168,6 +178,13 @@ Model, Starting point and Run. Most runs need none of them.
 
 - **▶ Start**, and beside it either **✓ Ready to start** or the one thing still missing.
   Next to that, where the run will happen.
+- **Commands**: the exact commands DILAS will send to MrBayes or IQ-TREE, with a **Copy** button, for a
+  methods section or a colleague.
+
+  ![The commands DILAS will send](images/commands.png)
+
+- **About**: who made DILAS and the programs it is built on, the licences, and what to cite
+  ([section 14](#14-about-and-citing)).
 - **Results**: the list of your earlier runs ([section 11](#11-earlier-runs)).
 
 **Text size.** DILAS follows the display scaling set in Windows. To make the text
@@ -215,11 +232,11 @@ the name. It must be one of the sequences in your file. **No outgroup** is also 
 ## 6. The model
 
 **Model.** The first choice in the list is **Choose the best model for me**, and it is
-recommended: before the analysis starts, ModelFinder (part of IQ-TREE) tests the models MrBayes
+recommended: before the analysis starts, ModelFinder (part of IQ-TREE) tests the models the method
 can use and picks the best one for your data. The chosen model is shown while the run goes and
 saved with the results. The rest of the list is the models themselves: GTR, SYM, HKY, K80 (K2P),
-F81 or JC for DNA; WAG, JTT, LG, Dayhoff, mtREV, mtMAM, rtREV, cpREV, VT, BLOSUM62, Poisson or
-**Average over models** for protein data.
+F81 or JC for DNA; and for protein data WAG, JTT, LG, Dayhoff, mtREV, mtMAM, rtREV, cpREV, VT, BLOSUM62, Poisson or
+**Average over models** (Bayesian only).
 
 - **Rates across sites** and **Gamma categories** are greyed out while DILAS is choosing the
   model, because ModelFinder chooses those too. Pick a model yourself and they come back.
@@ -230,15 +247,17 @@ F81 or JC for DNA; WAG, JTT, LG, Dayhoff, mtREV, mtMAM, rtREV, cpREV, VT, BLOSUM
     `1-660\3` is every third column starting at 1 (first codon positions).
   - **Model** and **Rates**: the model for that part.
   - **Add** adds a row; **Remove** deletes the row you clicked.
-  - With parts, ModelFinder isn't used: choose each part's model in the table.
-- **Branch-length prior**: Exponential with mean 0.1 (MrBayes's default) or Gamma-Dirichlet.
+  - **Each part has its own overall rate**: lets some parts change faster than others, as third codon
+    positions usually do.
+  - With parts, choose each part's model in the table.
+- **Branch-length prior** (Bayesian only): Exponential with mean 0.1 (MrBayes's default) or Gamma-Dirichlet.
 - **Keep as one group**: names separated by spaces. Only trees where they form one group are
   allowed. Also used as the group for a calibration.
-- **Estimate the marginal likelihood**: runs MrBayes's stepping-stone analysis (`ss`). Use it to
+- **Estimate the marginal likelihood** (Bayesian only): runs MrBayes's stepping-stone analysis (`ss`). Use it to
   compare two models by running each one. It takes longer and doesn't make a summary tree.
 
-**Dated tree (molecular clock).** Tick it for a tree with ages instead of plain branch lengths.
-You need at least one calibration. It opens:
+**Dated tree (molecular clock), Bayesian only.** Tick it for a tree with ages instead of plain branch
+lengths. Add at least one calibration to get ages in time; without one, the ages are only relative. It opens:
 
 - **Clock type**: Strict, or one of the relaxed clocks (IGR, ILN, TK02, CPP, WN), or
   **Average over clock models**.
@@ -254,7 +273,7 @@ You need at least one calibration. It opens:
 
 ## 7. The run
 
-**In the Run group**
+**In the Run group** (Bayesian)
 
 - **Run length**: **Standard: 1,000,000 steps**, **Quick test: 100,000 steps** (to check that
   everything works), or **Custom** (type any number). Large datasets often need several million.
@@ -278,6 +297,21 @@ You need at least one calibration. It opens:
 - **Starting tree**: **Random** (default) or **A tree I provide**. With your own tree,
   **Browse…** picks a Newick file (`.nwk`, `.tre`, `.tree`, `.treefile`) with the same
   sequence names, for example a maximum-likelihood tree from IQ-TREE.
+
+**In the Support values group** (maximum likelihood)
+
+- **Bootstrap**: **Ultrafast** (the default), **Standard, slower** (the classic, non-parametric
+  bootstrap) or **None** (a tree without support values).
+- **Replicates**: 1,000 is the default. The standard bootstrap takes much longer for each replicate.
+- **Also test each branch (SH-aLRT)**: a second support value for each branch. The tree viewer then shows
+  both numbers, SH-aLRT first.
+
+**In the Tree search group** (maximum likelihood)
+
+- **Independent searches**: default 1. More searches start from different trees and keep the best result.
+- **Stop after rounds with no gain**: default 100. A larger number searches longer before giving up.
+
+![The Home screen for maximum likelihood](images/1-home-ml.png)
 
 **In the GPU group** (used only with Connect GPU on)
 
@@ -311,7 +345,8 @@ it.
   run…, Finished, Cancelled, or The run stopped with an error. On the GPU computer, while running
   it also says **full speed** (nobody is using the GPU computer) or **half speed** (someone is).
 - **The progress bar** slides until the first step is reported, then shows how far along the run
-  is. Under it: **Step … of …**, **Time left**, **Model** and **Agreement**.
+  is. Under it: **Step … of …**, **Time left**, **Model** and **Agreement**. On this computer, the line
+  under the title also says how many processor threads the run is using.
 - **A maximum likelihood run** shows what IQ-TREE reports instead. The line under the title names the
   stage. Under the bar are the models tested, the bootstrap replicate or the search round it has
   reached, then **Time left**, **Model** and the **Best score** so far (the log likelihood of the best
@@ -344,17 +379,24 @@ numbers MrBayes reports, all shown in the row under it:
 If the run stopped because of an error, this line says what the error was instead, and whether there
 is saved work to **Continue** from.
 
-**Tree** opens the summary tree in DILAS's tree viewer ([section 12](#12-the-tree-viewer)).
+**After a maximum likelihood run** the first line says *This is the best tree IQ-TREE found.* There are no
+steps, agreement or ESS to check, so rely on the support values: for the ultrafast bootstrap, a branch at
+95% or more. **Continue** and **Re-summarise** belong to MrBayes and are not shown.
+
+![The results of a maximum likelihood run](images/3-results-ml.png)
+
+**Tree** opens the tree in DILAS's tree viewer ([section 12](#12-the-tree-viewer)).
 
 **Files** opens the folder the run is saved in: your **DILAS results** folder, one folder per
 run. It holds the consensus tree (`DILAS.con.tre`), the parameter summary (`.pstat`), MrBayes's
 full screen output, the exact commands used (`job.nex`), the settings, and ModelFinder's report
 if it was used. For a run on this computer, the sampled trees and parameter files themselves stay
 in the job folder rather than being copied twice; **Continue** and **Re-summarise** read them
-where they are.
+where they are. For a maximum likelihood run it holds the tree with its support values
+(`DILAS.treefile`) and IQ-TREE's own report (`DILAS.iqtree`).
 
 **Citation** gives a methods paragraph and the reference list for this run, ready to paste into a
-paper, with a **Copy** button. It names MrBayes first and DILAS last, and only what the run used.
+paper, with a **Copy** button. It names the engine first and DILAS last, and only what the run used.
 Check it against your analysis before you use it.
 
 ![Citation](images/citation.png)
@@ -388,7 +430,8 @@ It says what happened, how many steps were saved, and offers **Continue**: the r
 from its last saved point. **New total steps** starts at the total the run was set up with, and
 **Stopping** at **As planned**, so pressing **Continue** straight away finishes the run as
 planned. Change either one first if you want a longer run or another stop. Nothing is deleted when a run is stopped, and
-switching a computer off does not cancel a run — it continues later.
+switching a computer off does not cancel a run — it continues later. A maximum likelihood run that was
+cancelled has no **Continue**; start it again from the Home screen.
 
 ## 11. Earlier runs
 
@@ -405,7 +448,7 @@ open the run from DILAS again. A run that is still going can't be removed.
 
 ## 12. The tree viewer
 
-DILAS draws the summary tree itself. Press **Tree** on the Results screen to open it.
+DILAS draws the tree itself. Press **Tree** on the Results screen to open it.
 
 ![The tree viewer](images/tree-viewer.png)
 
@@ -420,7 +463,8 @@ The same tree as a circle:
 
 - **Layout**: **Rectangular, branch lengths** (a phylogram), **Rectangular, tips aligned** (a
   cladogram) or **Circular**.
-- **Support values**: tick to show posterior probabilities on the branches.
+- **Support values**: tick to show them on the branches: posterior probabilities, or bootstrap percentages
+  for maximum likelihood (the box is then named after the test).
 - **… % and above**: only show support values at or above this, for example 95.
 - **Text**: the size of names and numbers. DILAS picks a size to suit the window until you change it.
 - **Export…**: save the picture as **PDF**, **SVG** (for editing in Inkscape or Illustrator) or
@@ -435,7 +479,7 @@ says what you chose. Then:
 - **Root**: re-roots the tree on that branch.
 - **Collapse**: folds the group into one triangle. Press again to unfold.
 - **Colour…**: colours the group's branches and names.
-- **Clear**: removes all colours.
+- **Clear colours**: removes all colours.
 - **Ladderize**: tidies the tree so larger groups are on one side. Works without choosing.
 
 **Scale bar.** The bar under **Rectangular, branch lengths** shows expected changes per site. For a dated tree with calibrations it shows time, in the units of your calibrations.
@@ -458,8 +502,12 @@ something goes wrong.
 
 **I agree** means that when a run fails, or part of a window does not fit your screen, DILAS
 sends one short report to its developers so the next update can fix it. **No thanks** means
-nothing is ever sent; if a run then fails, DILAS offers to send that one report only, and you can
+nothing is sent by itself; if a run then fails, DILAS offers to send that one report only, and you can
 read it first. You can change your mind at any time under **About**.
+
+**In this version, sending works only on a computer where it has been set up.** A copy installed from
+the public download has not been set up, so it sends nothing, whichever you choose. If a run fails, the
+results screen says that no report was sent. Please tell the person who gave you DILAS what it says.
 
 **DILAS never collects your sequences, your trees or your results.** A report is a fixed, short
 list and nothing else:
@@ -485,7 +533,7 @@ there is anything new.
 
 ## 14. About and citing
 
-Press **About** at the top right. The same credits are shown during installation, and
+Press **About** at the foot of the Home screen. The same credits are shown during installation, and
 `CREDITS.md` and the licences are installed in DILAS's folder.
 
 ![About](images/about.png)
@@ -507,7 +555,10 @@ new version is downloaded; nothing about your computer or your data is sent.
 
 **What to cite in a paper.** References follow APA 7th edition style:
 
-- **DILAS and MrBayes 3.2**: always.
+- **DILAS**: always.
+- **MrBayes 3.2**: for a Bayesian run.
+- **IQ-TREE 2**: for a maximum likelihood run, with the papers for the ultrafast bootstrap and SH-aLRT
+  if the run used them.
 - **ModelFinder and IQ-TREE 2**: when **Choose the best model for me** was used.
 - **BEAGLE**: whenever the run used it, on a CPU or a GPU. BEAGLE's authors ask for both of its papers.
 - **Parallel MrBayes** (Altekar et al., 2004): when a run used several processor threads.
@@ -538,11 +589,14 @@ paragraph and reference list for that run, and **Copy** keeps the italics when p
 | The runs never reach the agreement target | Use **Continue this run** on the results screen to give it more steps, or lower **Chain heating**, or check the model. Large datasets can need tens of millions of steps. |
 | The run stopped with an error | The results screen says so and offers **Continue** to carry on from the last saved point. |
 | Cancel seems to take a while | DILAS asks the analysis to stop, says **Stopping the run…**, and ends it outright if it has not stopped within 20 seconds. Nothing saved is lost. |
-| The app shows "Something went wrong" | If you agreed to bug reports, one has already been sent. Otherwise the results screen offers to send that one report. |
+| The app shows "Something went wrong" | Press **OK**. DILAS stays open, and a run that is going is not stopped. If it comes back, close and reopen DILAS, and tell the person who gave you DILAS what the message says. |
+| Windows says **Windows protected your PC** when you install | Press **More info**, then **Run anyway**. See [section 2](#2-installing). |
 
 ## 16. Words used in this manual
 
 - **Alignment**: your sequences lined up so each column holds the same position.
+- **Bootstrap**: the support value of a maximum likelihood tree, from 0 to 100%: how often a group comes
+  back when the sites are sampled again.
 - **Burn-in**: the early samples thrown away, taken before the runs settled.
 - **Chain, run**: MrBayes runs several independent **runs**, each with several **chains**.
 - **Checkpoint**: a restart point MrBayes saves during a run.

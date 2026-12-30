@@ -111,7 +111,7 @@ quit
 
 ## Step 6. Speed test, CPU vs GPU
 
-This step measures what the GPU actually gains on her data. Put a copy of one of her
+This step measures what the GPU actually gains on your data. Put a copy of one of your
 alignments, as NEXUS, in the home folder as `test.nex`, and run the same analysis twice.
 
 Make `cpu.txt`:
@@ -234,7 +234,7 @@ laptop. Tailscale starts at boot on its own once systemd is on (step 7).
    {"host": "gpu-pc", "user": "YOURNAME", "jobs_dir": "drdila-jobs"}
    ```
 
-In DILAS, turn on **Connect GPU** at the top right. If the GPU computer is off, DILAS
+In DILAS, turn on **Connect GPU** on the Home screen. If the GPU computer is off, DILAS
 says "The GPU computer can't be reached. Check that it is switched on, or turn off Connect GPU
 to run on this computer."
 

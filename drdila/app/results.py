@@ -307,7 +307,10 @@ class ResultsPage(QWidget):
                                   "paste it into an email.")
         self.report_box.setVisible(state == "failed" and not reports_on and not sent_once)
         self.sent_note.setVisible(state == "failed")
-        self.sent_note.setText("A bug report was sent by itself. It does not hold your sequences, trees or "
+        self.sent_note.setText("No bug report was sent, because sending is not set up in this copy of DILAS. "
+                               "Please tell the person who gave you DILAS what this screen says."
+                               if not self.app.can_send_reports() else
+                               "A bug report was sent by itself. It does not hold your sequences, trees or "
                                "results. About shows what is sent." if reports_on else
                                "This one report was sent. Thank you. Bug reports are still off." if sent_once
                                else "")

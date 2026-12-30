@@ -1,6 +1,8 @@
 # Installing DILAS
 
-There are two computers:
+**Most people need only one file:** download `Dilas-Setup.exe`, double-click it, and DILAS runs on your
+own computer. See the [user manual](manual/README.md#2-installing). The rest of this page is for using a
+second computer with an NVIDIA graphics card:
 
 - the **GPU computer**: a Windows PC with an NVIDIA graphics card, which does the runs, and
 - the **laptop**, where the researcher sets up runs and reads the results.
@@ -57,10 +59,10 @@ always come first.
    IQ-TREE 2, so DILAS can run on the laptop straight away, with no other setup.
 2. **To use the GPU computer** (optional): install Tailscale from https://tailscale.com/download
    and sign in with the **same** Tailscale account as the GPU computer. Then turn on
-   **Connect GPU** at the top right of DILAS. If Tailscale isn't installed or signed in yet,
+   **Connect GPU** on the Home screen. If Tailscale isn't installed or signed in yet,
    DILAS opens its download page or its sign-in for you. After that it finds the GPU
    computer by itself, and the switch is all anyone touches. The reports key is copied from
-   the GPU computer at the same time, so the laptop's **Report…** button works too.
+   the GPU computer at the same time, so the laptop can send bug reports too, if its user agrees.
 
 Tailscale is a separate service with its own terms. Each person or organisation using
 Connect GPU uses their own Tailscale account; check its terms for your use.

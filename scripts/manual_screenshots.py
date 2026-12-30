@@ -101,6 +101,13 @@ def main() -> None:
     shot(w, "1-home.png", width=1200, height=760)
     shot(w, "1-home-narrow.png", width=820, height=700)
 
+    # The same screen for maximum likelihood, then back.
+    w.home.method.setCurrentIndex(w.home.method.findData("ml"))
+    QApplication.processEvents()
+    shot(w, "1-home-ml.png", width=1200, height=560)
+    w.home.method.setCurrentIndex(w.home.method.findData("bayesian"))
+    QApplication.processEvents()
+
     # The run, in its own window, with Home locked behind it.
     w.job_id = "example"
     w.poll()
@@ -130,6 +137,15 @@ def main() -> None:
     w.show_results_screen()
     shot(w, "3-results.png", width=1200, height=820)
 
+    # A maximum likelihood run that finished.
+    ml = M.AnalysisSettings(method="ml")
+    w.settings, bayesian = ml, w.settings
+    w.results.show_run(M.Run(job_id="example-ml", file=str(SAMPLE), settings=ml.to_dict(), state="done",
+                             started=1798270000, model="TPM2u+F+G4"),
+                       {"state": "done"}, M.verdict.Checks(), "TPM2u+F+G4", reports_on=False, sent_once=False)
+    shot(w, "3-results-ml.png", width=1200, height=420)
+    w.settings = bayesian
+
     # A run that was stopped: the same screen, with Continue.
     w.job_status = {"state": "cancelled", "progress": {"generation": 430000, "total": 1000000}}
     w.show_results_screen()
@@ -142,10 +158,10 @@ def main() -> None:
     runs.reject()
     w.go_home(keep=True)
 
-    # The Connect GPU switch, on, and the header it sits in.
+    # The Connect GPU switch, on, in the band it sits in.
     w.gpu_switch.setChecked(True)
     QApplication.processEvents()
-    w.grab(QRect(0, 0, 1200, 80)).save(str(OUT / "connect-gpu.png"))
+    w.grab(QRect(0, 64, 1200, 92)).save(str(OUT / "connect-gpu.png"))
     print("saved connect-gpu.png")
     w.gpu_switch.setChecked(False)
 

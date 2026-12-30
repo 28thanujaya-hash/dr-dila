@@ -5,9 +5,9 @@ name: installers
 on:
   push:
     branches: [main]
-    paths: ["drdila/**", "installer/**", "pyproject.toml", ".github/workflows/laptop-installer.yml"]
+    paths: ["drdila/**", "installer/**", "docs/manual/DILAS-User-Manual.pdf", "pyproject.toml", ".github/workflows/laptop-installer.yml"]
   pull_request:
-    paths: ["drdila/**", "installer/**", "pyproject.toml", ".github/workflows/laptop-installer.yml"]
+    paths: ["drdila/**", "installer/**", "docs/manual/DILAS-User-Manual.pdf", "pyproject.toml", ".github/workflows/laptop-installer.yml"]
   workflow_dispatch:
 
 permissions:
@@ -168,20 +168,23 @@ jobs:
             dist/Dilas-GPU-Computer-Setup.zip
             dist/Dilas-third-party-source.zip
             dist/latest.json
+            docs/manual/DILAS-User-Manual.pdf
       - name: Publish the newest installer
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: laptop-latest
-          name: Dilas installers (newest)
+          name: DILAS for Windows (newest)
           prerelease: true
           files: |
             dist/Dilas-Setup.exe
             dist/Dilas-GPU-Computer-Setup.zip
             dist/Dilas-third-party-source.zip
             dist/latest.json
+            docs/manual/DILAS-User-Manual.pdf
           body: |
-            Built from ${{ github.sha }}. See docs/installing.md.
-            - GPU computer: unzip Dilas-GPU-Computer-Setup.zip and double-click Install-GPU-Computer.cmd.
-            - Laptop: double-click Dilas-Setup.exe. Runs happen on the laptop; turn on Connect GPU to use the GPU computer.
-            - Dilas-third-party-source.zip: the source code of MrBayes 3.2.10 and IQ-TREE 2.4.0, which the laptop installer includes (GPL).
+            **DILAS for Windows:** download `Dilas-Setup.exe` and double-click it. If Windows says it protected your PC, press **More info**, then **Run anyway**.
+
+            **User manual:** `DILAS-User-Manual.pdf`. It is also installed with DILAS.
+
+            The other files are not needed for normal use. `Dilas-GPU-Computer-Setup.zip` sets up an optional second computer with an NVIDIA graphics card, `Dilas-third-party-source.zip` is the source code of MrBayes and IQ-TREE, and DILAS reads `latest.json` to look for updates.
