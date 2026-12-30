@@ -44,6 +44,7 @@ Name: "tailscale"; Description: "Open the Tailscale download page (only needed f
 Source: "..\..\dist\Dilas\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "..\..\CREDITS.md"; DestDir: "{app}"; DestName: "CREDITS.txt"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\..\docs\manual\DILAS-User-Manual.pdf"; DestDir: "{app}"; Flags: ignoreversion
 
 ; The program was called Dr. Dila until 21 December 2026. Its old shortcuts and old .exe are not replaced by
 ; the new ones, so without this they stay behind, and the old icon still opens the old program.
@@ -58,6 +59,7 @@ Type: files; Name: "{app}\Dr Dila.exe"
 
 [Icons]
 Name: "{group}\Dilas"; Filename: "{app}\Dilas.exe"; IconFilename: "{app}\Dilas.exe"; AppUserModelID: "Dilas.App"
+Name: "{group}\DILAS user manual"; Filename: "{app}\DILAS-User-Manual.pdf"
 Name: "{group}\Dilas credits and licences"; Filename: "{app}\CREDITS.txt"
 Name: "{userdesktop}\Dilas"; Filename: "{app}\Dilas.exe"; IconFilename: "{app}\Dilas.exe"; Tasks: desktopicon
 
